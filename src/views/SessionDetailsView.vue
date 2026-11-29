@@ -424,6 +424,28 @@ const maxRoundsCount = computed(() => {
 const mobileViewMode = ref<'cards' | 'table'>('cards')
 const expandedSessionRow = ref<string | null>(null)
 const isTableFullScreen = ref(false)
+const isRefreshingSession = ref(false)
+const sessionRefreshNotice = ref('')
+const sessionRefreshError = ref('')
+
+const refreshSessionFromFis = async () => {
+  if (!session.value?._id || isRefreshingSession.value) return
+  isRefreshingSession.value = true
+  sessionRefreshNotice.value = ''
+  sessionRefreshError.value = ''
+  try {
+    const updated = await api.post<any>(`/stats/sessions/${encodeURIComponent(session.value._id)}/refresh`, {})
+    session.value = updated
+    sessionRefreshNotice.value = t('sessionDetail.refreshSessionOk')
+    setTimeout(() => {
+      sessionRefreshNotice.value = ''
+    }, 3500)
+  } catch (e: any) {
+    sessionRefreshError.value = e?.message || t('sessionDetail.refreshSessionErr')
+  } finally {
+    isRefreshingSession.value = false
+  }
+}
 
 const formatSessionTypeLabel = (raw?: string | null) => formatSessionType(raw)
 
@@ -474,11 +496,23 @@ onMounted(() => {
         <div class="badges">
           <span class="badge blue">{{ session.category_code }}</span>
           <span class="badge gray">{{ formatSessionTypeLabel(session.session_type) }}</span>
+          <button
+            v-if="auth.isAdmin.value"
+            type="button"
+            class="btn-refresh-session"
+            :disabled="isRefreshingSession"
+            @click="refreshSessionFromFis"
+          >
+            {{ isRefreshingSession ? `⏳ ${t('common.refreshing')}` : `🔄 ${t('sessionDetail.refreshSession')}` }}
+          </button>
           <a v-if="session.raceUrl" :href="session.raceUrl" target="_blank" rel="noopener noreferrer" class="btn-fis" :title="t('sessionDetail.fisProtocolTitle')">
             {{ t('sessionDetail.fisProtocol') }}
           </a>
         </div>
       </div>
+
+      <p v-if="sessionRefreshNotice" class="refresh-feedback-ok">{{ sessionRefreshNotice }}</p>
+      <p v-if="sessionRefreshError" class="refresh-feedback-err">{{ sessionRefreshError }}</p>
 
       <!-- KARTY INFORMACYJNE O SKOCZNI I SESJI -->
       <div class="info-grid">
@@ -774,8 +808,11 @@ onMounted(() => {
           {{ t('common.desktopHint') }}
         </div>
 
-        <p v-if="session.results_data?.is_cancelled" class="cancelled-alert">
+        <p v-if="session.is_cancelled || session.results_data?.is_cancelled" class="cancelled-alert">
           {{ t('sessionDetail.cancelledBanner') }}
+        </p>
+        <p v-else-if="!session.results_data?.results?.length" class="awaiting-alert">
+          {{ t('sessionDetail.awaitingBanner') }}
         </p>
 
         <!-- CZYTELNE KARTY MOBILNE WYNIKÓW SESJI (<= 768px) -->
@@ -1173,6 +1210,54 @@ onMounted(() => {
 }
 .doc-link:hover {
   text-decoration: underline;
+}
+.btn-refresh-session {
+  background: #0284c7;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 11px;
+  font-size: 0.78em;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s;
+}
+.btn-refresh-session:hover:not(:disabled) {
+  background: #0369a1;
+}
+.btn-refresh-session:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.refresh-feedback-ok {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 0.85em;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.refresh-feedback-err {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 0.85em;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.awaiting-alert {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 0.88em;
+  font-weight: 600;
+  margin: 10px 0 14px;
 }
 
 /* ======================================================== */

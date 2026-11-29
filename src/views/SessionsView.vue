@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api } from '@/api/client'
+import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 
+const auth = useAuth()
 const { t, formatCategory, formatSessionsCount } = useI18n()
 
 interface SessionLight {
@@ -18,6 +20,12 @@ interface SessionLight {
   category_code?: string
   session_type?: string
   hillType?: string
+  hillSize?: number
+  season?: string
+  event_id?: string
+  is_cancelled?: boolean
+  has_results?: boolean
+  awaiting_results?: boolean
 }
 
 interface Country {
@@ -160,6 +168,127 @@ const applyFilters = () => {
 const clearFilters = () => {
   filters.value = { date_from: '', date_to: '', session_type: '', category: '', limit: 20, skip: 0 }
   fetchSessions(false)
+}
+
+const sessionListMode = ref<'grouped' | 'flat'>('grouped')
+const expandedWeekendKeys = ref<Record<string, boolean>>({})
+const refreshingWeekendKey = ref<string | null>(null)
+const weekendFeedback = ref<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+const groupedSessionWeekends = computed(() => {
+  interface WeekendBucket {
+    key: string
+    eventId: string
+    place: string
+    country: string
+    category_code: string
+    season: string
+    minDate: string
+    maxDate: string
+    sessions: SessionLight[]
+  }
+  const buckets: WeekendBucket[] = []
+  const byEventId = new Map<string, WeekendBucket>()
+
+  for (const s of sessions.value) {
+    const evId = String(s.event_id || '').trim()
+    const place = String(s.event_place || t('common.noPlace')).trim()
+    const country = String(s.event_country || '').trim()
+    const cat = String(s.category_code || '').trim()
+    const season = String(s.season || '').trim()
+    const dStr = String(s.date || '').slice(0, 10)
+
+    let target: WeekendBucket | undefined
+    if (evId && byEventId.has(evId)) {
+      target = byEventId.get(evId)
+    } else if (!evId) {
+      target = buckets.find((b) => {
+        if (b.place.toLowerCase() !== place.toLowerCase() || b.category_code !== cat) return false
+        if (!dStr || !b.minDate) return true
+        const t1 = Date.parse(dStr)
+        const t2 = Date.parse(b.minDate)
+        return Number.isFinite(t1) && Number.isFinite(t2) && Math.abs(t1 - t2) <= 5 * 86400000
+      })
+    }
+
+    if (!target) {
+      const key = evId ? `ev_${evId}` : `pl_${place.toLowerCase()}_${cat}_${dStr || buckets.length}`
+      target = {
+        key,
+        eventId: evId,
+        place,
+        country,
+        category_code: cat,
+        season,
+        minDate: dStr,
+        maxDate: dStr,
+        sessions: [],
+      }
+      buckets.push(target)
+      if (evId) byEventId.set(evId, target)
+    }
+
+    target.sessions.push(s)
+    if (dStr) {
+      if (!target.minDate || dStr < target.minDate) target.minDate = dStr
+      if (!target.maxDate || dStr > target.maxDate) target.maxDate = dStr
+    }
+    if (!target.country && country) target.country = country
+    if (!target.season && season) target.season = season
+  }
+
+  for (const b of buckets) {
+    b.sessions.sort((a, bItem) => {
+      const da = `${a.date || ''} ${a.time || ''}`
+      const db = `${bItem.date || ''} ${bItem.time || ''}`
+      return da.localeCompare(db)
+    })
+  }
+  return buckets
+})
+
+const isWeekendExpanded = (key: string, idx: number): boolean => {
+  if (key in expandedWeekendKeys.value) return Boolean(expandedWeekendKeys.value[key])
+  return idx === 0
+}
+
+const toggleWeekendGroup = (key: string, idx: number) => {
+  const curr = isWeekendExpanded(key, idx)
+  expandedWeekendKeys.value[key] = !curr
+}
+
+const refreshWeekendGroup = async (group: {
+  key: string
+  eventId: string
+  place: string
+  country: string
+  category_code: string
+  season: string
+}) => {
+  if (!group.eventId || refreshingWeekendKey.value) return
+  refreshingWeekendKey.value = group.key
+  weekendFeedback.value = null
+  try {
+    const res = await api.post<any>(`/stats/weekend/${encodeURIComponent(group.eventId)}/refresh`, {
+      season: group.season || '2027',
+      category_code: group.category_code || 'WC',
+      place: group.place,
+      country: group.country,
+    })
+    weekendFeedback.value = {
+      type: 'ok',
+      text: t('sessions.weekendRefreshOk', { count: res?.sessions_count ?? 0 }),
+    }
+    await fetchSessions(false)
+    expandedWeekendKeys.value[group.key] = true
+  } catch (e: any) {
+    weekendFeedback.value = {
+      type: 'err',
+      text: e?.message || t('sessions.weekendRefreshErr'),
+    }
+  } finally {
+    refreshingWeekendKey.value = null
+  }
 }
 
 const route = useRoute()
@@ -527,11 +656,33 @@ onMounted(() => {
       </div>
 
       <div class="filter-item filter-actions">
+        <div class="view-split-pills">
+          <button
+            type="button"
+            class="split-pill-btn"
+            :class="{ active: sessionListMode === 'grouped' }"
+            @click="sessionListMode = 'grouped'"
+          >
+            {{ t('sessions.weekendView') }}
+          </button>
+          <button
+            type="button"
+            class="split-pill-btn"
+            :class="{ active: sessionListMode === 'flat' }"
+            @click="sessionListMode = 'flat'"
+          >
+            {{ t('sessions.flatView') }}
+          </button>
+        </div>
         <button @click="clearFilters" class="btn-clear-sm" :title="t('sessions.resetFiltersTitle')">
           ✕ {{ t('common.clear') }}
         </button>
       </div>
     </div>
+
+    <p v-if="weekendFeedback" :class="weekendFeedback.type === 'ok' ? 'weekend-fb-ok' : 'weekend-fb-err'">
+      {{ weekendFeedback.text }}
+    </p>
 
     <SkiLoader v-if="loading">{{ t('sessions.loadingSessions') }}</SkiLoader>
 
@@ -542,6 +693,87 @@ onMounted(() => {
       </div>
 
       <div v-else-if="sessions.length > 0">
+        <!-- WIDOK GRUPOWANY WEEKENDAMI (SPÓJNY Z KALENDARZEM) -->
+        <div v-if="sessionListMode === 'grouped'" class="weekend-groups-list">
+          <div
+            v-for="(grp, gIdx) in groupedSessionWeekends"
+            :key="grp.key"
+            class="weekend-group-card"
+          >
+            <div class="wg-header" @click="toggleWeekendGroup(grp.key, gIdx)">
+              <div class="wg-left">
+                <span class="cal-chevron" :class="{ open: isWeekendExpanded(grp.key, gIdx) }">▸</span>
+                <CountryFlag
+                  v-if="grp.country"
+                  :code="grp.country"
+                  size="sm"
+                  :title="countries[grp.country] || grp.country"
+                />
+                <div class="wg-title-col">
+                  <div class="wg-title-line">
+                    <strong class="place-name">{{ grp.place }}</strong>
+                    <span v-if="grp.category_code" class="cat-chip">{{ grp.category_code }}</span>
+                  </div>
+                  <small class="wg-date-range">
+                    {{ grp.minDate }}<template v-if="grp.maxDate && grp.maxDate !== grp.minDate"> – {{ grp.maxDate }}</template>
+                    · {{ formatSessionsCount(grp.sessions.length) }}
+                  </small>
+                </div>
+              </div>
+              <div class="wg-actions" @click.stop>
+                <button
+                  v-if="auth.isAdmin.value && grp.eventId"
+                  type="button"
+                  class="btn-weekend-refresh"
+                  :disabled="refreshingWeekendKey === grp.key"
+                  @click="refreshWeekendGroup(grp)"
+                >
+                  {{ refreshingWeekendKey === grp.key ? `⏳ ${t('sessions.refreshingWeekend')}` : t('sessions.refreshWeekend') }}
+                </button>
+              </div>
+            </div>
+
+            <div v-if="isWeekendExpanded(grp.key, gIdx)" class="wg-sessions-body">
+              <div
+                v-for="s in grp.sessions"
+                :key="s._id"
+                class="cal-session-item"
+              >
+                <div class="cal-session-main">
+                  <span class="cal-session-date">
+                    {{ s.date || t('common.noDate') }}<template v-if="s.time"> · {{ s.time }}</template>
+                  </span>
+                  <span
+                    class="cal-session-type-pill"
+                    :class="(s.session_type || '').toLowerCase()"
+                  >
+                    {{ formatSessionType(s.session_type) }}
+                  </span>
+                  <span class="cal-session-title">
+                    {{ s.title || grp.place }}
+                  </span>
+                  <span v-if="s.hillSize" class="cal-session-hill">
+                    HS {{ s.hillSize }}
+                  </span>
+                  <span v-if="s.has_results" class="sess-status-pill done">
+                    {{ t('sessions.statusHasResults') }}
+                  </span>
+                  <span v-else-if="s.is_cancelled" class="cal-session-cancelled">
+                    {{ t('sessions.statusCancelled') }}
+                  </span>
+                  <span v-else class="sess-status-pill awaiting">
+                    {{ t('sessions.statusAwaiting') }}
+                  </span>
+                </div>
+                <RouterLink :to="`/sessions/${s._id}`" class="btn-details-sm">
+                  {{ t('common.details') }} ↗
+                </RouterLink>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <template v-else>
         <div class="table-responsive desktop-only">
           <table class="sessions-table">
             <thead>
@@ -635,6 +867,7 @@ onMounted(() => {
             </div>
           </div>
         </div>
+        </template>
       </div>
 
       <div v-if="!errorMessage && sessions.length >= filters.limit" class="load-more-container">
@@ -1322,5 +1555,134 @@ onMounted(() => {
   border-radius: 6px;
   font-size: 0.78em;
   font-weight: 600;
+}
+
+.view-split-pills {
+  display: inline-flex;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+.split-pill-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  padding: 4px 9px;
+  border-radius: 5px;
+  font-size: 0.78em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.split-pill-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+}
+.weekend-groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.weekend-group-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.wg-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  background: #f8fafc;
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+.wg-header:hover {
+  background: #f1f5f9;
+}
+.wg-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.wg-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wg-title-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.wg-date-range {
+  font-size: 0.78em;
+  color: #64748b;
+  font-weight: 600;
+}
+.wg-sessions-body {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-top: 1px solid #e2e8f0;
+}
+.btn-weekend-refresh {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 0.78em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-weekend-refresh:hover:not(:disabled) {
+  background: #bae6fd;
+}
+.btn-weekend-refresh:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.sess-status-pill {
+  font-size: 0.72em;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.sess-status-pill.done {
+  background: #dcfce7;
+  color: #166534;
+}
+.sess-status-pill.awaiting {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.weekend-fb-ok {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 0.85em;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.weekend-fb-err {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 0.85em;
+  font-weight: 700;
+  margin-bottom: 12px;
 }
 </style>
