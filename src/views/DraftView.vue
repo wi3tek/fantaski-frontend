@@ -1289,6 +1289,12 @@ onMounted(async () => {
 }
 
 @media (max-width: 780px) {
+  .draft-page { padding: 12px 10px; overflow-x: clip; }
+  .draft-container, .hub-card, .create-card, .join-card { min-width: 0; width: 100%; box-sizing: border-box; }
+  .draft-hero { padding: 16px 14px; }
+  .hub-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .hub-filter-pills { flex-wrap: wrap; }
+  .invite-code-input { min-width: 0; width: 100%; }
   .create-grid { grid-template-columns: 1fr; }
   .checkbox-group { grid-column: span 1; }
   .hub-cards-grid { grid-template-columns: 1fr; }

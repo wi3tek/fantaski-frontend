@@ -1914,10 +1914,20 @@ onUnmounted(() => {
 
 .league-room-container {
   max-width: 1320px;
+  width: 100%;
+  min-width: 0;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  box-sizing: border-box;
+}
+.lobby-grid > *,
+.draft-board-grid > *,
+.card,
+.pool-card,
+.draft-side-stack {
+  min-width: 0;
 }
 
 .room-top-nav {
@@ -2450,7 +2460,17 @@ onUnmounted(() => {
   .draft-side-stack { position: static; }
 }
 @media (max-width: 640px) {
+  .league-room-page { padding: 10px 8px; overflow-x: clip; }
+  .room-top-nav { flex-direction: column; align-items: stretch; gap: 8px; }
+  .league-switcher-select { width: 100%; max-width: 100%; }
   .form-row-2, .rules-summary-grid, .pool-filters-row { grid-template-columns: 1fr; }
+  .finished-rosters-grid, .squads-comparison-grid { grid-template-columns: 1fr; }
+  .card-header, .card-body { padding: 12px; }
+  .participant-row, .user-result-row, .cal-event-item { flex-wrap: wrap; gap: 8px; }
+  .invite-code-box { flex-direction: column; align-items: stretch; }
+  .snake-queue-strip { flex-wrap: wrap; overflow-x: visible; }
+  .draft-subtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .subtab-btn { padding: 7px 6px; font-size: 0.74rem; text-align: center; white-space: normal; line-height: 1.2; }
   .pool-header-stack .flex-between { flex-wrap: wrap; gap: 8px; }
   .pool-right-controls { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   .pool-athlete-row { padding: 8px 10px; gap: 8px; }
@@ -2461,11 +2481,14 @@ onUnmounted(() => {
   .btn-pick { padding: 6px 11px; font-size: 0.78rem; }
   .country-dd-trigger { width: 100%; max-width: none; }
   .country-dd-menu { left: 0; right: auto; width: 100%; }
-  .league-masthead { padding: 14px 14px 0; }
-  .lm-tabs-bar { flex-wrap: wrap; overflow-x: visible; gap: 4px; }
-  .lm-tab-btn { padding: 7px 10px 10px; font-size: 0.78rem; }
-  .standings-showcase-header { padding: 14px 14px; }
-  .standings-showcase-body { padding: 12px 10px; }
+  .league-masthead { padding: 14px 12px 10px; }
+  .lm-title-col h1 { font-size: 1.25rem; word-break: break-word; }
+  .lm-actions-col { width: 100%; }
+  .lm-tabs-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; overflow-x: visible; padding-top: 10px; }
+  .lm-tab-btn { padding: 8px 6px; font-size: 0.78rem; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; text-align: center; white-space: normal; line-height: 1.2; }
+  .lm-tab-btn.active { background: rgba(56, 189, 248, 0.18); border-color: #38bdf8; border-bottom-color: #38bdf8; }
+  .standings-showcase-header { padding: 14px 12px; }
+  .standings-showcase-body { padding: 12px 8px; }
   .standings-table.dark-table th { padding: 6px 4px; font-size: 0.68rem; }
   .dark-standing-row td { padding: 9px 4px; font-size: 0.84rem; }
   .col-roster-th, .td-roster-toggle { display: none; }
