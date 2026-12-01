@@ -1478,6 +1478,7 @@ const de: Record<I18nKey, string> = {
   'admin.nnStatusTraining': 'Training läuft',
   'admin.nnStatusTrained': 'Trainiert',
   'admin.nnStatusUntrained': 'Training erforderlich',
+  'admin.nnNeedsRetrain': 'Nachtraining nötig (+{count})',
   'admin.nnTipTitle': 'Wichtiger Trainingshinweis:',
   'admin.nnTipDesc': 'Nach jedem Ergebnis-Update sollte das neuronale Netz neu trainiert werden, damit Prognosen die aktuelle Form berücksichtigen.',
   'admin.nnWarnTitle': 'Modell noch nicht trainiert (oder Merkmalsanzahl geändert):',

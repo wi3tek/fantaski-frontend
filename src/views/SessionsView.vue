@@ -175,6 +175,14 @@ const expandedWeekendKeys = ref<Record<string, boolean>>({})
 const refreshingWeekendKey = ref<string | null>(null)
 const weekendFeedback = ref<{ type: 'ok' | 'err'; text: string } | null>(null)
 
+const isWithinOneMonth = (dateStr?: string | null): boolean => {
+  if (!dateStr) return true
+  const parsed = Date.parse(String(dateStr).slice(0, 10))
+  if (!Number.isFinite(parsed)) return true
+  const diffDays = Math.abs(Date.now() - parsed) / 86400000
+  return diffDays <= 31
+}
+
 const groupedSessionWeekends = computed(() => {
   interface WeekendBucket {
     key: string
@@ -722,7 +730,7 @@ onMounted(() => {
               </div>
               <div class="wg-actions" @click.stop>
                 <button
-                  v-if="auth.isAdmin.value && grp.eventId"
+                  v-if="auth.isAdmin.value && grp.eventId && isWithinOneMonth(grp.maxDate || grp.minDate)"
                   type="button"
                   class="btn-weekend-refresh"
                   :disabled="refreshingWeekendKey === grp.key"

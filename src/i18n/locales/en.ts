@@ -1478,6 +1478,7 @@ const en: Record<I18nKey, string> = {
   'admin.nnStatusTraining': 'Training in progress',
   'admin.nnStatusTrained': 'Trained',
   'admin.nnStatusUntrained': 'Needs training',
+  'admin.nnNeedsRetrain': 'Needs retraining (+{count})',
   'admin.nnTipTitle': 'Important training tip:',
   'admin.nnTipDesc': 'After any results update (manual FIS scrape, missing session fetch, nightly batch, or weather enrichment), retrain the model so predictions reflect current athlete form.',
   'admin.nnWarnTitle': 'Model not trained yet (or input feature count changed):',

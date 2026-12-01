@@ -428,6 +428,16 @@ const isRefreshingSession = ref(false)
 const sessionRefreshNotice = ref('')
 const sessionRefreshError = ref('')
 
+const isWithinOneMonth = (dateStr?: string | null): boolean => {
+  if (!dateStr) return true
+  const parsed = Date.parse(String(dateStr).slice(0, 10))
+  if (!Number.isFinite(parsed)) return true
+  const diffDays = Math.abs(Date.now() - parsed) / 86400000
+  return diffDays <= 31
+}
+
+const canRefreshSession = computed(() => auth.isAdmin.value && isWithinOneMonth(session.value?.date))
+
 const refreshSessionFromFis = async () => {
   if (!session.value?._id || isRefreshingSession.value) return
   isRefreshingSession.value = true
@@ -497,7 +507,7 @@ onMounted(() => {
           <span class="badge blue">{{ session.category_code }}</span>
           <span class="badge gray">{{ formatSessionTypeLabel(session.session_type) }}</span>
           <button
-            v-if="auth.isAdmin.value"
+            v-if="canRefreshSession"
             type="button"
             class="btn-refresh-session"
             :disabled="isRefreshingSession"

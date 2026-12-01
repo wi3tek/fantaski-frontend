@@ -3354,6 +3354,13 @@ onUnmounted(() => {
           </div>
           <div class="header-badges">
             <span
+              v-if="modelInfo?.needs_retrain && !isTrainingModel"
+              class="status-pill-indicator pill-running"
+            >
+              <span class="status-dot"></span>
+              {{ t('admin.nnNeedsRetrain', { count: modelInfo?.new_sessions_since_train || 1 }) }}
+            </span>
+            <span
               class="status-pill-indicator"
               :class="isTrainingModel ? 'pill-running' : 'pill-idle'"
             >
@@ -5983,21 +5990,49 @@ onUnmounted(() => {
 @media (max-width: 768px) {
   .admin-page {
     padding: 12px 10px;
+    overflow-x: hidden;
   }
   .tabs {
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
-    gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 14px;
   }
   .tabs button {
-    flex-shrink: 0;
-    padding: 8px 12px;
-    font-size: 0.88em;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    font-size: 0.82rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #f8fafc;
+    color: #334155;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tabs button.active {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+    border-bottom-color: #0f172a;
+  }
+  .header-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
   }
   .admin-card {
-    padding: 14px;
+    padding: 12px;
   }
   .admin-card-header.flex-between {
     flex-direction: column;
@@ -6413,11 +6448,6 @@ onUnmounted(() => {
     flex-direction: column;
     gap: 10px;
     margin-top: 10px;
-  }
-  .tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
   }
 }
 </style>

@@ -1492,6 +1492,7 @@ export const pl = {
   'admin.nnStatusTraining': 'Trening w toku',
   'admin.nnStatusTrained': 'Wytrenowany',
   'admin.nnStatusUntrained': 'Wymaga treningu',
+  'admin.nnNeedsRetrain': 'Do wytrenowania (+{count})',
   'admin.nnTipTitle': 'Ważna wskazówka treningowa:',
   'admin.nnTipDesc': 'Po każdej aktualizacji wyników (ręczny scraper FIS, dociąganie brakujących zawodów, nocne przetwarzanie bazy czy wzbogacenie danych pogodowych) należy przetrenować model na zaktualizowanych danych, aby predykcje uwzględniały aktualną formę zawodników.',
   'admin.nnWarnTitle': 'Model nie jest jeszcze wytrenowany (lub zmieniła się liczba cech wejściowych):',
