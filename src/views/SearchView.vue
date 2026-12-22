@@ -18,7 +18,7 @@ const router = useRouter()
 
 // --- STAN BAZOWY Z API ---
 const availableNames = ref<string[]>([])
-const athletesWithPrices = ref<{ name: string; fis_code: number; price: number }[]>([])
+const athletesWithPrices = ref<{ name: string; fis_code: number; price: number; price_delta?: number | null }[]>([])
 const dictionaries = ref({ places: [], hills: {}, categories: {}, sessions: {} })
 
 // --- STAN FORMULARZA I FILTRÓW ---
@@ -255,7 +255,12 @@ const visibleAthletes = computed(() => {
   const active = searchedNames.value.filter((name) => !excludedNames.value.includes(name))
   return active
     .map((name) => {
-      return { name, price: athletesWithPrices.value.find((a) => a.name === name)?.price || null }
+      const found = athletesWithPrices.value.find((a) => a.name === name)
+      return {
+        name,
+        price: found?.price || null,
+        price_delta: found?.price_delta ?? null,
+      }
     })
     .sort((a, b) => (b.price ?? -1) - (a.price ?? -1))
 })

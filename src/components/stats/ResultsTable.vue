@@ -39,6 +39,36 @@ const rowsWindowSize = 15
 const colStart = ref(0)
 const athletesWindowSize = ref(1)
 const showViewFiltersMobile = ref(false)
+const expandedMobileCards = ref<Record<string, boolean>>({})
+const MOBILE_CARD_LIMIT = 5
+
+const getRowCardKey = (row: any, idx: number) =>
+  `${row?.meta?.codex ?? 'row'}-${row?.meta?.round ?? idx}-${idx}`
+
+const getCardOrderedAthletes = (row: any) => {
+  return [...displayedAthletes.value].sort((a, b) => {
+    const ja = row.athletes[a.name]
+    const jb = row.athletes[b.name]
+    if (ja && !jb) return -1
+    if (!ja && jb) return 1
+    if (ja && jb) {
+      return (ja.jump_rank ?? 999) - (jb.jump_rank ?? 999)
+    }
+    return 0
+  })
+}
+
+const getVisibleCardAthletes = (row: any, cardKey: string) => {
+  const ordered = getCardOrderedAthletes(row)
+  if (expandedMobileCards.value[cardKey] || ordered.length <= MOBILE_CARD_LIMIT) {
+    return ordered
+  }
+  return ordered.slice(0, MOBILE_CARD_LIMIT)
+}
+
+const toggleMobileCard = (cardKey: string) => {
+  expandedMobileCards.value[cardKey] = !expandedMobileCards.value[cardKey]
+}
 
 const tableWrapperRef = ref<HTMLElement | null>(null)
 let resizeObserver: ResizeObserver | null = null
@@ -53,8 +83,8 @@ const calculateVisibleColumns = () => {
     // Na mobile pokazujemy wszystkich zawodników wewnątrz jednej karty - wyłączamy wirtualizację kolumn
     athletesWindowSize.value = props.filteredVisibleAthletes.length || 1
   } else {
-    // Desktop: Klasyczny D-Pad
-    const availableForAthletes = wrapperWidth - 360
+    // Desktop: Klasyczny D-Pad (118px Data + 260px Miejsce = 378px)
+    const availableForAthletes = wrapperWidth - 378
     athletesWindowSize.value = Math.max(1, Math.floor(availableForAthletes / 133))
   }
 
@@ -183,16 +213,14 @@ const getSessionName = (code: string) => formatSessionType(code)
       <div class="nav-horizontal">
         <div class="nav-info-group" style="display: flex; gap: 30px; flex-wrap: wrap">
           <span class="nav-label"
-          >{{ t('results.rowsLabel') }}
-            <strong
+          >{{ t('results.rowsLabel') }}&nbsp;<strong
             >{{ Math.min(rowStart + 1, groupedRows.length) }} -
               {{ Math.min(rowStart + rowsWindowSize, groupedRows.length) }} {{ t('results.of') }}
               {{ groupedRows.length }}</strong
             ></span
           >
           <span class="nav-label desktop-only"
-          >{{ t('results.colsLabel') }}
-            <strong
+          >{{ t('results.colsLabel') }}&nbsp;<strong
             >{{
                 filteredVisibleAthletes.length > 0
                   ? Math.min(colStart + 1, filteredVisibleAthletes.length)
@@ -219,7 +247,7 @@ const getSessionName = (code: string) => formatSessionType(code)
       </div>
 
       <div class="table-layout-wrapper desktop-only">
-        <div class="nav-vertical nav-left">
+        <div v-if="filteredVisibleAthletes.length > athletesWindowSize" class="nav-vertical nav-left">
           <div class="sticky-nav-buttons">
             <button
               class="nav-btn"
@@ -272,7 +300,7 @@ const getSessionName = (code: string) => formatSessionType(code)
               <td class="meta-cell sticky-col sticky-col-2">
                 <strong>{{ row.meta.place || '?' }} HS{{ row.meta.hill_size || '?' }}</strong>
                 <span style="color: #64748b"> • {{ getSessionName(row.meta.session_type) }}</span>
-                <RouterLink :to="`/sessions/${row.meta.session_id}`" class="session-link" style="margin-left: 6px">{{ t('common.details') }} ↗</RouterLink>
+                <RouterLink :to="`/sessions/${row.meta.session_id}`" class="session-link" style="margin-left: 6px">{{ t('common.details') }}</RouterLink>
                 <br />
                 <small>{{ getCategoryName(row.meta.category) }} | {{ t('common.round') }}: {{ row.meta.round }}</small>
               </td>
@@ -314,7 +342,7 @@ const getSessionName = (code: string) => formatSessionType(code)
           </table>
         </div>
 
-        <div class="nav-vertical nav-right">
+        <div v-if="filteredVisibleAthletes.length > athletesWindowSize" class="nav-vertical nav-right">
           <div class="sticky-nav-buttons">
             <button
               class="nav-btn"
@@ -337,12 +365,12 @@ const getSessionName = (code: string) => formatSessionType(code)
       </div>
 
       <div class="mobile-layout-wrapper mobile-only">
-        <div class="m-card" v-for="(row, idx) in displayedRows" :key="idx">
+        <div class="m-card" v-for="(row, idx) in displayedRows" :key="getRowCardKey(row, idx)">
 
           <div class="m-card-header">
             <div class="m-date-row">
               <span class="m-date">{{ row.meta.date }} <small v-if="row.meta.time" class="m-time">· {{ row.meta.time }}</small></span>
-              <RouterLink :to="`/sessions/${row.meta.session_id}`" class="m-link">{{ t('common.details') }} ↗</RouterLink>
+              <RouterLink :to="`/sessions/${row.meta.session_id}`" class="m-link">{{ t('common.details') }}</RouterLink>
             </div>
             <div class="m-title">
               {{ row.meta.place }} HS{{ row.meta.hill_size || '?' }}
@@ -354,7 +382,11 @@ const getSessionName = (code: string) => formatSessionType(code)
           </div>
 
           <div class="m-card-body">
-            <div class="m-athlete-row" v-for="athlete in displayedAthletes" :key="athlete.name">
+            <div
+              class="m-athlete-row"
+              v-for="athlete in getVisibleCardAthletes(row, getRowCardKey(row, idx))"
+              :key="athlete.name"
+            >
               <div class="m-ath-info">
                 <button @click="excludeAthlete(athlete.name)" class="m-btn-close" :title="t('results.hideShort')">✕</button>
                 <span v-if="athlete.price" class="badge price-header-badge">{{ Number(athlete.price).toFixed(1) }}</span>
@@ -367,7 +399,7 @@ const getSessionName = (code: string) => formatSessionType(code)
                     <div class="m-stat" :class="getStatClass(row.athletes[athlete.name].jump_rank, row.minRank, row.maxRank)">
                       {{ t('results.mobileRank') }} <strong>{{ row.athletes[athlete.name].jump_rank }}.</strong>
                     </div>
-                    <div class="m-stat" :class="getStatClass(row.athletes[athlete.name].distance, row.maxDist, row.minDist)">
+                    <div class="m-stat m-stat-dist" :class="getStatClass(row.athletes[athlete.name].distance, row.maxDist, row.minDist)">
                       {{ t('results.mobileDist') }} <strong>{{ row.athletes[athlete.name].distance }} m</strong>
                     </div>
                     <div class="m-stat" :class="getStatClass(row.athletes[athlete.name].points, row.maxPoints, row.minPoints)">
@@ -378,6 +410,20 @@ const getSessionName = (code: string) => formatSessionType(code)
                 <div v-else class="m-no-jump">{{ t('results.mobileNoJump') }}</div>
               </div>
             </div>
+          </div>
+
+          <div v-if="displayedAthletes.length > MOBILE_CARD_LIMIT" class="m-card-footer">
+            <button
+              type="button"
+              class="m-show-more-btn"
+              @click="toggleMobileCard(getRowCardKey(row, idx))"
+            >
+              {{
+                expandedMobileCards[getRowCardKey(row, idx)]
+                  ? t('results.hideRemaining')
+                  : t('results.showRemaining', { count: displayedAthletes.length - MOBILE_CARD_LIMIT })
+              }}
+            </button>
           </div>
         </div>
       </div>
@@ -537,13 +583,20 @@ const getSessionName = (code: string) => formatSessionType(code)
 }
 .table-wrapper {
   flex-grow: 1;
+  min-width: 0;
+  overflow: auto;
+  max-height: 75vh;
   border-top: 1px solid #cbd5e1;
   border-bottom: 1px solid #cbd5e1;
+  border-left: 1px solid #cbd5e1;
+  border-right: 1px solid #cbd5e1;
 }
 .results-table {
   width: max-content;
+  min-width: 100%;
   table-layout: fixed;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
   font-size: 0.9em;
 }
@@ -553,44 +606,52 @@ const getSessionName = (code: string) => formatSessionType(code)
   font-weight: bold;
   text-align: center;
   text-transform: uppercase;
-  padding: 0;
+  padding: 10px 8px;
+  vertical-align: middle;
   position: sticky;
   top: 0;
   z-index: 30;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.15);
+  border-bottom: 2px solid #cbd5e1;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08);
+}
+.results-table th.athlete-col {
+  padding: 0;
 }
 .results-table td {
   padding: 12px 10px;
   border-bottom: 1px solid #e2e8f0;
+  background-color: #ffffff;
 }
 .sticky-col-1 {
   position: sticky;
   left: 0;
-  width: 100px;
-  min-width: 100px;
-  max-width: 100px;
-  z-index: 5;
+  width: 118px;
+  min-width: 118px;
+  max-width: 118px;
+  z-index: 15;
 }
 .sticky-col-2 {
   position: sticky;
-  left: 100px;
+  left: 118px;
   width: 260px;
   min-width: 260px;
   max-width: 260px;
   border-right: 2px solid #cbd5e1;
-  z-index: 5;
+  z-index: 15;
   white-space: normal;
   word-wrap: break-word;
 }
 .results-table th.sticky-col-1,
 .results-table th.sticky-col-2 {
-  z-index: 40;
-  background-color: #e2e8f0;
+  z-index: 50;
+  top: 0;
+  background-color: #e2e8f0 !important;
   padding: 12px 10px;
+  vertical-align: middle;
 }
 .results-table td.sticky-col-1,
 .results-table td.sticky-col-2 {
-  background-color: #f8fafc;
+  background-color: #f8fafc !important;
 }
 .athlete-col,
 .athlete-cell {
@@ -609,27 +670,26 @@ const getSessionName = (code: string) => formatSessionType(code)
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  min-height: 100px;
+  justify-content: center;
+  gap: 6px;
+  min-height: 76px;
   height: 100%;
-  padding: 12px 25px 12px 10px;
+  padding: 10px 26px 10px 10px;
 }
 .athlete-name {
-  line-height: 1.2;
+  line-height: 1.25;
   font-size: 0.9em;
+  text-align: center;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: auto;
-  display: flex;
-  align-items: flex-start;
 }
 .btn-close {
   position: absolute;
-  bottom: 22px;
-  right: 5px;
+  top: 6px;
+  right: 6px;
   background: #ef4444;
   color: white;
   border: none;
@@ -652,6 +712,9 @@ const getSessionName = (code: string) => formatSessionType(code)
   flex-direction: column;
   gap: 4px;
 }
+.jump-data > span {
+  white-space: nowrap;
+}
 .jump-in-points {
   opacity: 1;
 }
@@ -673,7 +736,6 @@ const getSessionName = (code: string) => formatSessionType(code)
 .price-header-badge {
   background: #fcd34d;
   color: #78350f;
-  margin-bottom: auto;
 }
 
 .vf-mobile-toggle,
@@ -827,9 +889,33 @@ const getSessionName = (code: string) => formatSessionType(code)
   .m-jump-data {
     display: flex;
     justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
     font-size: 0.9em;
   }
-  .m-stat { color: #475569; }
+  .m-stat {
+    color: #475569;
+    white-space: nowrap;
+  }
+  .m-card-footer {
+    padding: 8px 12px 10px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+  }
+  .m-show-more-btn {
+    width: 100%;
+    padding: 8px 12px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    color: #0369a1;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .m-show-more-btn:hover {
+    background: #f1f5f9;
+  }
   .m-no-jump { color: #94a3b8; font-style: italic; font-size: 0.9em; text-align: center; width: 100%; }
 
   .vf-header-row {
