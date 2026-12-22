@@ -6,9 +6,42 @@ import { RouterLink, useRoute } from 'vue-router'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
+import {
+  resolveResultsStatus,
+  getLastCheckedRaw,
+  formatSessionTimestamp,
+  type NormalizedResultsStatus,
+} from '@/utils/sessionStatus'
 
 const auth = useAuth()
-const { t, formatCategory, formatSessionsCount } = useI18n()
+const { t, bcp47Locale, formatCategory, formatSessionsCount } = useI18n()
+
+const resultsStatusLabel = (status: NormalizedResultsStatus): string => {
+  if (status === 'OFFICIAL') return t('sessions.resultsStatusOfficial')
+  if (status === 'PROVISIONAL') return t('sessions.resultsStatusProvisional')
+  if (status === 'CANCELLED') return t('sessions.resultsStatusCancelled')
+  return t('sessions.resultsStatusPending')
+}
+
+const resultsStatusClass = (status: NormalizedResultsStatus): string => {
+  if (status === 'OFFICIAL') return 'official'
+  if (status === 'PROVISIONAL') return 'provisional'
+  if (status === 'CANCELLED') return 'cancelled'
+  return 'pending'
+}
+
+const resultsStatusTooltip = (s: SessionLight): string => {
+  const status = resolveResultsStatus(s)
+  const parts: string[] = []
+  if (status === 'PROVISIONAL') {
+    parts.push(t('sessions.resultsStatusProvisionalHint'))
+  }
+  const formatted = formatSessionTimestamp(getLastCheckedRaw(s), bcp47Locale.value)
+  if (formatted) {
+    parts.push(t('sessions.lastCheckedAt', { date: formatted }))
+  }
+  return parts.join(' • ')
+}
 
 interface SessionLight {
   _id: string
@@ -26,6 +59,10 @@ interface SessionLight {
   is_cancelled?: boolean
   has_results?: boolean
   awaiting_results?: boolean
+  results_status?: string | null
+  last_checked?: string | null
+  results_verified_at?: string | null
+  results_first_seen_at?: string | null
 }
 
 interface Country {
@@ -763,14 +800,19 @@ onMounted(() => {
                   <span v-if="s.hillSize" class="cal-session-hill">
                     HS {{ s.hillSize }}
                   </span>
-                  <span v-if="s.has_results" class="sess-status-pill done">
-                    {{ t('sessions.statusHasResults') }}
+                  <span
+                    class="sess-status-pill"
+                    :class="resultsStatusClass(resolveResultsStatus(s))"
+                    :title="resultsStatusTooltip(s) || undefined"
+                  >
+                    {{ resultsStatusLabel(resolveResultsStatus(s)) }}
                   </span>
-                  <span v-else-if="s.is_cancelled" class="cal-session-cancelled">
-                    {{ t('sessions.statusCancelled') }}
-                  </span>
-                  <span v-else class="sess-status-pill awaiting">
-                    {{ t('sessions.statusAwaiting') }}
+                  <span
+                    v-if="getLastCheckedRaw(s)"
+                    class="sess-checked-meta"
+                    :title="resultsStatusTooltip(s) || undefined"
+                  >
+                    {{ t('sessions.lastCheckedAt', { date: formatSessionTimestamp(getLastCheckedRaw(s), bcp47Locale) }) }}
                   </span>
                 </div>
                 <RouterLink :to="`/sessions/${s._id}`" class="btn-details-sm">
@@ -825,6 +867,17 @@ onMounted(() => {
                   >
                     {{ formatSessionType(s.session_type) }}
                   </span>
+                  <span
+                    class="sess-status-pill"
+                    style="margin-left: 6px"
+                    :class="resultsStatusClass(resolveResultsStatus(s))"
+                    :title="resultsStatusTooltip(s) || undefined"
+                  >
+                    {{ resultsStatusLabel(resolveResultsStatus(s)) }}
+                  </span>
+                  <div v-if="getLastCheckedRaw(s)" class="sess-checked-meta" style="margin-top: 3px">
+                    {{ t('sessions.lastCheckedAt', { date: formatSessionTimestamp(getLastCheckedRaw(s), bcp47Locale) }) }}
+                  </div>
                 </td>
                 <td style="text-align: right">
                   <RouterLink :to="`/sessions/${s._id}`" class="btn-details-sm">
@@ -867,6 +920,18 @@ onMounted(() => {
               <span class="place-name">{{ s.event_place || t('common.noPlace') }}</span>
             </div>
             <small v-if="s.title" class="session-sub-title smc-subtitle">{{ s.title }}</small>
+            <div class="smc-status-row">
+              <span
+                class="sess-status-pill"
+                :class="resultsStatusClass(resolveResultsStatus(s))"
+                :title="resultsStatusTooltip(s) || undefined"
+              >
+                {{ resultsStatusLabel(resolveResultsStatus(s)) }}
+              </span>
+              <span v-if="getLastCheckedRaw(s)" class="sess-checked-meta">
+                {{ t('sessions.lastCheckedAt', { date: formatSessionTimestamp(getLastCheckedRaw(s), bcp47Locale) }) }}
+              </span>
+            </div>
 
             <div class="smc-actions">
               <RouterLink :to="`/sessions/${s._id}`" class="btn-details-sm smc-full-btn">
@@ -1661,17 +1726,46 @@ onMounted(() => {
 .sess-status-pill {
   font-size: 0.72em;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
-.sess-status-pill.done {
+.sess-status-pill.done,
+.sess-status-pill.official {
   background: #dcfce7;
   color: #166534;
+  border: 1px solid #bbf7d0;
 }
-.sess-status-pill.awaiting {
+.sess-status-pill.provisional {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+.sess-status-pill.awaiting,
+.sess-status-pill.pending {
   background: #dbeafe;
   color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+.sess-status-pill.cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+.sess-checked-meta {
+  font-size: 0.72em;
+  color: #64748b;
+  white-space: nowrap;
+}
+.smc-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 .weekend-fb-ok {
   background: #dcfce7;

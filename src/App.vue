@@ -3,12 +3,14 @@ import { RouterLink, RouterView, useRoute, useRouter, type RouteLocationNormaliz
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useNotice } from '@/stores/notice'
+import { useFeedback } from '@/composables/useFeedback'
 import { useNotifications } from '@/stores/notifications'
 import { useI18n, type LocaleCode } from '@/i18n'
 import { api, clearApiCache } from '@/api/client'
 
 const auth = useAuth()
 const notice = useNotice()
+const feedback = useFeedback()
 const route = useRoute()
 const router = useRouter()
 const { locale, currentOption, locales, setLocale, t } = useI18n()
@@ -95,11 +97,22 @@ const openNotification = async (notif: any) => {
   router.push(notif.link || '/draft')
 }
 
-watch(isMenuOpen, (open) => {
+const syncBodyOverflow = () => {
   if (typeof document !== 'undefined') {
-    document.body.style.overflow = open ? 'hidden' : ''
+    document.body.style.overflow =
+      isMenuOpen.value || feedback.confirmState.value.isOpen ? 'hidden' : ''
   }
-})
+}
+
+watch(isMenuOpen, syncBodyOverflow)
+watch(() => feedback.confirmState.value.isOpen, syncBodyOverflow)
+
+const handleGlobalKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && feedback.confirmState.value.isOpen) {
+    e.preventDefault()
+    feedback.resolveConfirm(false)
+  }
+}
 
 const isProtectedRoute = (r: RouteLocationNormalizedLoaded) =>
   Boolean(r.meta?.requiresAuth || r.meta?.requiresSearch || r.meta?.requiresPro || r.meta?.requiresAdmin)
@@ -290,6 +303,7 @@ watch(
 
 onMounted(async () => {
   document.addEventListener('click', closeDropdown)
+  window.addEventListener('keydown', handleGlobalKeydown)
   window.addEventListener('auth:expired', handleAutoExpiredRedirect)
   window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
   window.addEventListener('appinstalled', handleAppInstalled)
@@ -315,7 +329,11 @@ onMounted(async () => {
 
 onUnmounted(() => {
   document.removeEventListener('click', closeDropdown)
+  window.removeEventListener('keydown', handleGlobalKeydown)
   window.removeEventListener('auth:expired', handleAutoExpiredRedirect)
+  if (typeof document !== 'undefined') {
+    document.body.style.overflow = ''
+  }
   window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
   window.removeEventListener('appinstalled', handleAppInstalled)
   stopEventStream()
@@ -818,6 +836,74 @@ onUnmounted(() => {
             {{ t('pwa.gotIt') }}
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- GLOBALNY DIALOG POTWIERDZENIA (useFeedback) -->
+    <div
+      v-if="feedback.confirmState.value.isOpen"
+      class="auth-modal-overlay feedback-confirm-overlay"
+      role="dialog"
+      aria-modal="true"
+      @click.self="feedback.resolveConfirm(false)"
+    >
+      <div class="auth-modal feedback-confirm-modal">
+        <button
+          type="button"
+          class="auth-close-btn"
+          :aria-label="t('common.close')"
+          @click="feedback.resolveConfirm(false)"
+        >
+          &times;
+        </button>
+        <div class="feedback-confirm-header">
+          <div class="feedback-confirm-icon" :class="{ danger: feedback.confirmState.value.danger }">
+            <span>{{ feedback.confirmState.value.danger ? '⚠️' : '❓' }}</span>
+          </div>
+          <h3>{{ feedback.confirmState.value.title }}</h3>
+          <p class="feedback-confirm-msg">{{ feedback.confirmState.value.message }}</p>
+        </div>
+        <div class="feedback-confirm-actions">
+          <button
+            type="button"
+            class="btn-fb-cancel"
+            @click="feedback.resolveConfirm(false)"
+          >
+            {{ feedback.confirmState.value.cancelText || t('common.cancel') }}
+          </button>
+          <button
+            type="button"
+            class="btn-fb-confirm"
+            :class="{ danger: feedback.confirmState.value.danger }"
+            @click="feedback.resolveConfirm(true)"
+          >
+            {{ feedback.confirmState.value.confirmText || t('feedback.confirmBtn') }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GLOBALNE TOASTY (useFeedback) -->
+    <div v-if="feedback.toasts.value.length > 0" class="feedback-toast-stack" aria-live="polite">
+      <div
+        v-for="item in feedback.toasts.value"
+        :key="item.id"
+        class="feedback-toast"
+        :class="`toast-${item.type}`"
+        role="status"
+      >
+        <span class="feedback-toast-icon" aria-hidden="true">
+          {{ item.type === 'success' ? '✓' : item.type === 'error' ? '!' : 'i' }}
+        </span>
+        <span class="feedback-toast-text">{{ item.message }}</span>
+        <button
+          type="button"
+          class="feedback-toast-close"
+          :aria-label="t('common.close')"
+          @click="feedback.dismissToast(item.id)"
+        >
+          &times;
+        </button>
       </div>
     </div>
 
@@ -2127,5 +2213,169 @@ onUnmounted(() => {
 .lang-option-btn.active {
   background: #1e293b;
   color: #38bdf8;
+}
+
+/* Globalny Confirm Dialog i Toasty (useFeedback) */
+.feedback-confirm-overlay {
+  z-index: 12000;
+}
+.feedback-confirm-modal {
+  max-width: 440px;
+  padding: 24px 22px 20px;
+}
+.feedback-confirm-header {
+  text-align: center;
+  margin-bottom: 18px;
+}
+.feedback-confirm-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+}
+.feedback-confirm-icon.danger {
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+.feedback-confirm-header h3 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+  color: #0f172a;
+}
+.feedback-confirm-msg {
+  margin: 0;
+  color: #475569;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.feedback-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.btn-fb-cancel,
+.btn-fb-confirm {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.btn-fb-cancel {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+.btn-fb-cancel:hover {
+  background: #e2e8f0;
+}
+.btn-fb-confirm {
+  background: #0284c7;
+  color: #ffffff;
+}
+.btn-fb-confirm:hover {
+  background: #0369a1;
+}
+.btn-fb-confirm.danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+.btn-fb-confirm.danger:hover {
+  background: #b91c1c;
+}
+.feedback-toast-stack {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 12500;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 24px));
+  pointer-events: none;
+}
+.feedback-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  color: #f8fafc;
+  background: #0f172a;
+  border: 1px solid #334155;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.35);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.feedback-toast.toast-success {
+  background: #064e3b;
+  border-color: #10b981;
+}
+.feedback-toast.toast-error {
+  background: #7f1d1d;
+  border-color: #ef4444;
+}
+.feedback-toast.toast-info {
+  background: #0c4a6e;
+  border-color: #38bdf8;
+}
+.feedback-toast-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.18);
+}
+.feedback-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+}
+.feedback-toast-close {
+  background: transparent;
+  border: none;
+  color: inherit;
+  opacity: 0.8;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.feedback-toast-close:hover {
+  opacity: 1;
+}
+@media (max-width: 640px) {
+  .feedback-confirm-actions {
+    flex-direction: column-reverse;
+  }
+  .btn-fb-cancel,
+  .btn-fb-confirm {
+    width: 100%;
+    min-height: 44px;
+  }
+  .feedback-toast-stack {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    max-width: none;
+  }
 }
 </style>

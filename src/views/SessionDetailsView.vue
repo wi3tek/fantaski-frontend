@@ -6,11 +6,28 @@ import CountryFlag from '@/components/CountryFlag.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
+import {
+  resolveResultsStatus,
+  getLastCheckedRaw,
+  formatSessionTimestamp,
+} from '@/utils/sessionStatus'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
-const { t, formatSessionType, formatHillType, formatJumpersCount } = useI18n()
+const { t, bcp47Locale, formatSessionType, formatHillType, formatJumpersCount } = useI18n()
+
+const sessionResultsStatus = computed(() => resolveResultsStatus(session.value))
+const sessionResultsStatusLabel = computed(() => {
+  const st = sessionResultsStatus.value
+  if (st === 'OFFICIAL') return t('sessions.resultsStatusOfficial')
+  if (st === 'PROVISIONAL') return t('sessions.resultsStatusProvisional')
+  if (st === 'CANCELLED') return t('sessions.resultsStatusCancelled')
+  return t('sessions.resultsStatusPending')
+})
+const sessionLastCheckedFormatted = computed(() =>
+  formatSessionTimestamp(getLastCheckedRaw(session.value), bcp47Locale.value),
+)
 const sessionId = route.params.id
 
 const session = ref<any>(null)
@@ -506,6 +523,20 @@ onMounted(() => {
         <div class="badges">
           <span class="badge blue">{{ session.category_code }}</span>
           <span class="badge gray">{{ formatSessionTypeLabel(session.session_type) }}</span>
+          <span
+            class="results-status-badge"
+            :class="sessionResultsStatus.toLowerCase()"
+            :title="
+              sessionResultsStatus === 'PROVISIONAL'
+                ? t('sessions.resultsStatusProvisionalHint')
+                : undefined
+            "
+          >
+            {{ sessionResultsStatusLabel }}
+          </span>
+          <span v-if="sessionLastCheckedFormatted" class="results-checked-pill">
+            {{ t('sessions.lastCheckedAt', { date: sessionLastCheckedFormatted }) }}
+          </span>
           <button
             v-if="canRefreshSession"
             type="button"
@@ -820,6 +851,12 @@ onMounted(() => {
 
         <p v-if="session.is_cancelled || session.results_data?.is_cancelled" class="cancelled-alert">
           {{ t('sessionDetail.cancelledBanner') }}
+        </p>
+        <p v-else-if="sessionResultsStatus === 'PROVISIONAL'" class="provisional-alert">
+          {{ t('sessions.resultsStatusProvisionalHint') }}
+          <span v-if="sessionLastCheckedFormatted" class="provisional-alert-time">
+            · {{ t('sessions.lastCheckedAt', { date: sessionLastCheckedFormatted }) }}
+          </span>
         </p>
         <p v-else-if="!session.results_data?.results?.length" class="awaiting-alert">
           {{ t('sessionDetail.awaitingBanner') }}
@@ -1772,6 +1809,59 @@ onMounted(() => {
   font-size: 0.8em;
 }
 
+.results-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.results-status-badge.official {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+.results-status-badge.provisional {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+.results-status-badge.pending {
+  background: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+.results-status-badge.cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+.results-checked-pill {
+  font-size: 0.76rem;
+  color: #64748b;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.provisional-alert {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.provisional-alert-time {
+  font-weight: 500;
+  opacity: 0.9;
+}
 .cancelled-alert {
   background: #fef2f2;
   color: #b91c1c;

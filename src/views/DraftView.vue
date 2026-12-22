@@ -90,8 +90,14 @@ const filteredLeagues = computed(() => {
   return leagues.value
 })
 
-const myStandingRow = (lg: any) =>
-  (lg.standings || []).find((r: any) => r.user_id === myUserId.value) || null
+const myStandingRow = (lg: any) => {
+  const row = (lg.standings || []).find((r: any) => r.user_id === myUserId.value)
+  if (row) return row
+  if (lg.my_rank != null && lg.my_points != null) {
+    return { rank: lg.my_rank, total_points: lg.my_points }
+  }
+  return null
+}
 
 const currentTurnPlayerName = (lg: any) => {
   if (!lg?.current_turn_user_id) return ''
@@ -155,17 +161,21 @@ const onJoinCodeInput = () => {
   joinCodeInput.value = joinCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12)
 }
 
-const hydrateActiveLeagues = async (list: any[]) => {
-  const targets = list.filter((lg) => lg.status === 'LEAGUE_ACTIVE' || lg.status === 'COMPLETED')
-  if (targets.length === 0) return
-  const details = await Promise.all(
-    targets.map((lg) => api.get<any>(`/draft/leagues/${encodeURIComponent(lg.id)}`).catch(() => null))
-  )
-  const byId = new Map<string, any>()
-  for (const d of details) {
-    if (d?.id) byId.set(d.id, d)
+const refreshSingleLeague = async (leagueId: string) => {
+  try {
+    const detail = await api.get<any>(`/draft/leagues/${encodeURIComponent(leagueId)}`)
+    if (!detail?.id) return
+    const idx = leagues.value.findIndex((lg) => lg.id === detail.id)
+    if (idx >= 0) {
+      const next = leagues.value.slice()
+      next[idx] = detail
+      leagues.value = next
+    } else {
+      await fetchLeaguesList(true)
+    }
+  } catch {
+    await fetchLeaguesList(true)
   }
-  leagues.value = leagues.value.map((lg) => (byId.has(lg.id) ? byId.get(lg.id) : lg))
 }
 
 const fetchLeaguesList = async (silent = false) => {
@@ -174,7 +184,6 @@ const fetchLeaguesList = async (silent = false) => {
     const data = await api.get<any>('/draft/leagues')
     eligibility.value = data.eligibility || eligibility.value
     leagues.value = data.leagues || []
-    await hydrateActiveLeagues(leagues.value)
   } catch (e: any) {
     if (!silent) errorMsg.value = e.message || t('draft.errLoadLeagues')
   } finally {
@@ -270,6 +279,10 @@ watch(
 
 watch(lastDraftEvent, (ev) => {
   if (!ev) return
+  if (ev.league_id && ev.event !== 'league_deleted' && leagues.value.some((lg) => lg.id === ev.league_id)) {
+    refreshSingleLeague(ev.league_id)
+    return
+  }
   fetchLeaguesList(true)
 })
 
@@ -1289,14 +1302,15 @@ onMounted(async () => {
 }
 
 @media (max-width: 780px) {
-  .draft-page { padding: 12px 10px; overflow-x: clip; }
-  .draft-container, .hub-card, .create-card, .join-card { min-width: 0; width: 100%; box-sizing: border-box; }
-  .draft-hero { padding: 16px 14px; }
-  .hub-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .draft-hub-page { padding: 12px 10px; overflow-x: clip; }
+  .draft-hub-container, .league-hub-card, .invite-spotlight-card, .hub-empty-card, .draft-modal-card { min-width: 0; width: 100%; box-sizing: border-box; }
+  .hub-hero { flex-direction: column; align-items: stretch; padding: 18px 16px; gap: 14px; }
+  .hub-hero-actions { flex-wrap: wrap; width: 100%; }
+  .hub-bar { flex-direction: column; align-items: stretch; gap: 10px; }
   .hub-filter-pills { flex-wrap: wrap; }
+  .join-code-row { flex-direction: column; align-items: stretch; }
   .invite-code-input { min-width: 0; width: 100%; }
   .create-grid { grid-template-columns: 1fr; }
-  .checkbox-group { grid-column: span 1; }
   .hub-cards-grid { grid-template-columns: 1fr; }
 }
 </style>

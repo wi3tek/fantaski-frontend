@@ -19,6 +19,9 @@ interface Athlete {
   profile_url: string
   flagUrl?: string
   price?: number | null
+  previous_price?: number | null
+  price_delta?: number | null
+  price_updated_at?: string | null
 }
 
 const athletes = ref<Athlete[]>([])
@@ -324,6 +327,19 @@ const getAthletePrice = (athlete: Athlete): number | null => {
   return null
 }
 
+const formatPriceDelta = (delta: number): string => {
+  const abs = Math.abs(delta)
+  const formatted = Math.abs(abs * 10 - Math.round(abs * 10)) < 1e-6 ? abs.toFixed(1) : abs.toFixed(2)
+  return delta > 0 ? `↑ +${formatted}` : `↓ -${formatted}`
+}
+
+const getPriceDeltaTitle = (athlete: Athlete): string => {
+  if (athlete.previous_price != null) {
+    return t('common.previousPrice', { price: Number(athlete.previous_price).toFixed(1) })
+  }
+  return ''
+}
+
 const getCountryDisplay = (code: string) => {
   const c = countries.value.find(country => country.code === code)
   return c ? `${c.name} (${code})` : code
@@ -570,8 +586,18 @@ onUnmounted(() => {
               <span v-else class="status-dot active" :title="t('common.active')"></span>
             </td>
             <td v-if="auth.isPro.value" class="col-price">
-              <span v-if="getAthletePrice(athlete) != null" class="price-chip">
-                {{ getAthletePrice(athlete)!.toFixed(1) }}
+              <span v-if="getAthletePrice(athlete) != null" class="price-chip-wrap">
+                <span class="price-chip">
+                  {{ getAthletePrice(athlete)!.toFixed(1) }}
+                </span>
+                <span
+                  v-if="athlete.price_delta != null && athlete.price_delta !== 0"
+                  class="price-delta"
+                  :class="athlete.price_delta > 0 ? 'delta-up' : 'delta-down'"
+                  :title="getPriceDeltaTitle(athlete)"
+                >
+                  {{ formatPriceDelta(athlete.price_delta) }}
+                </span>
               </span>
               <span v-else class="text-muted">-</span>
             </td>
@@ -611,8 +637,18 @@ onUnmounted(() => {
               <span v-if="athlete.status !== 'Active'" class="status-dot inactive" :title="t('common.retired')"></span>
               <span v-else class="status-dot active" :title="t('common.active')"></span>
             </div>
-            <span v-if="auth.isPro.value && getAthletePrice(athlete) != null" class="price-chip">
-              {{ t('common.price') }}: {{ getAthletePrice(athlete)!.toFixed(1) }} {{ t('common.mln') }}
+            <span v-if="auth.isPro.value && getAthletePrice(athlete) != null" class="price-chip-wrap amc-price-wrap">
+              <span class="price-chip">
+                {{ t('common.price') }}: {{ getAthletePrice(athlete)!.toFixed(1) }} {{ t('common.mln') }}
+              </span>
+              <span
+                v-if="athlete.price_delta != null && athlete.price_delta !== 0"
+                class="price-delta"
+                :class="athlete.price_delta > 0 ? 'delta-up' : 'delta-down'"
+                :title="getPriceDeltaTitle(athlete)"
+              >
+                {{ formatPriceDelta(athlete.price_delta) }}
+              </span>
             </span>
           </div>
 
@@ -1026,12 +1062,30 @@ onUnmounted(() => {
 
 .col-country { width: 70px; text-align: center; }
 .col-name { width: auto; }
-.col-price { width: 85px; text-align: center; }
+.col-price { width: 122px; text-align: center; }
 .col-age { width: 75px; text-align: center; }
 .col-birthdate { width: 124px; white-space: nowrap; }
 .col-club { width: 20%; }
 .col-actions { width: 110px; text-align: right; }
 
+.price-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.amc-price-wrap {
+  flex-shrink: 0;
+}
+.price-delta {
+  font-size: 0.72em;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.price-delta.delta-up { color: #16a34a; }
+.price-delta.delta-down { color: #dc2626; }
 .price-chip {
   display: inline-block;
   background: #ecfdf5;

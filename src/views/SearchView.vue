@@ -50,6 +50,58 @@ const isCompactViewport = () =>
   typeof window !== 'undefined' &&
   (window.innerWidth <= 768 || (window.innerWidth <= 960 && window.innerHeight <= 520))
 
+const activeResultTab = ref<'ranking' | 'chart' | 'details'>('details')
+const isLoadingPrices = ref(false)
+
+const fetchAthletesWithPrices = async () => {
+  if (!auth.isPro.value || isLoadingPrices.value || athletesWithPrices.value.length > 0) return
+  isLoadingPrices.value = true
+  try {
+    const prices = await api.get('/stats/athletes/with-prices', { cacheTtlMs: 60000 }).catch(() => null)
+    if (prices) athletesWithPrices.value = prices
+  } finally {
+    isLoadingPrices.value = false
+  }
+}
+
+const hasPricedResults = computed(
+  () =>
+    auth.isPro.value &&
+    results.value.some((d: any) => {
+      if (excludedNames.value.includes(d.name)) return false
+      const hasJumps = Array.isArray(d.jumps) && d.jumps.length > 0
+      const ath = athletesWithPrices.value.find((a) => a.name === d.name)
+      return hasJumps && ath != null && ath.price != null
+    }),
+)
+
+const selectDefaultResultTab = () => {
+  if (priceMode.value && auth.isPro.value) {
+    activeResultTab.value = 'ranking'
+  } else {
+    activeResultTab.value = 'details'
+  }
+}
+
+watch(
+  () => auth.isPro.value,
+  (isPro) => {
+    if (isPro) {
+      fetchAthletesWithPrices()
+    } else {
+      athletesWithPrices.value = []
+      if (priceMode.value) priceMode.value = false
+      if (activeResultTab.value === 'chart') activeResultTab.value = 'details'
+    }
+  },
+)
+
+watch(hasPricedResults, (hasPriced) => {
+  if (!hasPriced && activeResultTab.value === 'chart') {
+    activeResultTab.value = priceMode.value && auth.isPro.value ? 'ranking' : 'details'
+  }
+})
+
 // --- LOGIKA URL ---
 const isSyncingFromUrl = ref(false)
 
@@ -88,7 +140,7 @@ const syncStateFromUrl = async () => {
     searchForm.value.date_from = (q.date_from as string) || ''
     searchForm.value.date_to = (q.date_to as string) || ''
     searchForm.value.limit = q.limit ? parseInt(q.limit as string) : 10
-    if (q.priceMode === 'true') {
+    if (q.priceMode === 'true' && auth.isPro.value) {
       priceMode.value = true
       if (q.priceMin) priceMin.value = parseFloat(q.priceMin as string)
       if (q.priceMax) priceMax.value = parseFloat(q.priceMax as string)
@@ -182,6 +234,7 @@ const performSearch = async (payload: any, finalNames: string[]) => {
 
   try {
     results.value = await api.post('/stats/search', safePayload)
+    selectDefaultResultTab()
     if (isCompactViewport() && results.value.length > 0) {
       isFiltersCollapsed.value = true
     }
@@ -279,11 +332,13 @@ const clearAllCriteriaAndRetry = () => {
 
 // --- INICJALIZACJA ---
 onMounted(async () => {
-  const [data, prices, names] = await Promise.all([
+  const [data, names] = await Promise.all([
     api.get('/stats/form-data', { cacheTtlMs: 300000 }).catch(() => null),
-    api.get('/stats/athletes/with-prices', { cacheTtlMs: 60000 }).catch(() => null),
     api.get('/athletes/names', { cacheTtlMs: 300000 }).catch(() => null),
   ])
+  if (auth.isPro.value) {
+    await fetchAthletesWithPrices()
+  }
   if (data) {
     dictionaries.value = {
       places: data.places || [],
@@ -292,12 +347,11 @@ onMounted(async () => {
       sessions: data.sessions || {},
     }
   }
-  if (prices) athletesWithPrices.value = prices
   if (names) availableNames.value = names
 
   await syncStateFromUrl()
 
-  if (selectedNames.value.length > 0 || priceMode.value) {
+  if (selectedNames.value.length > 0 || (priceMode.value && auth.isPro.value)) {
     const payload = Object.fromEntries(
       Object.entries(searchForm.value).filter(([_, v]) =>
         Array.isArray(v) ? v.length > 0 : v !== '' && v !== null,
@@ -311,7 +365,7 @@ onMounted(async () => {
 
 <template>
   <div class="page">
-    <h2>{{ t('nav.stats') }} {{ auth.isPro.value ? '(FantaSKI PRO)' : '(Free)' }}</h2>
+    <h2>{{ t('nav.stats') }}</h2>
 
     <div v-if="!auth.isPro.value" class="lite-notice-banner">
       <span>{{ t('search.freeBanner') }}</span>
@@ -335,7 +389,42 @@ onMounted(async () => {
     <div v-if="loading" style="margin-top: 40px"><SkiLoader /></div>
 
     <div v-else-if="results.length > 0" class="results-layout">
+      <div class="results-tabs-bar" role="tablist" :aria-label="t('nav.stats')">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeResultTab === 'ranking'"
+          class="results-tab-btn"
+          :class="{ active: activeResultTab === 'ranking' }"
+          @click="activeResultTab = 'ranking'"
+        >
+          {{ t('search.tabRanking') }}
+        </button>
+        <button
+          v-if="hasPricedResults"
+          type="button"
+          role="tab"
+          :aria-selected="activeResultTab === 'chart'"
+          class="results-tab-btn"
+          :class="{ active: activeResultTab === 'chart' }"
+          @click="activeResultTab = 'chart'"
+        >
+          {{ t('search.tabChart') }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeResultTab === 'details'"
+          class="results-tab-btn"
+          :class="{ active: activeResultTab === 'details' }"
+          @click="activeResultTab = 'details'"
+        >
+          {{ t('search.tabDetails') }}
+        </button>
+      </div>
+
       <ResultsTable
+        v-show="activeResultTab === 'details'"
         v-model:highlightTopN="highlightTopN"
         v-model:hideEmptyAthletes="hideEmptyAthletes"
         v-model:onlyCommon="onlyCommon"
@@ -346,9 +435,12 @@ onMounted(async () => {
       />
 
       <AnalyticsPanel
+        v-show="activeResultTab === 'ranking' || activeResultTab === 'chart'"
         :groupedRows="groupedRows"
         :filteredVisibleAthletes="filteredVisibleAthletes"
         :currentHillType="searchForm.hill_type"
+        :defaultMinJumps="priceMode && auth.isPro.value ? 3 : 1"
+        :activeSection="activeResultTab === 'chart' ? 'chart' : 'ranking'"
       />
     </div>
 
@@ -396,6 +488,51 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.results-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.results-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.results-tab-btn {
+  flex: 1 1 auto;
+  min-width: 140px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.results-tab-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.results-tab-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
 }
 
 .empty-state-card {
@@ -481,6 +618,15 @@ onMounted(async () => {
   h2 {
     font-size: 1.4rem;
     text-align: center;
+  }
+  .results-tabs-bar {
+    gap: 6px;
+    padding: 5px;
+  }
+  .results-tab-btn {
+    min-width: 0;
+    padding: 9px 10px;
+    font-size: 0.8rem;
   }
 }
 </style>

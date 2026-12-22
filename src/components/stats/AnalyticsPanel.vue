@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 
 const auth = useAuth()
 const { t } = useI18n()
 
-const props = defineProps<{
-  groupedRows: any[]
-  filteredVisibleAthletes: any[]
-  currentHillType?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    groupedRows: any[]
+    filteredVisibleAthletes: any[]
+    currentHillType?: string
+    defaultMinJumps?: number
+    activeSection?: 'ranking' | 'chart' | 'all'
+  }>(),
+  {
+    defaultMinJumps: 1,
+    activeSection: 'all',
+  },
+)
 
 const sortKey = ref<string>(auth.isPro.value ? 'pointsPerPrice' : 'avgRank')
 const sortOrder = ref<'asc' | 'desc'>(auth.isPro.value ? 'desc' : 'asc')
@@ -63,15 +71,22 @@ const toggleSortOrder = () => {
 const searchQuery = ref('')
 const filterOnlyPriced = ref(false)
 const filterOnlyScoring = ref(false)
-const filterMinJumps = ref(1)
+const filterMinJumps = ref(props.defaultMinJumps)
 const filterAchievement = ref<'all' | 'podium' | 'top10'>('all')
+
+watch(
+  () => props.defaultMinJumps,
+  (nextDefault) => {
+    filterMinJumps.value = nextDefault
+  },
+)
 
 const hasActiveFilters = computed(() => {
   return (
     searchQuery.value.trim() !== '' ||
     filterOnlyPriced.value ||
     filterOnlyScoring.value ||
-    filterMinJumps.value > 1 ||
+    filterMinJumps.value !== props.defaultMinJumps ||
     filterAchievement.value !== 'all'
   )
 })
@@ -80,7 +95,7 @@ const resetFilters = () => {
   searchQuery.value = ''
   filterOnlyPriced.value = false
   filterOnlyScoring.value = false
-  filterMinJumps.value = 1
+  filterMinJumps.value = props.defaultMinJumps
   filterAchievement.value = 'all'
 }
 
@@ -539,7 +554,10 @@ const getTrendPath = (athleteName: string) => {
 
 <template>
   <div>
-    <div class="card analytics-card" v-if="rawAthleteAnalytics.length > 0">
+    <div
+      class="card analytics-card"
+      v-if="rawAthleteAnalytics.length > 0 && props.activeSection !== 'chart'"
+    >
       <div class="card-header">
         <div class="header-badge-row">
           <span class="math-badge">{{ t('analytics.mathBadge') }}</span>
@@ -1214,9 +1232,13 @@ const getTrendPath = (athleteName: string) => {
 
     <!-- SCATTER PLOT: CENA VS ŚREDNIA POZYCJA (PRO) -->
     <div
-      v-if="auth.isPro.value && filteredAnalytics.some((a) => a.hasData && a.price)"
+      v-if="
+        auth.isPro.value &&
+        filteredAnalytics.some((a) => a.hasData && a.price) &&
+        props.activeSection !== 'ranking'
+      "
       class="card analytics-card scatter-card"
-      style="margin-top: 25px"
+      :style="props.activeSection === 'all' ? 'margin-top: 25px' : ''"
     >
       <div class="card-header">
         <h2>{{ t('analytics.scatterTitle') }}</h2>

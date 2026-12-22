@@ -4,16 +4,20 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useNotifications } from '@/stores/notifications'
+import { useFeedback } from '@/composables/useFeedback'
 import { useI18n } from '@/i18n'
 import { PICKS_COUNT_OPTIONS, SEASON_OPTIONS, useDraftUiHelpers } from '@/utils/draftUi'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import DraftProgressChart from '@/components/draft/DraftProgressChart.vue'
+import AthleteEventsChart from '@/components/draft/AthleteEventsChart.vue'
 
 const auth = useAuth()
 const route = useRoute()
 const router = useRouter()
 const { t, formatJumpersCount } = useI18n()
 const { fetchNotifications, lastDraftEvent } = useNotifications()
+const feedback = useFeedback()
 const {
   tournamentOptions,
   categoryLabels,
@@ -73,6 +77,7 @@ const isSearchingUsers = ref(false)
 let inviteDebounce: any = null
 
 // Pula skoczków (ACTIVE_DRAFT)
+const POOL_PAGE_SIZE = 30
 const athleteQuery = ref('')
 const selectedCountries = ref<string[]>([])
 const availableCountries = ref<Array<{ code: string; count: number }>>([])
@@ -81,16 +86,33 @@ const countrySearchQuery = ref('')
 const countryDropdownRef = ref<HTMLElement | null>(null)
 const showPickedAthletes = ref(false)
 const athleteSortBy = ref<'wc_points' | 'price' | 'name'>('wc_points')
+const showMobileFilters = ref(false)
+const visiblePoolLimit = ref(POOL_PAGE_SIZE)
 const activeAthletes = ref<any[]>([])
 const isLoadingAthletes = ref(false)
 const pendingPickAthlete = ref<any>(null)
 const failedAthleteAvatars = ref<Record<string, boolean>>({})
+let athleteSearchDebounce: ReturnType<typeof setTimeout> | null = null
+let activeAthletesAbortController: AbortController | null = null
 
 // Tabela & Modal punktów
 const expandedStandingUserIds = ref<string[]>([])
 const detailsModalPlayer = ref<any | null>(null)
 const expandedModalAthletes = ref<Record<string, boolean>>({})
 let fallbackPollTimer: any = null
+
+const formatPriceDelta = (delta: number): string => {
+  const abs = Math.abs(delta)
+  const formatted = Math.abs(abs * 10 - Math.round(abs * 10)) < 1e-6 ? abs.toFixed(1) : abs.toFixed(2)
+  return delta > 0 ? `↑ +${formatted}` : `↓ -${formatted}`
+}
+
+const getPriceDeltaTitle = (ath: any): string => {
+  if (ath?.previous_price != null) {
+    return t('common.previousPrice', { price: Number(ath.previous_price).toFixed(1) })
+  }
+  return ''
+}
 
 const getAthleteAvatarUrl = (ath: any): string | null => {
   if (!ath) return null
@@ -206,6 +228,14 @@ const filteredDropdownCountries = computed(() => {
   return availableCountries.value.filter((c) => c.code.toLowerCase().includes(q))
 })
 
+const activeFiltersCount = computed(() => {
+  let count = 0
+  if (selectedCountries.value.length > 0) count += 1
+  if (athleteSortBy.value !== 'wc_points') count += 1
+  if (showPickedAthletes.value) count += 1
+  return count
+})
+
 const displayedPoolAthletes = computed(() => {
   let list = [...activeAthletes.value]
   if (!showPickedAthletes.value) {
@@ -229,6 +259,18 @@ const displayedPoolAthletes = computed(() => {
   }
   return list
 })
+
+const visiblePoolAthletes = computed(() =>
+  displayedPoolAthletes.value.slice(0, visiblePoolLimit.value)
+)
+
+const remainingPoolAthletes = computed(() =>
+  Math.max(0, displayedPoolAthletes.value.length - visiblePoolLimit.value)
+)
+
+const showMorePoolAthletes = () => {
+  visiblePoolLimit.value += POOL_PAGE_SIZE
+}
 
 const mySquadSlots = computed(() => {
   const n = Number(selectedLeague.value?.picks_per_player || 6)
@@ -553,7 +595,13 @@ const randomizeOrderPreview = async () => {
 
 const startDraft = async () => {
   if (!selectedLeague.value) return
-  if (!confirm(t('draft.confirmStartDraft'))) return
+  const ok = await feedback.confirmDialog({
+    title: t('draft.confirmTitleStartDraft'),
+    message: t('draft.confirmStartDraft'),
+    confirmText: t('draft.confirmBtnStart'),
+    cancelText: t('common.cancel'),
+  })
+  if (!ok) return
   errorMsg.value = ''
   successMsg.value = ''
   isBusy.value = true
@@ -562,6 +610,7 @@ const startDraft = async () => {
     selectedLeague.value = updated
     activeRoomTab.value = 'pool'
     successMsg.value = t('draft.okDraftStarted')
+    feedback.showToast(t('draft.okDraftStarted'), 'success')
     await Promise.all([
       fetchActiveAthletes(),
       availableCountries.value.length === 0 ? fetchAvailableCountries() : Promise.resolve(),
@@ -569,6 +618,7 @@ const startDraft = async () => {
     await fetchNotifications()
   } catch (e: any) {
     errorMsg.value = e.message || t('draft.errStartDraft')
+    feedback.showToast(errorMsg.value, 'error')
   } finally {
     isBusy.value = false
   }
@@ -576,7 +626,13 @@ const startDraft = async () => {
 
 const launchSeasonLeague = async () => {
   if (!selectedLeague.value) return
-  if (!confirm(t('draft.confirmStartLeague'))) return
+  const ok = await feedback.confirmDialog({
+    title: t('draft.confirmTitleStartLeague'),
+    message: t('draft.confirmStartLeague'),
+    confirmText: t('draft.confirmBtnStart'),
+    cancelText: t('common.cancel'),
+  })
+  if (!ok) return
   errorMsg.value = ''
   successMsg.value = ''
   isBusy.value = true
@@ -585,9 +641,11 @@ const launchSeasonLeague = async () => {
     selectedLeague.value = updated
     activeRoomTab.value = 'standings'
     successMsg.value = t('draft.okLeagueStarted')
+    feedback.showToast(t('draft.okLeagueStarted'), 'success')
     await fetchNotifications()
   } catch (e: any) {
     errorMsg.value = e.message || t('draft.errStartLeague')
+    feedback.showToast(errorMsg.value, 'error')
   } finally {
     isBusy.value = false
   }
@@ -595,7 +653,14 @@ const launchSeasonLeague = async () => {
 
 const deleteLeague = async () => {
   if (!selectedLeague.value) return
-  if (!confirm(t('draft.confirmDeleteLeague', { name: selectedLeague.value.name }))) return
+  const ok = await feedback.confirmDialog({
+    title: t('draft.confirmTitleDeleteLeague'),
+    message: t('draft.confirmDeleteLeague', { name: selectedLeague.value.name }),
+    confirmText: t('draft.confirmBtnDelete'),
+    cancelText: t('common.cancel'),
+    danger: true,
+  })
+  if (!ok) return
   isBusy.value = true
   try {
     await api.delete(`/draft/leagues/${selectedLeague.value.id}`)
@@ -603,6 +668,7 @@ const deleteLeague = async () => {
     router.replace('/draft')
   } catch (e: any) {
     errorMsg.value = e.message || t('draft.errDeleteLeague')
+    feedback.showToast(errorMsg.value, 'error')
   } finally {
     isBusy.value = false
   }
@@ -610,7 +676,14 @@ const deleteLeague = async () => {
 
 const leaveLeague = async () => {
   if (!selectedLeague.value || isCreator.value) return
-  if (!confirm(t('draft.confirmLeaveLeague', { name: selectedLeague.value.name }))) return
+  const ok = await feedback.confirmDialog({
+    title: t('draft.confirmTitleLeaveLeague'),
+    message: t('draft.confirmLeaveLeague', { name: selectedLeague.value.name }),
+    confirmText: t('draft.confirmBtnLeave'),
+    cancelText: t('common.cancel'),
+    danger: true,
+  })
+  if (!ok) return
   errorMsg.value = ''
   isBusy.value = true
   try {
@@ -619,6 +692,7 @@ const leaveLeague = async () => {
     router.replace('/draft')
   } catch (e: any) {
     errorMsg.value = e.message || t('draft.errLeaveLeague')
+    feedback.showToast(errorMsg.value, 'error')
   } finally {
     isBusy.value = false
   }
@@ -633,21 +707,52 @@ const fetchAvailableCountries = async () => {
 }
 
 const fetchActiveAthletes = async () => {
+  if (activeAthletesAbortController) {
+    activeAthletesAbortController.abort()
+  }
+  const controller = new AbortController()
+  activeAthletesAbortController = controller
   isLoadingAthletes.value = true
   try {
     const params = new URLSearchParams()
     if (athleteQuery.value.trim()) params.set('q', athleteQuery.value.trim())
     if (selectedCountries.value.length > 0) params.set('countries', selectedCountries.value.join(','))
     params.set('sort_by', athleteSortBy.value)
-    activeAthletes.value = await api.get<any[]>(`/draft/athletes/active?${params.toString()}`)
-  } catch {
+    const result = await api.get<any[]>(`/draft/athletes/active?${params.toString()}`, {
+      signal: controller.signal,
+    })
+    if (controller.signal.aborted) return
+    activeAthletes.value = result
+  } catch (e: any) {
+    if (e?.name === 'AbortError' || controller.signal.aborted) return
     // ignore
   } finally {
-    isLoadingAthletes.value = false
+    if (activeAthletesAbortController === controller) {
+      activeAthletesAbortController = null
+      isLoadingAthletes.value = false
+    }
   }
 }
 
+const onAthleteSearchInput = () => {
+  visiblePoolLimit.value = POOL_PAGE_SIZE
+  if (athleteSearchDebounce) clearTimeout(athleteSearchDebounce)
+  athleteSearchDebounce = setTimeout(() => {
+    fetchActiveAthletes()
+  }, 250)
+}
+
+const onAthleteSortChange = () => {
+  visiblePoolLimit.value = POOL_PAGE_SIZE
+  fetchActiveAthletes()
+}
+
+watch(showPickedAthletes, () => {
+  visiblePoolLimit.value = POOL_PAGE_SIZE
+})
+
 const toggleCountrySelection = (cc: string) => {
+  visiblePoolLimit.value = POOL_PAGE_SIZE
   if (selectedCountries.value.includes(cc)) {
     selectedCountries.value = selectedCountries.value.filter((c) => c !== cc)
   } else {
@@ -658,6 +763,7 @@ const toggleCountrySelection = (cc: string) => {
 
 const clearSelectedCountries = () => {
   if (selectedCountries.value.length === 0) return
+  visiblePoolLimit.value = POOL_PAGE_SIZE
   selectedCountries.value = []
   fetchActiveAthletes()
 }
@@ -738,10 +844,33 @@ onMounted(async () => {
   }, 15000)
 })
 
+const isAnyModalOpen = computed(() => Boolean(detailsModalPlayer.value || pendingPickAthlete.value))
+let savedBodyOverflow: string | null = null
+
+const syncBodyScrollLock = (locked: boolean) => {
+  if (typeof document === 'undefined') return
+  if (locked) {
+    if (savedBodyOverflow === null) {
+      savedBodyOverflow = document.body.style.overflow
+    }
+    document.body.style.overflow = 'hidden'
+  } else if (savedBodyOverflow !== null) {
+    document.body.style.overflow = savedBodyOverflow
+    savedBodyOverflow = null
+  }
+}
+
+watch(isAnyModalOpen, (open) => {
+  syncBodyScrollLock(open)
+})
+
 onUnmounted(() => {
+  syncBodyScrollLock(false)
   document.removeEventListener('click', handleCountryDropdownOutsideClick)
   if (fallbackPollTimer) clearInterval(fallbackPollTimer)
   if (inviteDebounce) clearTimeout(inviteDebounce)
+  if (athleteSearchDebounce) clearTimeout(athleteSearchDebounce)
+  if (activeAthletesAbortController) activeAthletesAbortController.abort()
 })
 </script>
 
@@ -1301,29 +1430,29 @@ onUnmounted(() => {
           <div v-if="activeRoomTab === 'pool'" class="draft-board-grid">
             <div class="card pool-card">
               <div class="card-header pool-header-stack">
-                <div class="flex-between">
+                <div class="flex-between pool-title-row">
                   <h3>{{ t('draft.poolTitle') }}</h3>
-                  <div class="pool-right-controls">
-                    <label class="hide-picked-toggle">
-                      <input type="checkbox" v-model="showPickedAthletes" />
-                      <span>{{ t('draft.poolShowPicked') }}</span>
-                    </label>
-                    <select v-model="athleteSortBy" class="form-select sort-select-sm" @change="fetchActiveAthletes">
-                      <option value="wc_points">{{ t('draft.poolSortWcPoints') }}</option>
-                      <option value="price">{{ t('draft.poolSortPrice') }}</option>
-                      <option value="name">{{ t('draft.poolSortName') }}</option>
-                    </select>
-                  </div>
+                  <button
+                    type="button"
+                    class="pool-filters-toggle-btn"
+                    :class="{ active: showMobileFilters || activeFiltersCount > 0 }"
+                    :aria-expanded="showMobileFilters"
+                    @click="showMobileFilters = !showMobileFilters"
+                  >
+                    {{ t('draft.poolFiltersBtn') }}<template v-if="activeFiltersCount > 0"> ({{ activeFiltersCount }})</template>
+                  </button>
                 </div>
                 <div class="pool-filters-bar">
-                  <div class="pool-filters-row">
+                  <div class="pool-search-row">
                     <input
                       v-model="athleteQuery"
                       type="text"
                       class="form-input"
                       :placeholder="t('draft.poolSearchPh')"
-                      @input="fetchActiveAthletes"
+                      @input="onAthleteSearchInput"
                     />
+                  </div>
+                  <div class="pool-collapsible-filters" :class="{ 'is-open': showMobileFilters }">
                     <div ref="countryDropdownRef" class="country-dropdown-wrap">
                       <button
                         type="button"
@@ -1388,6 +1517,15 @@ onUnmounted(() => {
                         </div>
                       </div>
                     </div>
+                    <select v-model="athleteSortBy" class="form-select sort-select-sm" @change="onAthleteSortChange">
+                      <option value="wc_points">{{ t('draft.poolSortWcPoints') }}</option>
+                      <option value="price">{{ t('draft.poolSortPrice') }}</option>
+                      <option value="name">{{ t('draft.poolSortName') }}</option>
+                    </select>
+                    <label class="hide-picked-toggle">
+                      <input type="checkbox" v-model="showPickedAthletes" />
+                      <span>{{ t('draft.poolShowPicked') }}</span>
+                    </label>
                   </div>
                 </div>
               </div>
@@ -1397,50 +1535,62 @@ onUnmounted(() => {
                 <div v-else-if="displayedPoolAthletes.length === 0" class="empty-side">
                   {{ t('draft.poolEmptyFilter') }}
                 </div>
-                <div
-                  v-else
-                  v-for="ath in displayedPoolAthletes"
-                  :key="ath.fis_code"
-                  class="pool-athlete-row"
-                  :class="{ 'is-picked': Boolean(isAthleteAlreadyPicked(ath.fis_code)) }"
-                >
-                  <div class="ath-meta">
-                    <CountryFlag :code="ath.country_code" size="sm" />
-                    <span class="ath-mini-avatar-wrap">
-                      <img
-                        v-if="getAthleteAvatarUrl(ath)"
-                        :src="getAthleteAvatarUrl(ath)!"
-                        :alt="ath.full_name"
-                        class="ath-mini-avatar"
-                        loading="lazy"
-                        @error="markAthleteAvatarFailed(ath)"
-                      />
-                      <span v-else class="ath-mini-avatar-fallback">{{ getAthleteInitials(ath.full_name) }}</span>
-                    </span>
-                    <div class="ath-text-col">
-                      <strong>{{ ath.full_name }}</strong>
-                      <small class="hint-text">
-                        FIS {{ ath.fis_code }}
-                        • <span class="wc-pts-pill">{{ t('draft.poolWcPtsBadge', { pts: ath.wc_points ?? 0 }) }}</span>
-                        <template v-if="ath.price != null"> • <span class="esm-price-pill">{{ Number(ath.price).toFixed(1) }}</span></template>
-                      </small>
+                <template v-else>
+                  <div
+                    v-for="ath in visiblePoolAthletes"
+                    :key="ath.fis_code"
+                    class="pool-athlete-row"
+                    :class="{ 'is-picked': Boolean(isAthleteAlreadyPicked(ath.fis_code)) }"
+                  >
+                    <div class="ath-meta">
+                      <CountryFlag :code="ath.country_code" size="sm" />
+                      <span class="ath-mini-avatar-wrap">
+                        <img
+                          v-if="getAthleteAvatarUrl(ath)"
+                          :src="getAthleteAvatarUrl(ath)!"
+                          :alt="ath.full_name"
+                          class="ath-mini-avatar"
+                          width="34"
+                          height="34"
+                          loading="lazy"
+                          decoding="async"
+                          @error="markAthleteAvatarFailed(ath)"
+                        />
+                        <span v-else class="ath-mini-avatar-fallback">{{ getAthleteInitials(ath.full_name) }}</span>
+                      </span>
+                      <div class="ath-text-col">
+                        <strong>{{ ath.full_name }}</strong>
+                        <small class="hint-text">
+                          FIS {{ ath.fis_code }}
+                          • <span class="wc-pts-pill">{{ t('draft.poolWcPtsBadge', { pts: ath.wc_points ?? 0 }) }}</span>
+                          <template v-if="ath.price != null"> • <span class="esm-price-pill">{{ Number(ath.price).toFixed(1) }}</span><span v-if="ath.price_delta != null && ath.price_delta !== 0" class="price-delta" :class="ath.price_delta > 0 ? 'delta-up' : 'delta-down'" :title="getPriceDeltaTitle(ath)">{{ formatPriceDelta(ath.price_delta) }}</span></template>
+                        </small>
+                      </div>
+                    </div>
+                    <div class="ath-action-col">
+                      <span v-if="isAthleteAlreadyPicked(ath.fis_code)" class="picked-by-tag">
+                        {{ isAthleteAlreadyPicked(ath.fis_code) }}
+                      </span>
+                      <button
+                        v-else
+                        type="button"
+                        class="btn-pick"
+                        :disabled="!isMyTurn || isBusy"
+                        @click="requestPickConfirmation(ath)"
+                      >
+                        {{ t('draft.pickBtn') }}
+                      </button>
                     </div>
                   </div>
-                  <div class="ath-action-col">
-                    <span v-if="isAthleteAlreadyPicked(ath.fis_code)" class="picked-by-tag">
-                      {{ isAthleteAlreadyPicked(ath.fis_code) }}
-                    </span>
-                    <button
-                      v-else
-                      type="button"
-                      class="btn-pick"
-                      :disabled="!isMyTurn || isBusy"
-                      @click="requestPickConfirmation(ath)"
-                    >
-                      {{ t('draft.pickBtn') }}
+                  <div v-if="remainingPoolAthletes > 0" class="pool-show-more-bar">
+                    <small class="hint-text">
+                      {{ t('draft.poolShowingCount', { shown: visiblePoolAthletes.length, total: displayedPoolAthletes.length }) }}
+                    </small>
+                    <button type="button" class="btn-secondary btn-show-more" @click="showMorePoolAthletes">
+                      {{ t('draft.poolShowMore', { count: Math.min(POOL_PAGE_SIZE, remainingPoolAthletes) }) }}
                     </button>
                   </div>
-                </div>
+                </template>
               </div>
             </div>
 
@@ -1758,6 +1908,7 @@ onUnmounted(() => {
                                 <tr>
                                   <th style="width: 44px">{{ t('common.country') }}</th>
                                   <th>{{ t('draft.thAthlete') }}</th>
+                                  <th class="rp-spark-th">{{ t('draft.chartColForm') }}</th>
                                   <th style="text-align: right; width: 96px">{{ t('common.points') }}</th>
                                 </tr>
                               </thead>
@@ -1779,6 +1930,20 @@ onUnmounted(() => {
                                       </span>
                                       <span>{{ pk.full_name }}</span>
                                     </div>
+                                    <div v-if="selectedLeague.counted_competitions?.length" class="rp-spark-mobile">
+                                      <AthleteEventsChart
+                                        mode="sparkline"
+                                        :events="pk.events || []"
+                                        :counted-competitions="selectedLeague.counted_competitions || []"
+                                      />
+                                    </div>
+                                  </td>
+                                  <td class="rp-spark-td">
+                                    <AthleteEventsChart
+                                      mode="sparkline"
+                                      :events="pk.events || []"
+                                      :counted-competitions="selectedLeague.counted_competitions || []"
+                                    />
                                   </td>
                                   <td class="rp-pts">+{{ pk.points }} {{ t('common.pts') }}</td>
                                 </tr>
@@ -1791,6 +1956,12 @@ onUnmounted(() => {
                   </tbody>
                 </table>
               </div>
+
+              <DraftProgressChart
+                :standings="selectedLeague.standings || []"
+                :counted-competitions="selectedLeague.counted_competitions || []"
+                :current-user-id="myUserId"
+              />
 
               <div class="scope-box dark-scope-summary">
                 <div class="scope-head-row">
@@ -1878,24 +2049,32 @@ onUnmounted(() => {
               </span>
             </button>
             <div v-if="expandedModalAthletes[String(pk.fis_code)]" class="sdm-athlete-events">
-              <table v-if="pk.events?.length" class="sdm-events-table">
-                <thead>
-                  <tr>
-                    <th>{{ t('common.hill') }}</th>
-                    <th>{{ t('common.date') }}</th>
-                    <th style="text-align: center">{{ t('draft.thPos') }}</th>
-                    <th style="text-align: right">{{ t('common.pts') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(ev, eIdx) in pk.events" :key="`${ev.session_id}_${eIdx}`">
-                    <td>{{ ev.event_place }}</td>
-                    <td>{{ ev.date }}</td>
-                    <td style="text-align: center">{{ ev.rank || '-' }}</td>
-                    <td style="text-align: right; color: #16a34a; font-weight: 700">+{{ ev.points }}</td>
-                  </tr>
-                </tbody>
-              </table>
+              <AthleteEventsChart
+                v-if="(selectedLeague?.counted_competitions?.length || 0) > 0 || (pk.events?.length || 0) > 0"
+                mode="full"
+                :events="pk.events || []"
+                :counted-competitions="selectedLeague?.counted_competitions || []"
+              />
+              <div v-if="pk.events?.length" class="sdm-events-table-wrap">
+                <table class="sdm-events-table">
+                  <thead>
+                    <tr>
+                      <th>{{ t('common.hill') }}</th>
+                      <th class="sdm-col-date">{{ t('common.date') }}</th>
+                      <th style="text-align: center">{{ t('draft.thPos') }}</th>
+                      <th class="sdm-col-pts" style="text-align: right">{{ t('common.pts') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(ev, eIdx) in pk.events" :key="`${ev.session_id}_${eIdx}`">
+                      <td>{{ ev.event_place }}</td>
+                      <td class="sdm-col-date">{{ ev.date }}</td>
+                      <td style="text-align: center">{{ ev.rank || '-' }}</td>
+                      <td class="sdm-col-pts" style="text-align: right; color: #16a34a; font-weight: 700">+{{ ev.points }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
               <p v-else class="sdm-no-events">{{ t('draft.noEventPoints') }}</p>
             </div>
           </div>
@@ -2238,12 +2417,27 @@ onUnmounted(() => {
 .queue-pill.me { border: 1px solid #22c55e; }
 
 .draft-board-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: start; }
+.pool-card { overflow: visible; }
+.pool-card > .card-header { border-radius: 14px 14px 0 0; }
 .pool-header-stack { display: flex; flex-direction: column; gap: 10px; }
-.pool-right-controls { display: flex; align-items: center; gap: 10px; }
-.hide-picked-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 700; color: #334155; cursor: pointer; }
-.sort-select-sm { width: auto; padding: 5px 8px; font-size: 0.78rem; }
+.pool-filters-toggle-btn {
+  display: none;
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pool-filters-toggle-btn.active { border-color: #0284c7; background: #f0f9ff; color: #0369a1; }
+.hide-picked-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 700; color: #334155; cursor: pointer; white-space: nowrap; }
+.sort-select-sm { width: auto; padding: 6px 8px; font-size: 0.78rem; }
 .pool-filters-bar { display: flex; flex-direction: column; gap: 8px; }
-.pool-filters-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.pool-search-row { display: flex; width: 100%; }
+.pool-collapsible-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .country-dropdown-wrap { position: relative; }
 .country-dd-trigger {
   display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -2286,17 +2480,26 @@ onUnmounted(() => {
 .country-dd-count { margin-left: auto; font-size: 0.72rem; color: #64748b; font-weight: 600; }
 .wc-pts-pill { background: #dcfce7; color: #166534; font-weight: 800; padding: 1px 6px; border-radius: 5px; }
 
-.pool-list { max-height: 600px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.pool-list { max-height: 64vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; }
 .pool-athlete-row {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
   padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 10px; transition: border-color 0.14s;
+  flex-shrink: 0; content-visibility: auto; contain-intrinsic-size: 62px;
 }
 .pool-athlete-row:hover { border-color: #93c5fd; background: #f8fafc; }
-.pool-athlete-row.is-picked { background: #f1f5f9; border-color: #e2e8f0; opacity: 0.58; filter: grayscale(0.65); }
+.pool-athlete-row.is-picked { background: #f1f5f9; border-color: #e2e8f0; opacity: 0.62; color: #64748b; }
 .pool-athlete-row.is-picked:hover { border-color: #cbd5e1; background: #f1f5f9; }
+.pool-show-more-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 4px 2px; border-top: 1px solid #e2e8f0; margin-top: 4px;
+}
+.btn-show-more { padding: 8px 14px; }
 .ath-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ath-text-col { display: flex; flex-direction: column; min-width: 0; }
 .esm-price-pill { background: #e0f2fe; color: #0369a1; font-weight: 800; padding: 1px 6px; border-radius: 5px; }
+.price-delta { font-size: 0.72em; font-weight: 700; margin-left: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.price-delta.delta-up { color: #16a34a; }
+.price-delta.delta-down { color: #dc2626; }
 
 .ath-mini-avatar-wrap {
   width: 34px; height: 34px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
@@ -2389,7 +2592,10 @@ onUnmounted(() => {
 .roster-points-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 .roster-points-table th { text-align: left; color: #64748b; font-size: 0.72rem; border-bottom: 1px solid #e2e8f0; padding: 5px 6px; }
 .roster-points-table td { padding: 6px; border-bottom: 1px solid #f1f5f9; }
-.rp-pts { text-align: right; color: #16a34a; font-weight: 800; }
+.rp-pts { text-align: right; color: #16a34a; font-weight: 800; white-space: nowrap; }
+.rp-spark-th { text-align: right !important; width: 138px; }
+.rp-spark-td { text-align: right; vertical-align: middle; }
+.rp-spark-mobile { display: none; margin-top: 4px; }
 
 .competitions-scope-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .scope-box { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; padding: 12px 14px; font-size: 0.8rem; }
@@ -2438,47 +2644,107 @@ onUnmounted(() => {
 .confirm-player-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.94rem; }
 .confirm-sub { color: #64748b; font-size: 0.84rem; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
-.score-details-modal { max-width: 580px; padding: 0; overflow: hidden; }
-.sdm-header { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #ffffff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: flex-start; }
+.score-details-modal {
+  max-width: 580px;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  max-height: 90dvh;
+}
+.sdm-header {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #ffffff;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
 .sdm-header h3 { margin: 0 0 3px; font-size: 1.05rem; }
 .sdm-sub { color: #cbd5e1; font-size: 0.8rem; }
-.sdm-close-btn { background: rgba(255, 255, 255, 0.16); color: #ffffff; border: none; width: 28px; height: 28px; border-radius: 7px; font-size: 1.15rem; cursor: pointer; }
-.sdm-body { padding: 14px 18px; max-height: 68vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-.sdm-athlete-item { border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
-.sdm-athlete-toggle { width: 100%; background: #f8fafc; border: none; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
-.sdm-ath-left { display: flex; align-items: center; gap: 8px; }
-.sdm-ath-right { display: flex; align-items: center; gap: 8px; }
-.sdm-ath-pts { color: #16a34a; }
+.sdm-close-btn { background: rgba(255, 255, 255, 0.16); color: #ffffff; border: none; width: 28px; height: 28px; border-radius: 7px; font-size: 1.15rem; cursor: pointer; flex-shrink: 0; }
+.sdm-body {
+  padding: 14px 18px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sdm-athlete-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+  min-width: 0;
+}
+.sdm-athlete-toggle { width: 100%; background: #f8fafc; border: none; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; gap: 8px; }
+.sdm-ath-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sdm-ath-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.sdm-ath-pts { color: #16a34a; white-space: nowrap; }
+.sdm-events-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .sdm-events-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .sdm-events-table th { text-align: left; color: #64748b; font-size: 0.72rem; padding: 6px 10px; border-bottom: 1px solid #e2e8f0; }
 .sdm-events-table td { padding: 6px 10px; border-bottom: 1px solid #f1f5f9; }
+.sdm-col-date, .sdm-col-pts { white-space: nowrap; }
 .sdm-no-events { padding: 10px 12px; margin: 0; color: #64748b; font-size: 0.82rem; }
 .empty-side { padding: 20px; text-align: center; color: #64748b; }
 
+@media (min-width: 961px) and (max-width: 1120px) {
+  .lobby-grid { grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .lm-tabs-bar { gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .lm-tab-btn { padding: 9px 11px; font-size: 0.85rem; white-space: nowrap; }
+  .standings-table.dark-table th { padding: 8px 6px; font-size: 0.72rem; }
+  .dark-standing-row td { padding: 9px 6px; font-size: 0.86rem; }
+}
+@media (min-width: 641px) and (max-width: 960px) {
+  .lobby-grid { grid-template-columns: 1fr; gap: 14px; }
+  .form-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .lm-tabs-bar { flex-wrap: wrap; gap: 6px; padding-top: 10px; }
+  .lm-tab-btn { padding: 8px 10px; font-size: 0.84rem; }
+  .standings-table.dark-table th { padding: 7px 6px; font-size: 0.7rem; }
+  .dark-standing-row td { padding: 9px 6px; font-size: 0.85rem; }
+}
 @media (max-width: 960px) {
   .lobby-grid, .draft-board-grid, .competitions-scope-grid { grid-template-columns: 1fr; }
   .draft-side-stack { position: static; }
+  .pool-list { max-height: none; overflow-y: visible; overscroll-behavior: auto; }
 }
 @media (max-width: 640px) {
   .league-room-page { padding: 10px 8px; overflow-x: clip; }
   .room-top-nav { flex-direction: column; align-items: stretch; gap: 8px; }
   .league-switcher-select { width: 100%; max-width: 100%; }
-  .form-row-2, .rules-summary-grid, .pool-filters-row { grid-template-columns: 1fr; }
+  .form-row-2, .rules-summary-grid { grid-template-columns: 1fr; }
   .finished-rosters-grid, .squads-comparison-grid { grid-template-columns: 1fr; }
   .card-header, .card-body { padding: 12px; }
   .participant-row, .user-result-row, .cal-event-item { flex-wrap: wrap; gap: 8px; }
   .invite-code-box { flex-direction: column; align-items: stretch; }
-  .snake-queue-strip { flex-wrap: wrap; overflow-x: visible; }
+  .turn-banner { padding: 12px 14px; gap: 7px; border-radius: 12px; }
+  .turn-banner h2 { font-size: 1rem; line-height: 1.3; }
+  .round-tag { font-size: 0.68rem; margin-bottom: 2px; }
+  .snake-queue-strip { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
   .draft-subtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
   .subtab-btn { padding: 7px 6px; font-size: 0.74rem; text-align: center; white-space: normal; line-height: 1.2; }
-  .pool-header-stack .flex-between { flex-wrap: wrap; gap: 8px; }
-  .pool-right-controls { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .pool-title-row { flex-wrap: nowrap; align-items: center; gap: 8px; }
+  .pool-title-row h3 { font-size: 0.96rem; }
+  .pool-filters-toggle-btn { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .pool-collapsible-filters { display: none; flex-direction: column; align-items: stretch; gap: 8px; padding-top: 2px; }
+  .pool-collapsible-filters.is-open { display: flex; }
+  .pool-collapsible-filters .sort-select-sm { width: 100%; }
   .pool-athlete-row { padding: 8px 10px; gap: 8px; }
   .ath-meta { gap: 7px; overflow: hidden; }
   .ath-text-col strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.9rem; }
   .ath-action-col { flex-shrink: 0; }
   .picked-by-tag { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; padding: 4px 8px; font-size: 0.72rem; }
   .btn-pick { padding: 6px 11px; font-size: 0.78rem; }
+  .pool-show-more-bar { flex-direction: column; align-items: stretch; }
+  .btn-show-more { width: 100%; }
   .country-dd-trigger { width: 100%; max-width: none; }
   .country-dd-menu { left: 0; right: auto; width: 100%; }
   .league-masthead { padding: 14px 12px 10px; }
@@ -2493,5 +2759,7 @@ onUnmounted(() => {
   .dark-standing-row td { padding: 9px 4px; font-size: 0.84rem; }
   .col-roster-th, .td-roster-toggle { display: none; }
   .mobile-roster-pill { display: inline-block; margin-top: 3px; }
+  .rp-spark-th, .rp-spark-td { display: none; }
+  .rp-spark-mobile { display: flex; justify-content: flex-start; }
 }
 </style>

@@ -448,9 +448,9 @@ th:hover {
         font-size: 15px;
     }
 
-    /* Zgrabniejsza typografia formularzy i filtrów na mobilce (zamiast ciężkich 16px) */
+    /* Zapobiega automatycznemu zoomowaniu w iOS Safari (wymaga >= 16px na polach formularzy) */
     input, select, textarea {
-        font-size: 0.85rem !important;
+        font-size: 16px !important;
         min-width: 0;
         max-width: 100%;
     }
@@ -470,7 +470,6 @@ th:hover {
     .filter-input-sm,
     .filter-group input,
     .filter-group select {
-        font-size: 0.82rem !important;
         padding: 7px 9px;
     }
 

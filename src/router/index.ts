@@ -1,13 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import SearchView from '@/views/SearchView.vue'
-import AthleteDetailView from '@/views/AthleteDetailView.vue'
-import AthletesView from '@/views/AthletesView.vue'
-import AdminView from '@/views/AdminView.vue'
-import StandingsView from '@/views/StandingsView.vue'
-import SessionsView from '@/views/SessionsView.vue'
-import SessionDetailsView from '@/views/SessionDetailsView.vue'
-import HillsView from '@/views/HillsView.vue'
-import PredictionsView from '@/views/PredictionsView.vue'
 import { useAuth } from '@/stores/auth'
 import { useNotice } from '@/stores/notice'
 import { translate } from '@/i18n'
@@ -29,43 +20,43 @@ const router = createRouter({
     {
       path: '/athletes',
       name: 'athletes',
-      component: AthletesView,
+      component: () => import('@/views/AthletesView.vue'),
     },
     {
       path: '/athletes/:fis_code',
       name: 'athlete-detail',
-      component: AthleteDetailView,
+      component: () => import('@/views/AthleteDetailView.vue'),
     },
     {
       path: '/sessions',
       name: 'sessions',
-      component: SessionsView,
+      component: () => import('@/views/SessionsView.vue'),
     },
     {
       path: '/sessions/:id',
       name: 'session-detail',
-      component: SessionDetailsView,
+      component: () => import('@/views/SessionDetailsView.vue'),
     },
     {
       path: '/hills',
       name: 'hills',
-      component: HillsView,
+      component: () => import('@/views/HillsView.vue'),
     },
     {
       path: '/standings',
       name: 'standings',
-      component: StandingsView,
+      component: () => import('@/views/StandingsView.vue'),
     },
     {
       path: '/stats',
       name: 'stats',
-      component: SearchView,
+      component: () => import('@/views/SearchView.vue'),
       meta: { requiresAuth: true },
     },
     {
       path: '/predictions',
       name: 'predictions',
-      component: PredictionsView,
+      component: () => import('@/views/PredictionsView.vue'),
       meta: { requiresPro: true },
     },
     {
@@ -94,7 +85,7 @@ const router = createRouter({
     {
       path: '/admin',
       name: 'admin',
-      component: AdminView,
+      component: () => import('@/views/AdminView.vue'),
       meta: { requiresAdmin: true },
     },
     {

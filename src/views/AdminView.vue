@@ -4,11 +4,13 @@ import { useRoute } from 'vue-router'
 import SkiLoader from '@/components/SkiLoader.vue'
 import { API_BASE_URL } from '@/api/client'
 import { useNotifications } from '@/stores/notifications'
+import { useFeedback } from '@/composables/useFeedback'
 import { useI18n } from '@/i18n'
 
 const { t, bcp47Locale, formatCategory } = useI18n()
 const route = useRoute()
 const { lastDraftEvent } = useNotifications()
+const feedback = useFeedback()
 const activeTab = ref('scraper')
 
 // --- Stan Konfiguracji ---
@@ -307,10 +309,31 @@ const getDiff = (oldObj: any, newObj: any) => {
   const oldData = oldObj || {}
   const newData = newObj || {}
 
-  // 1. Zabezpieczamy kopie przed mutacją i usuwamy klucze techniczne MongoDB
+  // 1. Zabezpieczamy kopie przed mutacją i usuwamy klucze techniczne MongoDB (zsynchronizowane z CHECKSUM_IGNORED_KEYS)
   const cleanOld = JSON.parse(JSON.stringify(oldData))
   const cleanNew = JSON.parse(JSON.stringify(newData))
-  ;['_id', 'checksum', 'original_checksum', 'last_checked', 'review_reason'].forEach((k) => {
+  ;[
+    '_id',
+    'checksum',
+    'original_checksum',
+    'last_checked',
+    'review_reason',
+    'weather',
+    'scrape_status',
+    'scrape_error',
+    'scrape_error_at',
+    'event_id',
+    'auto_refresh_exhausted',
+    'trainings_processed',
+    'trainings_retry_count',
+    'trainings_failed',
+    'last_training_error',
+    'results_status',
+    'results_first_seen_at',
+    'results_verified_at',
+    'anomaly_flags',
+    'previous_checksum',
+  ].forEach((k) => {
     delete cleanOld[k]
     delete cleanNew[k]
   })
@@ -365,7 +388,7 @@ const isLoadingUsers = ref(false)
 const updatingUserId = ref<string | null>(null)
 const userSuccessMessage = ref('')
 const userErrorMessage = ref('')
-const esmSeasonLeagueId = ref('6ae06420a36131d6eb48db15')
+const esmSeasonLeagueId = ref('')
 const esmTeamDrafts = ref<Record<string, string>>({})
 const savingEsmUserId = ref<string | null>(null)
 
@@ -450,7 +473,7 @@ const assignUserEsmTeam = async (targetUser: any) => {
       headers: getHeaders(),
       body: JSON.stringify({
         team_id: rawTid,
-        league_id: esmSeasonLeagueId.value.trim() || '6ae06420a36131d6eb48db15',
+        league_id: esmSeasonLeagueId.value.trim(),
       }),
     })
     const data = await res.json()
@@ -535,6 +558,9 @@ const loadConfig = async () => {
     if (res.ok) {
       const data = await res.json()
       availableCategories.value = data.categories || {}
+      if (data.default_esm_league_id && !esmSeasonLeagueId.value) {
+        esmSeasonLeagueId.value = String(data.default_esm_league_id)
+      }
     }
   } catch (e) {
     console.error('Błąd ładowania configu', e)
@@ -1045,6 +1071,36 @@ const fetchReviews = async () => {
   }
 }
 
+const isReviewNoChanges = (item: any) => {
+  const diff = getDiff(item?.old_data, item?.new_data)
+  return diff.length === 1 && diff[0]?.type === 'unchanged'
+}
+
+const getSessionReviewBadge = (item: any) => {
+  if (
+    item?.new_data?.review_reason === 'ANOMALY' ||
+    (Array.isArray(item?.new_data?.anomaly_flags) && item.new_data.anomaly_flags.length > 0)
+  ) {
+    return { cls: 'anomaly', label: t('admin.badgeAnomaly') }
+  }
+  if (isReviewNoChanges(item)) {
+    return { cls: 'unchanged', label: t('admin.badgeNoChanges') }
+  }
+  if (!item?.old_data || Object.keys(item.old_data).length === 0) {
+    return { cls: 'new', label: t('admin.badgeNew') }
+  }
+  return { cls: 'modified', label: t('admin.badgeModified') }
+}
+
+const getAthleteReviewBadge = (item: any) => {
+  const reason = String(item?.new_data?.review_reason || '').toUpperCase()
+  if (reason === 'ANOMALY') return { cls: 'anomaly', label: t('admin.badgeAnomaly') }
+  if (reason === 'NEW') return { cls: 'new', label: t('admin.badgeNew') }
+  if (reason === 'DELETED') return { cls: 'deleted', label: reason }
+  if (isReviewNoChanges(item)) return { cls: 'unchanged', label: t('admin.badgeNoChanges') }
+  return { cls: 'modified', label: t('admin.badgeModified') }
+}
+
 const handleAthleteReview = async (fisCode: number, action: 'approve' | 'reject') => {
   try {
     const res = await fetch(`${API_BASE_URL}/admin/reviews/athletes/${fisCode}/${action}`, {
@@ -1054,14 +1110,27 @@ const handleAthleteReview = async (fisCode: number, action: 'approve' | 'reject'
     if (res.ok) {
       athleteReviews.value = athleteReviews.value.filter((a) => a.fis_code !== fisCode)
       if (expandedAthlete.value === fisCode) expandedAthlete.value = null
+      feedback.showToast(
+        action === 'approve' ? t('admin.toastReviewApproved') : t('admin.toastReviewRejected'),
+        'success',
+      )
+    } else {
+      feedback.showToast(t('admin.toastReviewError'), 'error')
     }
   } catch (e) {
     console.error(e)
+    feedback.showToast(t('admin.toastReviewError'), 'error')
   }
 }
 
 const handleApproveAllAthletes = async () => {
-  if (!confirm(t('admin.confirmApproveAllAthletes', { count: athleteReviews.value.length }))) return
+  const ok = await feedback.confirmDialog({
+    title: t('admin.approveAllBtn'),
+    message: t('admin.confirmApproveAllAthletes', { count: athleteReviews.value.length }),
+    confirmText: t('admin.btnAccept'),
+    cancelText: t('common.cancel'),
+  })
+  if (!ok) return
   isApprovingAll.value = true
   try {
     const res = await fetch(`${API_BASE_URL}/admin/reviews/athletes/approve-all`, {
@@ -1071,9 +1140,13 @@ const handleApproveAllAthletes = async () => {
     if (res.ok) {
       athleteReviews.value = []
       expandedAthlete.value = null
+      feedback.showToast(t('admin.toastReviewApprovedAll'), 'success')
+    } else {
+      feedback.showToast(t('admin.toastReviewError'), 'error')
     }
   } catch (e) {
     console.error(e)
+    feedback.showToast(t('admin.toastReviewError'), 'error')
   } finally {
     isApprovingAll.value = false
   }
@@ -1088,14 +1161,27 @@ const handleSessionReview = async (codex: string, action: 'approve' | 'reject') 
     if (res.ok) {
       sessionReviews.value = sessionReviews.value.filter((s) => s.codex !== codex)
       if (expandedSession.value === codex) expandedSession.value = null
+      feedback.showToast(
+        action === 'approve' ? t('admin.toastReviewApproved') : t('admin.toastReviewRejected'),
+        'success',
+      )
+    } else {
+      feedback.showToast(t('admin.toastReviewError'), 'error')
     }
   } catch (e) {
     console.error(e)
+    feedback.showToast(t('admin.toastReviewError'), 'error')
   }
 }
 
 const handleApproveAllSessions = async () => {
-  if (!confirm(t('admin.confirmApproveAllSessions', { count: sessionReviews.value.length }))) return
+  const ok = await feedback.confirmDialog({
+    title: t('admin.approveAllSessionsBtn'),
+    message: t('admin.confirmApproveAllSessions', { count: sessionReviews.value.length }),
+    confirmText: t('admin.btnAccept'),
+    cancelText: t('common.cancel'),
+  })
+  if (!ok) return
   isApprovingAll.value = true
   try {
     const res = await fetch(`${API_BASE_URL}/admin/reviews/sessions/approve-all`, {
@@ -1105,21 +1191,27 @@ const handleApproveAllSessions = async () => {
     if (res.ok) {
       sessionReviews.value = []
       expandedSession.value = null
+      feedback.showToast(t('admin.toastReviewApprovedAll'), 'success')
+    } else {
+      feedback.showToast(t('admin.toastReviewError'), 'error')
     }
   } catch (e) {
     console.error(e)
+    feedback.showToast(t('admin.toastReviewError'), 'error')
   } finally {
     isApprovingAll.value = false
   }
 }
 
 const handleRejectAllSessions = async () => {
-  if (
-    !confirm(
-      t('admin.confirmRejectAllSessions', { count: sessionReviews.value.length })
-    )
-  )
-    return
+  const ok = await feedback.confirmDialog({
+    title: t('admin.rejectAllBtn'),
+    message: t('admin.confirmRejectAllSessions', { count: sessionReviews.value.length }),
+    confirmText: t('admin.btnReject'),
+    cancelText: t('common.cancel'),
+    danger: true,
+  })
+  if (!ok) return
   isRejectingAll.value = true
   try {
     const res = await fetch(`${API_BASE_URL}/admin/reviews/sessions/reject-all`, {
@@ -1129,9 +1221,13 @@ const handleRejectAllSessions = async () => {
     if (res.ok) {
       sessionReviews.value = []
       expandedSession.value = null
+      feedback.showToast(t('admin.toastReviewRejectedAll'), 'success')
+    } else {
+      feedback.showToast(t('admin.toastReviewError'), 'error')
     }
   } catch (e) {
     console.error(e)
+    feedback.showToast(t('admin.toastReviewError'), 'error')
   } finally {
     isRejectingAll.value = false
   }
@@ -2904,8 +3000,8 @@ onUnmounted(() => {
                     <span>{{ item.new_data.full_name }}</span>
                   </td>
                   <td>
-                    <span :class="['badge', item.new_data.review_reason?.toLowerCase()]">{{
-                      item.new_data.review_reason
+                    <span :class="['badge', getAthleteReviewBadge(item).cls]">{{
+                      getAthleteReviewBadge(item).label
                     }}</span>
                   </td>
                   <td style="text-align: right; min-width: 150px">
@@ -2946,6 +3042,59 @@ onUnmounted(() => {
               </template>
             </tbody>
           </table>
+
+          <!-- KARTY MOBILNE KWARANTANNY: SKOCZKOWIE (<= 768px) -->
+          <div class="review-cards-mobile">
+            <div v-for="item in athleteReviews" :key="'mc_ath_' + item.fis_code" class="review-m-card">
+              <div class="rmc-head">
+                <div class="rmc-title-wrap">
+                  <strong class="rmc-title">{{ item.new_data.full_name }}</strong>
+                  <span class="rmc-code">FIS {{ item.fis_code }}</span>
+                </div>
+                <span :class="['badge', getAthleteReviewBadge(item).cls]">
+                  {{ getAthleteReviewBadge(item).label }}
+                </span>
+              </div>
+              <div v-if="item.new_data.country || item.new_data.price != null" class="rmc-meta">
+                <span v-if="item.new_data.country">{{ item.new_data.country }}</span>
+                <span v-if="item.new_data.price != null">💰 {{ item.new_data.price }}</span>
+              </div>
+              <div class="rmc-actions">
+                <button
+                  type="button"
+                  class="rmc-btn rmc-btn-preview"
+                  @click="toggleAthleteDiff(item.fis_code)"
+                >
+                  🔍 {{ t('admin.btnPreview') }}
+                </button>
+                <button
+                  type="button"
+                  class="rmc-btn rmc-btn-approve"
+                  @click="handleAthleteReview(item.fis_code, 'approve')"
+                >
+                  ✅ {{ t('admin.btnAccept') }}
+                </button>
+                <button
+                  type="button"
+                  class="rmc-btn rmc-btn-reject"
+                  @click="handleAthleteReview(item.fis_code, 'reject')"
+                >
+                  ❌ {{ t('admin.btnReject') }}
+                </button>
+              </div>
+              <div v-if="expandedAthlete === item.fis_code" class="rmc-diff-wrap">
+                <div class="diff-viewer">
+                  <div
+                    v-for="(line, idx) in getDiff(item.old_data, item.new_data)"
+                    :key="idx"
+                    :class="['diff-line', line.type]"
+                  >
+                    {{ line.text }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         <p v-else class="empty-state">{{ t('admin.emptyRevAthletes') }}</p>
       </div>
@@ -2988,7 +3137,24 @@ onUnmounted(() => {
                 <tr>
                   <td>{{ item.codex }}</td>
                   <td>
-                    <span>{{ item.new_data.title || item.new_data.session_type }}</span>
+                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+                      <span>{{ item.new_data.title || item.new_data.session_type }}</span>
+                      <span :class="['badge', getSessionReviewBadge(item).cls]">
+                        {{ getSessionReviewBadge(item).label }}
+                      </span>
+                    </div>
+                    <div
+                      v-if="item.new_data.anomaly_flags && item.new_data.anomaly_flags.length > 0"
+                      class="anomaly-flags-list"
+                    >
+                      <span
+                        v-for="flag in item.new_data.anomaly_flags"
+                        :key="flag"
+                        class="anomaly-flag-chip"
+                      >
+                        {{ flag }}
+                      </span>
+                    </div>
                   </td>
                   <td>
                     <div style="display: flex; align-items: center; gap: 6px">
@@ -3052,6 +3218,72 @@ onUnmounted(() => {
               </template>
             </tbody>
           </table>
+
+          <!-- KARTY MOBILNE KWARANTANNY: SESJE (<= 768px) -->
+          <div class="review-cards-mobile">
+            <div v-for="item in sessionReviews" :key="'mc_ses_' + item.codex" class="review-m-card">
+              <div class="rmc-head">
+                <div class="rmc-title-wrap">
+                  <strong class="rmc-title">{{ item.new_data.title || item.new_data.session_type }}</strong>
+                  <span class="rmc-code">Codex {{ item.codex }}</span>
+                </div>
+                <span :class="['badge', getSessionReviewBadge(item).cls]">
+                  {{ getSessionReviewBadge(item).label }}
+                </span>
+              </div>
+              <div class="rmc-meta">
+                <span>{{ item.new_data.event_place || '-' }}</span>
+                <span v-if="item.new_data.season" class="rmc-season-chip">{{ item.new_data.season }}</span>
+                <span v-if="item.new_data.date">📅 {{ item.new_data.date }} {{ item.new_data.time || '' }}</span>
+              </div>
+              <div
+                v-if="item.new_data.anomaly_flags && item.new_data.anomaly_flags.length > 0"
+                class="anomaly-flags-list"
+              >
+                <span
+                  v-for="flag in item.new_data.anomaly_flags"
+                  :key="flag"
+                  class="anomaly-flag-chip"
+                >
+                  {{ flag }}
+                </span>
+              </div>
+              <div class="rmc-actions">
+                <button
+                  type="button"
+                  class="rmc-btn rmc-btn-preview"
+                  @click="toggleSessionDiff(item.codex)"
+                >
+                  🔍 {{ t('admin.btnPreview') }}
+                </button>
+                <button
+                  type="button"
+                  class="rmc-btn rmc-btn-approve"
+                  @click="handleSessionReview(item.codex, 'approve')"
+                >
+                  ✅ {{ t('admin.btnAccept') }}
+                </button>
+                <button
+                  type="button"
+                  class="rmc-btn rmc-btn-reject"
+                  @click="handleSessionReview(item.codex, 'reject')"
+                >
+                  ❌ {{ t('admin.btnReject') }}
+                </button>
+              </div>
+              <div v-if="expandedSession === item.codex" class="rmc-diff-wrap">
+                <div class="diff-viewer">
+                  <div
+                    v-for="(line, idx) in getDiff(item.old_data, item.new_data)"
+                    :key="idx"
+                    :class="['diff-line', line.type]"
+                  >
+                    {{ line.text }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         <p v-else class="empty-state">{{ t('admin.emptyRevSessions') }}</p>
       </div>
@@ -4250,7 +4482,132 @@ onUnmounted(() => {
 }
 .badge.new { background: #dcfce7; color: #166534; }
 .badge.modified { background: #fef08a; color: #854d0e; }
+.badge.unchanged { background: #e2e8f0; color: #475569; }
 .badge.deleted { background: #fee2e2; color: #991b1b; }
+.badge.anomaly {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+  font-weight: 600;
+}
+
+.review-cards-mobile {
+  display: none;
+}
+@media (max-width: 768px) {
+  .review-table {
+    display: none;
+  }
+  .review-cards-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .actions-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .review-m-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rmc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .rmc-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .rmc-title {
+    font-size: 0.95rem;
+    color: #0f172a;
+    word-break: break-word;
+  }
+  .rmc-code {
+    font-size: 0.78rem;
+    font-family: monospace;
+    color: #475569;
+  }
+  .rmc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 0.84rem;
+    color: #475569;
+  }
+  .rmc-season-chip {
+    background: #e0f2fe;
+    color: #0369a1;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 0.8em;
+  }
+  .rmc-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .rmc-btn {
+    min-height: 42px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+    font-weight: 700;
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 6px;
+  }
+  .rmc-btn-approve {
+    background: #f0fdf4;
+    border-color: #86efac;
+    color: #166534;
+  }
+  .rmc-btn-reject {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #991b1b;
+  }
+  .rmc-diff-wrap {
+    border-radius: 8px;
+    overflow: hidden;
+    background: #0f172a;
+  }
+}
+.anomaly-flags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.anomaly-flag-chip {
+  background: #fff1f2;
+  color: #be123c;
+  border: 1px solid #fecdd3;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.75em;
+  font-family: monospace;
+  font-weight: 600;
+}
 
 .empty-state {
   text-align: center;

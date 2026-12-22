@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useNotice } from '@/stores/notice'
 import { useI18n } from '@/i18n'
@@ -79,16 +79,114 @@ const showPlaceDropdown = ref(false)
 const placeContainerRef = ref<HTMLElement | null>(null)
 const athleteContainerRef = ref<HTMLElement | null>(null)
 
+const validPricesSorted = computed(() =>
+  props.athletesWithPrices
+    .map((a) => Number(a.price))
+    .filter((p) => Number.isFinite(p) && p > 0)
+    .sort((a, b) => a - b),
+)
+
+const priceBounds = computed(() => {
+  const prices = validPricesSorted.value
+  const first = prices[0]
+  const last = prices[prices.length - 1]
+  if (first === undefined || last === undefined) return { min: 0.1, max: 3.0 }
+  const min = Math.floor(first * 10) / 10
+  let max = Math.ceil(last * 10) / 10
+  if (max <= min) max = Number((min + 0.1).toFixed(1))
+  return { min, max }
+})
+
+const hasInitializedBounds = ref(false)
+watch(
+  priceBounds,
+  (bounds) => {
+    if (validPricesSorted.value.length === 0) return
+    const nextMin = !hasInitializedBounds.value
+      ? bounds.min
+      : Math.min(bounds.max, Math.max(bounds.min, Number(localPriceMin.value)))
+    const nextMax = !hasInitializedBounds.value
+      ? bounds.max
+      : Math.min(bounds.max, Math.max(nextMin, Number(localPriceMax.value)))
+    if (localPriceMin.value !== nextMin) localPriceMin.value = nextMin
+    if (localPriceMax.value !== nextMax) localPriceMax.value = nextMax
+    hasInitializedBounds.value = true
+  },
+  { immediate: true },
+)
+
+const onPriceMinInput = () => {
+  if (localPriceMin.value > localPriceMax.value) {
+    localPriceMax.value = localPriceMin.value
+  }
+}
+
+const onPriceMaxInput = () => {
+  if (localPriceMax.value < localPriceMin.value) {
+    localPriceMin.value = localPriceMax.value
+  }
+}
+
+const percentile = (sorted: number[], p: number) => {
+  if (sorted.length === 0) return 0
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.round(p * (sorted.length - 1))))
+  const val = sorted[idx] ?? 0
+  return Math.round(val * 10) / 10
+}
+
+const pricePresets = computed(() => {
+  const prices = validPricesSorted.value
+  if (prices.length < 3) return []
+  const { min, max } = priceBounds.value
+  const p33 = Math.min(max, Math.max(min, percentile(prices, 0.33)))
+  const p75 = Math.min(max, Math.max(p33, percentile(prices, 0.75)))
+  return [
+    { key: 'budget', label: t('searchForm.pricePresetBudget'), min, max: p33 },
+    { key: 'mid', label: t('searchForm.pricePresetMid'), min: p33, max: p75 },
+    { key: 'stars', label: t('searchForm.pricePresetStars'), min: p75, max },
+  ]
+})
+
+const applyPricePreset = (min: number, max: number) => {
+  localPriceMin.value = min
+  localPriceMax.value = max
+}
+
+const isPricePresetActive = (min: number, max: number) =>
+  Math.abs(Number(localPriceMin.value) - min) < 0.001 &&
+  Math.abs(Number(localPriceMax.value) - max) < 0.001
+
+const matchedInPriceRange = computed(() =>
+  props.athletesWithPrices.filter((a) => {
+    const p = Number(a.price)
+    return Number.isFinite(p) && p >= localPriceMin.value && p <= localPriceMax.value
+  }),
+)
+
+const openPriceLockedNotice = () => {
+  notice.showNotice({
+    title: t('searchForm.priceLockedNoticeTitle'),
+    message: t('searchForm.priceLockedNoticeMsg'),
+    badge: t('searchForm.priceLockedNoticeBadge'),
+  })
+}
+
 const filteredNames = computed(() => {
-  if (!nameInput.value) return []
-  const lowerInput = nameInput.value.toLowerCase()
+  const lowerInput = nameInput.value.trim().toLowerCase()
   if (localPriceMode.value) {
-    return props.athletesWithPrices
+    const pool = lowerInput ? props.athletesWithPrices : matchedInPriceRange.value
+    return [...pool]
       .filter(
-        (a) => a.name.toLowerCase().includes(lowerInput) && !localNames.value.includes(a.name),
+        (a) =>
+          !localNames.value.includes(a.name) &&
+          (!lowerInput || a.name.toLowerCase().includes(lowerInput)),
       )
-      .slice(0, 15)
+      .sort(
+        (a, b) => Number(b.price ?? -1) - Number(a.price ?? -1) || a.name.localeCompare(b.name),
+      )
+      .slice(0, 20)
   } else {
+    if (!lowerInput) return []
     return props.availableNames
       .filter((n) => n.toLowerCase().includes(lowerInput) && !localNames.value.includes(n))
       .map((n) => ({ name: n }))
@@ -321,8 +419,8 @@ const clearFilters = () => {
   // Resetujemy resztę zmiennych
   localNames.value = []
   localPriceMode.value = false
-  localPriceMin.value = 0.1
-  localPriceMax.value = 3.0
+  localPriceMin.value = priceBounds.value.min
+  localPriceMax.value = priceBounds.value.max
   nameInput.value = ''
 }
 
@@ -458,45 +556,86 @@ const submitSearch = () => {
           <input v-model="localPriceMode" type="checkbox" />
           <span style="font-weight: 600">{{ t('searchForm.priceMode') }}</span>
         </label>
-        <span
+        <button
           v-else
-          class="toggle-label toggle-esm"
-          style="margin-left: auto; opacity: 0.65; cursor: not-allowed"
+          type="button"
+          class="toggle-label toggle-esm toggle-esm-locked"
+          style="margin-left: auto"
           :title="t('searchForm.priceModeLockedTitle')"
+          @click="openPriceLockedNotice"
         >
           <span style="font-weight: 600">{{ t('searchForm.priceModeLocked') }}</span>
-        </span>
+        </button>
       </div>
 
-      <div v-if="localPriceMode" class="price-sliders-container" style="margin-bottom: 20px">
-        <div class="slider-group">
-          <div class="slider-header">
-            <label>{{ t('searchForm.priceMin') }}</label>
-            <span class="price-badge">{{ Number(localPriceMin).toFixed(1) }}</span>
-          </div>
-          <input
-            type="range"
-            class="styled-slider"
-            v-model.number="localPriceMin"
-            min="0.1"
-            max="6.0"
-            step="0.1"
-          />
+      <div v-if="localPriceMode" class="price-panel-box" style="margin-bottom: 20px">
+        <div v-if="pricePresets.length > 0" class="price-presets-row">
+          <span class="presets-intro">{{ t('searchForm.pricePresetsLabel') }}</span>
+          <button
+            v-for="preset in pricePresets"
+            :key="preset.key"
+            type="button"
+            class="preset-chip"
+            :class="{ active: isPricePresetActive(preset.min, preset.max) }"
+            @click="applyPricePreset(preset.min, preset.max)"
+          >
+            {{ preset.label }}
+            <span class="preset-range-meta"
+              >({{ preset.min.toFixed(1) }}–{{ preset.max.toFixed(1) }})</span
+            >
+          </button>
         </div>
 
-        <div class="slider-group">
-          <div class="slider-header">
-            <label>{{ t('searchForm.priceMax') }}</label>
-            <span class="price-badge">{{ Number(localPriceMax).toFixed(1) }}</span>
+        <div class="price-sliders-container">
+          <div class="slider-group">
+            <div class="slider-header">
+              <label>{{ t('searchForm.priceMin') }}</label>
+              <span class="price-badge">{{ Number(localPriceMin).toFixed(1) }}</span>
+            </div>
+            <input
+              type="range"
+              class="styled-slider"
+              v-model.number="localPriceMin"
+              :min="priceBounds.min"
+              :max="priceBounds.max"
+              step="0.1"
+              @input="onPriceMinInput"
+            />
           </div>
-          <input
-            type="range"
-            class="styled-slider"
-            v-model.number="localPriceMax"
-            min="0.1"
-            max="6.0"
-            step="0.1"
-          />
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label>{{ t('searchForm.priceMax') }}</label>
+              <span class="price-badge">{{ Number(localPriceMax).toFixed(1) }}</span>
+            </div>
+            <input
+              type="range"
+              class="styled-slider"
+              v-model.number="localPriceMax"
+              :min="priceBounds.min"
+              :max="priceBounds.max"
+              step="0.1"
+              @input="onPriceMaxInput"
+            />
+          </div>
+        </div>
+
+        <div
+          class="price-live-counter"
+          :class="{ 'is-warning': matchedInPriceRange.length > 40, 'is-empty': matchedInPriceRange.length === 0 }"
+        >
+          <span>
+            {{
+              t('searchForm.priceLiveCount', {
+                count: matchedInPriceRange.length,
+                min: Number(localPriceMin).toFixed(1),
+                max: Number(localPriceMax).toFixed(1),
+              })
+            }}
+          </span>
+          <span v-if="matchedInPriceRange.length > 40" class="price-live-warn">
+            ⚠️ {{ t('searchForm.priceLiveCountWarn') }}
+          </span>
         </div>
       </div>
 
@@ -591,7 +730,7 @@ const submitSearch = () => {
           {{ t('searchForm.advToggle') }}
           <span v-if="activeCriteriaCount > 0" class="criteria-counter">{{ t('searchForm.advActive', { count: activeCriteriaCount }) }}</span>
         </span>
-        <span class="toggle-icon">{{ showAdvancedFilters ? `${t('common.collapse')} ▲` : `${t('common.expand')} ▼` }}</span>
+        <span class="toggle-icon">{{ showAdvancedFilters ? t('common.collapse') : t('common.expand') }}</span>
       </div>
 
       <div v-show="showAdvancedFilters" class="form-grid mt-4">
@@ -666,10 +805,10 @@ const submitSearch = () => {
         </div>
 
         <div class="filter-group slider-group">
-          <div class="slider-header" style="margin-bottom: 5px">
-            <label>
+          <div class="slider-header limit-slider-header" style="margin-bottom: 5px">
+            <label class="limit-slider-label">
               {{ t('searchForm.lastJumpsLimit') }}
-              <small v-if="!auth.isPro.value" style="color: #64748b; font-weight: 500">{{ t('searchForm.freeMax10') }}</small>:
+              <small v-if="!auth.isPro.value" class="limit-note">{{ t('searchForm.freeMax10') }}</small>
             </label>
             <span class="price-badge">{{ localForm.limit }}</span>
           </div>
@@ -692,9 +831,6 @@ const submitSearch = () => {
             {{ af.label }}
             <button type="button" class="btn-remove-chip" @click="af.clear()">&times;</button>
           </span>
-          <button type="button" class="btn-clear-all-link" @click="clearFilters">
-            {{ t('common.clearAll') }}
-          </button>
         </div>
       </div>
 
@@ -827,6 +963,83 @@ const submitSearch = () => {
   display: inline-flex;
   width: fit-content;
   border: dotted 2px;
+}
+.toggle-esm-locked {
+  opacity: 0.8;
+  cursor: pointer;
+  color: #475569;
+  font: inherit;
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+  transition: all 0.15s ease;
+}
+.toggle-esm-locked:hover {
+  opacity: 1;
+  border-color: #94a3b8;
+  background: #e2e8f0;
+  color: #0f172a;
+}
+.price-panel-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.price-presets-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.preset-range-meta {
+  font-weight: 500;
+  opacity: 0.82;
+  margin-left: 3px;
+}
+.price-live-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #0369a1;
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+.price-live-counter.is-warning {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+.price-live-counter.is-empty {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+.price-live-warn {
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.filter-group label.limit-slider-label {
+  height: auto;
+  min-height: 18px;
+  margin-bottom: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.limit-slider-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.limit-note {
+  color: #64748b;
+  font-weight: 500;
+  margin-left: 4px;
 }
 .saved-sets-toolbar {
   display: flex;
