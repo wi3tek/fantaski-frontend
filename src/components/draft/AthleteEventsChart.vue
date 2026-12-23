@@ -51,10 +51,12 @@ const getTier = (rank: number | null, points: number): NormalizedEvent['tier'] =
   return 'top30'
 }
 
+// Skala kolorów: intensywna zieleń = najlepsze wyniki (podium),
+// jasna zieleń = Top 10, błękit Fantaski = Top 30, neutralny szary = 0 pkt
 const TIER_COLORS: Record<NormalizedEvent['tier'], string> = {
-  podium: '#f59e0b',
-  top10: '#10b981',
-  top30: '#3b82f6',
+  podium: '#16a34a',
+  top10: '#34d399',
+  top30: '#38bdf8',
   zero: '#cbd5e1',
 }
 
@@ -101,7 +103,7 @@ const normalizedEvents = computed<NormalizedEvent[]>(() => {
     })
   }
 
-  // Fallback when countedCompetitions is not provided or empty
+  // Fallback gdy countedCompetitions jest puste
   return [...(props.events || [])]
     .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
     .map((ev) => {
@@ -165,10 +167,10 @@ const formatNativeTitle = (ev: NormalizedEvent): string => {
 }
 
 // === FULL MODE SVG LAYOUT ===
-const FULL_H = 152
-const FULL_PAD_TOP = 16
+const FULL_H = 156
+const FULL_PAD_TOP = 18
 const FULL_PAD_BOTTOM = 30
-const FULL_PAD_LEFT = 32
+const FULL_PAD_LEFT = 34
 const FULL_PAD_RIGHT = 12
 const FULL_PLOT_H = FULL_H - FULL_PAD_TOP - FULL_PAD_BOTTOM
 
@@ -188,7 +190,7 @@ const fullSlotW = computed(() => {
 
 const fullBarW = computed(() => {
   if (normalizedEvents.value.length === 1) return 42
-  return Math.max(8, Math.min(28, fullSlotW.value * 0.66))
+  return Math.max(8, Math.min(28, fullSlotW.value * 0.64))
 })
 
 const getFullBarX = (idx: number): number => {
@@ -198,7 +200,7 @@ const getFullBarX = (idx: number): number => {
 
 const getFullBarH = (pts: number): number => {
   if (pts <= 0) return 3
-  return Math.max(4, Math.min(FULL_PLOT_H, (pts / maxPoints.value) * FULL_PLOT_H))
+  return Math.max(5, Math.min(FULL_PLOT_H, (pts / maxPoints.value) * FULL_PLOT_H))
 }
 
 const fullLabelStep = computed(() => {
@@ -224,36 +226,36 @@ const fullYTicks = computed(() => {
   ]
 })
 
-// === SPARKLINE MODE SVG LAYOUT ===
-const SPARK_H = 22
+// === SPARKLINE MODE SVG LAYOUT (wyłącznie desktop) ===
+const SPARK_H = 24
 const sparkBarW = computed(() => {
   const n = normalizedEvents.value.length
   if (n <= 6) return 10
-  if (n <= 12) return 7
-  if (n <= 20) return 4.5
-  return 3
+  if (n <= 12) return 7.5
+  if (n <= 20) return 5
+  return 3.5
 })
 const sparkGap = computed(() => (normalizedEvents.value.length > 16 ? 1.5 : 2))
 const sparkSvgW = computed(() => {
   const n = normalizedEvents.value.length
   if (n === 0) return 20
-  return Math.max(24, n * sparkBarW.value + Math.max(0, n - 1) * sparkGap.value)
+  return Math.max(26, n * sparkBarW.value + Math.max(0, n - 1) * sparkGap.value)
 })
 
 const getSparkBarH = (pts: number): number => {
-  if (pts <= 0) return 2
-  return Math.max(4, Math.min(SPARK_H - 2, (pts / maxPoints.value) * (SPARK_H - 2)))
+  if (pts <= 0) return 2.5
+  return Math.max(4.5, Math.min(SPARK_H - 2, (pts / maxPoints.value) * (SPARK_H - 2)))
 }
 </script>
 
 <template>
-  <!-- SPARKLINE MODE -->
+  <!-- SPARKLINE MODE (wyświetlany tylko na desktopie z poziomu DraftLeagueView) -->
   <div v-if="mode === 'sparkline'" class="aec-spark-wrap" @click.stop>
     <span v-if="normalizedEvents.length === 0" class="aec-spark-empty">—</span>
     <template v-else>
       <svg
         :viewBox="`0 0 ${sparkSvgW} ${SPARK_H}`"
-        :width="Math.min(130, sparkSvgW)"
+        :width="Math.min(138, sparkSvgW)"
         :height="SPARK_H"
         class="aec-spark-svg"
         role="img"
@@ -270,7 +272,7 @@ const getSparkBarH = (pts: number): number => {
             :fill="TIER_COLORS[ev.tier]"
             :stroke="activeIdx === idx ? '#0f172a' : 'none'"
             :stroke-width="activeIdx === idx ? 1 : 0"
-            rx="1"
+            rx="1.5"
             class="aec-spark-bar"
             @mouseenter="hoveredIdx = idx"
             @click.stop="onBarTap(idx)"
@@ -279,14 +281,14 @@ const getSparkBarH = (pts: number): number => {
           </rect>
         </g>
       </svg>
-      <div v-if="activeItem" class="aec-spark-caption">
+      <div v-if="activeItem" class="aec-spark-caption" :class="`cap-${activeItem.tier}`">
         <span>{{ shortDate(activeItem.date) }}</span>
-        <strong>{{ formatPts(activeItem.points) }}</strong>
+        <strong>{{ activeItem.points > 0 ? `+${formatPts(activeItem.points)}` : '0' }}</strong>
       </div>
     </template>
   </div>
 
-  <!-- FULL MODE (score-details-modal) -->
+  <!-- FULL MODE (modal szczegółów punktacji) -->
   <div v-else class="aec-full-wrap">
     <div v-if="normalizedEvents.length === 0" class="aec-full-empty">
       {{ t('draft.athleteChartEmpty') }}
@@ -311,7 +313,7 @@ const getSparkBarH = (pts: number): number => {
           :aria-label="t('draft.athleteChartTitle')"
           @mouseleave="hoveredIdx = null"
         >
-          <!-- Horizontal guides -->
+          <!-- Poziome linie siatki -->
           <g v-for="tk in fullYTicks" :key="tk.val">
             <line
               :x1="FULL_PAD_LEFT"
@@ -323,7 +325,7 @@ const getSparkBarH = (pts: number): number => {
               stroke-width="1"
             />
             <text
-              :x="FULL_PAD_LEFT - 5"
+              :x="FULL_PAD_LEFT - 6"
               :y="tk.y + 3.5"
               text-anchor="end"
               class="aec-axis-y"
@@ -332,16 +334,15 @@ const getSparkBarH = (pts: number): number => {
             </text>
           </g>
 
-          <!-- Bars & hit zones -->
+          <!-- Słupki i strefy kliknięcia -->
           <g v-for="(ev, idx) in normalizedEvents" :key="`fb_${ev.session_id}_${idx}`">
-            <!-- Hit background -->
             <rect
               :x="FULL_PAD_LEFT + idx * fullSlotW"
               :y="FULL_PAD_TOP"
               :width="fullSlotW"
               :height="FULL_PLOT_H + FULL_PAD_BOTTOM - 4"
-              :fill="activeIdx === idx ? 'rgba(14, 165, 233, 0.08)' : 'transparent'"
-              rx="3"
+              :fill="activeIdx === idx ? 'rgba(22, 163, 74, 0.08)' : 'transparent'"
+              rx="4"
               class="aec-hit-zone"
               @mouseenter="hoveredIdx = idx"
               @click.stop="onBarTap(idx)"
@@ -349,7 +350,6 @@ const getSparkBarH = (pts: number): number => {
               <title>{{ formatNativeTitle(ev) }}</title>
             </rect>
 
-            <!-- Bar -->
             <rect
               :x="getFullBarX(idx)"
               :y="FULL_PAD_TOP + FULL_PLOT_H - getFullBarH(ev.points)"
@@ -358,11 +358,10 @@ const getSparkBarH = (pts: number): number => {
               :fill="TIER_COLORS[ev.tier]"
               :stroke="activeIdx === idx ? '#0f172a' : 'none'"
               :stroke-width="activeIdx === idx ? 1.5 : 0"
-              rx="2"
+              rx="3"
               pointer-events="none"
             />
 
-            <!-- Direct value label when few events -->
             <text
               v-if="normalizedEvents.length <= 10 || activeIdx === idx"
               :x="getFullBarX(idx) + fullBarW / 2"
@@ -374,11 +373,10 @@ const getSparkBarH = (pts: number): number => {
               {{ ev.points > 0 ? formatPts(ev.points) : '0' }}
             </text>
 
-            <!-- X-axis date label -->
             <text
               v-if="showFullLabel(idx) || activeIdx === idx"
               :x="getFullBarX(idx) + fullBarW / 2"
-              :y="FULL_PAD_TOP + FULL_PLOT_H + 14"
+              :y="FULL_PAD_TOP + FULL_PLOT_H + 15"
               text-anchor="middle"
               class="aec-axis-x"
               :class="{ 'is-active': activeIdx === idx }"
@@ -390,7 +388,7 @@ const getSparkBarH = (pts: number): number => {
         </svg>
       </div>
 
-      <!-- Interactive detail bar (hover + tap; contains clickable link to /sessions/{id}) -->
+      <!-- Interaktywny pasek szczegółów po kliknięciu/najechaniu -->
       <div v-if="activeItem" class="aec-tooltip-card" :class="`tier-${activeItem.tier}`">
         <div class="aec-tt-left">
           <div class="aec-tt-place-row">
@@ -437,7 +435,7 @@ const getSparkBarH = (pts: number): number => {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
+  gap: 3px;
   max-width: 100%;
 }
 
@@ -455,32 +453,47 @@ const getSparkBarH = (pts: number): number => {
 
 .aec-spark-bar {
   cursor: pointer;
-  transition: opacity 0.12s;
+  transition: opacity 0.12s ease;
 }
 
 .aec-spark-bar:hover {
-  opacity: 0.8;
+  opacity: 0.82;
 }
 
 .aec-spark-caption {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.65rem;
+  font-size: 0.66rem;
   color: #334155;
   background: #f1f5f9;
   border-radius: 4px;
-  padding: 0 4px;
+  padding: 1px 5px;
   line-height: 1.3;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.aec-spark-caption.cap-podium {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.aec-spark-caption.cap-top10 {
+  background: #d1fae5;
+  color: #047857;
+}
+
+.aec-spark-caption.cap-top30 {
+  background: #e0f2fe;
+  color: #0369a1;
 }
 
 /* Full mode */
 .aec-full-wrap {
   background: #f8fafc;
   border-bottom: 1px solid #e2e8f0;
-  padding: 10px 12px;
+  padding: 11px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -504,7 +517,7 @@ const getSparkBarH = (pts: number): number => {
 .aec-full-title {
   font-size: 0.76rem;
   font-weight: 800;
-  color: #334155;
+  color: #0f172a;
 }
 
 .aec-legend-inline {
@@ -520,13 +533,13 @@ const getSparkBarH = (pts: number): number => {
   gap: 4px;
   font-size: 0.68rem;
   color: #475569;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .aec-leg-item i {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 2px;
 }
 
@@ -552,7 +565,7 @@ const getSparkBarH = (pts: number): number => {
 .aec-bar-val {
   font-size: 9px;
   font-weight: 700;
-  fill: #334155;
+  fill: #1e293b;
   font-variant-numeric: tabular-nums;
 }
 
@@ -563,7 +576,7 @@ const getSparkBarH = (pts: number): number => {
 }
 
 .aec-axis-x.is-active {
-  fill: #0284c7;
+  fill: #16a34a;
   font-weight: 800;
 }
 
@@ -587,15 +600,16 @@ const getSparkBarH = (pts: number): number => {
 }
 
 .aec-tooltip-card.tier-podium {
-  border-left-color: #f59e0b;
+  border-left-color: #16a34a;
+  background: #f0fdf4;
 }
 
 .aec-tooltip-card.tier-top10 {
-  border-left-color: #10b981;
+  border-left-color: #34d399;
 }
 
 .aec-tooltip-card.tier-top30 {
-  border-left-color: #3b82f6;
+  border-left-color: #38bdf8;
 }
 
 .aec-tt-left {
@@ -648,15 +662,15 @@ const getSparkBarH = (pts: number): number => {
 }
 
 .aec-tt-pts.pts-podium {
-  color: #b45309;
+  color: #15803d;
 }
 
 .aec-tt-pts.pts-top10 {
-  color: #047857;
+  color: #059669;
 }
 
 .aec-tt-pts.pts-top30 {
-  color: #1d4ed8;
+  color: #0284c7;
 }
 
 .aec-tt-pts.pts-zero {

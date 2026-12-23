@@ -11,6 +11,7 @@ import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import DraftProgressChart from '@/components/draft/DraftProgressChart.vue'
 import AthleteEventsChart from '@/components/draft/AthleteEventsChart.vue'
+import DraftCompetitionsBreakdown from '@/components/draft/DraftCompetitionsBreakdown.vue'
 
 const auth = useAuth()
 const route = useRoute()
@@ -74,7 +75,7 @@ const lobbyShowCustomDates = ref(false)
 const inviteQuery = ref('')
 const inviteCandidates = ref<any[]>([])
 const isSearchingUsers = ref(false)
-let inviteDebounce: any = null
+let inviteDebounce: ReturnType<typeof setTimeout> | null = null
 
 // Pula skoczków (ACTIVE_DRAFT)
 const POOL_PAGE_SIZE = 30
@@ -99,7 +100,24 @@ let activeAthletesAbortController: AbortController | null = null
 const expandedStandingUserIds = ref<string[]>([])
 const detailsModalPlayer = ref<any | null>(null)
 const expandedModalAthletes = ref<Record<string, boolean>>({})
-let fallbackPollTimer: any = null
+let fallbackPollTimer: ReturnType<typeof setInterval> | null = null
+
+const roundPts = (val: number): number => {
+  const r = Math.round(val * 10) / 10
+  return Math.abs(r) < 1e-9 ? 0 : r
+}
+
+const formatPts = (val: number): string => {
+  const r = roundPts(val)
+  return Number.isInteger(r) ? String(r) : r.toFixed(1)
+}
+
+const getResultTier = (rank: number | null | undefined, points: number): 'podium' | 'top10' | 'top30' | 'zero' => {
+  if (points <= 0) return 'zero'
+  if (typeof rank === 'number' && rank >= 1 && rank <= 3) return 'podium'
+  if (typeof rank === 'number' && rank > 0 && rank <= 10) return 'top10'
+  return 'top30'
+}
 
 const formatPriceDelta = (delta: number): string => {
   const abs = Math.abs(delta)
@@ -217,10 +235,88 @@ const isLeagueStandingsPhase = computed(() =>
   ['LEAGUE_ACTIVE', 'COMPLETED'].includes(selectedLeague.value?.status || '')
 )
 
-const leaderPoints = computed(() => {
-  const rows = selectedLeague.value?.standings || []
-  return rows.length > 0 ? Number(rows[0].total_points || 0) : 0
+const countedCompetitionsCount = computed(() => (selectedLeague.value?.counted_competitions || []).length)
+
+const latestCompetition = computed<any | null>(() => {
+  const comps = selectedLeague.value?.counted_competitions || []
+  if (comps.length === 0) return null
+  return comps[comps.length - 1] || null
 })
+
+const leaderRow = computed<any | null>(() => {
+  const rows = selectedLeague.value?.standings || []
+  return rows.length > 0 ? rows[0] : null
+})
+
+const leaderPoints = computed(() => (leaderRow.value ? Number(leaderRow.value.total_points || 0) : 0))
+
+const myStandingSummary = computed<{ row: any; rank: number; total: number } | null>(() => {
+  const rows = selectedLeague.value?.standings || []
+  const idx = rows.findIndex((r: any) => r.user_id === myUserId.value)
+  if (idx < 0) return null
+  return { row: rows[idx], rank: idx + 1, total: rows.length }
+})
+
+const getManagerLastEventPoints = (row: any): number | null => {
+  const latest = latestCompetition.value
+  if (!latest || !row) return null
+  let sum = 0
+  for (const pk of row.picks || []) {
+    for (const ev of pk.events || []) {
+      if (String(ev.session_id || '') === String(latest.id)) {
+        sum += Number(ev.points || 0)
+      }
+    }
+  }
+  return roundPts(sum)
+}
+
+const latestEventBestScore = computed(() => {
+  const rows = selectedLeague.value?.standings || []
+  let max = 0
+  for (const r of rows) {
+    const pts = getManagerLastEventPoints(r)
+    if (pts !== null && pts > max) max = pts
+  }
+  return max
+})
+
+const getPickLastEvent = (
+  pk: any
+): { points: number; rank: number | null; started: boolean; tier: 'podium' | 'top10' | 'top30' | 'zero' } | null => {
+  const latest = latestCompetition.value
+  if (!latest || !pk) return null
+  let pts = 0
+  let bestRank: number | null = null
+  let started = false
+  for (const ev of pk.events || []) {
+    if (String(ev.session_id || '') !== String(latest.id)) continue
+    started = true
+    pts = roundPts(pts + Number(ev.points || 0))
+    if (typeof ev.rank === 'number' && ev.rank > 0) {
+      if (bestRank === null || ev.rank < bestRank) bestRank = ev.rank
+    }
+  }
+  return {
+    points: pts,
+    rank: bestRank,
+    started,
+    tier: getResultTier(bestRank, pts),
+  }
+}
+
+// Najświeższy konkurs zawsze na górze w tabeli szczegółów skoczka
+const getSortedPickEventsNewestFirst = (events: any[] | undefined): any[] => {
+  if (!events || events.length === 0) return []
+  return events
+    .map((ev, origIdx) => ({ ev, origIdx }))
+    .sort((a, b) => {
+      const dateCmp = String(b.ev.date || '').localeCompare(String(a.ev.date || ''))
+      if (dateCmp !== 0) return dateCmp
+      return b.origIdx - a.origIdx
+    })
+    .map((x) => x.ev)
+}
 
 const filteredDropdownCountries = computed(() => {
   const q = countrySearchQuery.value.trim().toLowerCase()
@@ -315,7 +411,7 @@ const ensureValidActiveTab = () => {
       activeRoomTab.value = 'pool'
     }
   } else if (st === 'LEAGUE_ACTIVE' || st === 'COMPLETED') {
-    if (!['standings', 'squads', 'calendar'].includes(activeRoomTab.value)) {
+    if (!['standings', 'competitions', 'squads', 'calendar'].includes(activeRoomTab.value)) {
       activeRoomTab.value = 'standings'
     }
   } else {
@@ -355,14 +451,46 @@ const scoringStartDisplay = computed(() => {
   return fromDt
 })
 
+const getCalendarEventDateKey = (ev: any): string => {
+  if (ev?.start_date) return String(ev.start_date)
+  if (ev?.date) return String(ev.date)
+  if (ev?.end_date) return String(ev.end_date)
+  if (Array.isArray(ev?.sessions) && ev.sessions.length > 0) {
+    const dates = ev.sessions.map((s: any) => String(s.date || '')).filter(Boolean).sort()
+    if (dates.length > 0) return dates[dates.length - 1]!
+  }
+  return String(ev?.date_label || '')
+}
+
+// Kalendarz: Zakończone & Wszystkie -> najświeższy na górze; Nadchodzące -> najbliższy na górze
 const filteredLeagueCalendarEvents = computed(() => {
+  const raw = leagueCalendarEvents.value.map((ev, idx) => ({ ev, idx }))
+  let filtered = raw
   if (calendarFilterMode.value === 'completed') {
-    return leagueCalendarEvents.value.filter((ev) => ev.status === 'COMPLETED')
+    filtered = raw.filter(({ ev }) => ev.status === 'COMPLETED')
+  } else if (calendarFilterMode.value === 'upcoming') {
+    filtered = raw.filter(({ ev }) => ev.status !== 'COMPLETED' && ev.status !== 'CANCELLED')
   }
-  if (calendarFilterMode.value === 'upcoming') {
-    return leagueCalendarEvents.value.filter((ev) => ev.status !== 'COMPLETED' && ev.status !== 'CANCELLED')
-  }
-  return leagueCalendarEvents.value
+
+  const newestFirst = calendarFilterMode.value !== 'upcoming'
+  return filtered
+    .sort((a, b) => {
+      const ka = getCalendarEventDateKey(a.ev)
+      const kb = getCalendarEventDateKey(b.ev)
+      const cmp = newestFirst ? kb.localeCompare(ka) : ka.localeCompare(kb)
+      if (cmp !== 0) return cmp
+      return newestFirst ? b.idx - a.idx : a.idx - b.idx
+    })
+    .map(({ ev }) => ({
+      ...ev,
+      sessions: Array.isArray(ev.sessions)
+        ? [...ev.sessions].sort((s1: any, s2: any) =>
+            newestFirst
+              ? String(s2.date || '').localeCompare(String(s1.date || ''))
+              : String(s1.date || '').localeCompare(String(s2.date || ''))
+          )
+        : [],
+    }))
 })
 
 const loadCutoffPreview = async (season: string, categoryCode: string) => {
@@ -997,7 +1125,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Pasek Zakładek Kontekstowych wewnątrz Ligi -->
-          <div class="lm-tabs-bar">
+          <nav class="lm-tabs-bar" :class="{ 'four-tabs': isLeagueStandingsPhase }">
             <template v-if="selectedLeague.status === 'ACTIVE_DRAFT'">
               <button
                 type="button"
@@ -1029,6 +1157,15 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="lm-tab-btn"
+                :class="{ active: activeRoomTab === 'competitions' }"
+                @click="activeRoomTab = 'competitions'"
+              >
+                {{ t('draft.subTabCompetitions') }}
+                <span v-if="countedCompetitionsCount > 0" class="lm-tab-badge">{{ countedCompetitionsCount }}</span>
+              </button>
+              <button
+                type="button"
+                class="lm-tab-btn"
                 :class="{ active: activeRoomTab === 'squads' }"
                 @click="activeRoomTab = 'squads'"
               >
@@ -1055,7 +1192,7 @@ onUnmounted(() => {
             >
               {{ t('draft.subTabCal') }}
             </button>
-          </div>
+          </nav>
         </header>
 
         <!-- ========================================== -->
@@ -1093,6 +1230,7 @@ onUnmounted(() => {
                 v-for="ev in filteredLeagueCalendarEvents"
                 :key="ev.event_id"
                 class="cal-event-item"
+                :class="{ 'cal-in-scope': ev.status === 'COMPLETED', 'cal-excluded': ev.status === 'CANCELLED' }"
               >
                 <div class="cal-ev-main">
                   <div class="cal-ev-top">
@@ -1768,11 +1906,20 @@ onUnmounted(() => {
         </div>
 
         <!-- ========================================== -->
-        <!-- FAZA 4: LIGA AKTYWNA (TABELA / SKŁADY)     -->
+        <!-- FAZA 4: LIGA AKTYWNA (FPL DRAFT DASHBOARD) -->
         <!-- ========================================== -->
         <div v-else-if="isLeagueStandingsPhase" class="dashboard-section">
+          <!-- ZAKŁADKA: KONKURSY (ZBIORCZA LISTA ROZWIJANYCH KONKURSÓW, NAJNOWSZY NA GÓRZE) -->
+          <DraftCompetitionsBreakdown
+            v-if="activeRoomTab === 'competitions'"
+            :standings="selectedLeague.standings || []"
+            :counted-competitions="selectedLeague.counted_competitions || []"
+            :current-user-id="myUserId"
+            @select-player="openPlayerDetailsModal"
+          />
+
           <!-- ZAKŁADKA: SKŁADY MENEDŻERÓW -->
-          <div v-if="activeRoomTab === 'squads'" class="squads-comparison-grid">
+          <div v-else-if="activeRoomTab === 'squads'" class="squads-comparison-grid">
             <div
               v-for="(row, rIdx) in (selectedLeague.standings as any[])"
               :key="row.user_id"
@@ -1783,21 +1930,24 @@ onUnmounted(() => {
                 <div class="u-left">
                   <span class="smc-rank">#{{ rIdx + 1 }}</span>
                   <img v-if="row.picture" :src="row.picture" class="p-avatar" alt="Avatar" />
-                  <div>
+                  <div class="smc-name-col">
                     <strong>{{ row.name }}</strong>
                     <small v-if="rIdx === 0" class="gap-leader">{{ t('draft.gapLeader') }}</small>
-                    <small v-else class="gap-behind">{{ t('draft.gapBehind', { pts: Math.round((leaderPoints - row.total_points) * 10) / 10 }) }}</small>
+                    <small v-else class="gap-behind">{{ t('draft.gapBehind', { pts: formatPts(leaderPoints - row.total_points) }) }}</small>
                   </div>
                 </div>
                 <div class="smc-total-pts">
-                  <strong>{{ row.total_points }}</strong> <span>{{ t('common.pts') }}</span>
+                  <strong>{{ formatPts(row.total_points || 0) }}</strong> <span>{{ t('common.pts') }}</span>
+                  <div v-if="getManagerLastEventPoints(row) !== null" class="smc-last-sub">
+                    {{ t('draft.lastEventShort') }}: +{{ formatPts(getManagerLastEventPoints(row) || 0) }}
+                  </div>
                 </div>
               </div>
 
               <div class="smc-roster-list">
                 <div v-if="!row.picks?.length" class="empty-side">{{ t('draft.noSquadPicks') }}</div>
                 <div v-for="pk in row.picks" :key="pk.fis_code" class="smc-athlete-row">
-                  <div class="u-left">
+                  <div class="u-left smc-ath-left">
                     <span class="ath-mini-avatar-wrap small">
                       <img
                         v-if="getAthleteAvatarUrl(pk)"
@@ -1810,9 +1960,18 @@ onUnmounted(() => {
                       <span v-else class="ath-mini-avatar-fallback">{{ getAthleteInitials(pk.full_name) }}</span>
                     </span>
                     <CountryFlag :code="pk.country_code" size="xs" />
-                    <span>{{ pk.full_name }}</span>
+                    <span class="smc-ath-name">{{ pk.full_name }}</span>
                   </div>
-                  <strong class="smc-ath-pts">+{{ pk.points }} {{ t('common.pts') }}</strong>
+                  <div class="smc-ath-metrics">
+                    <span
+                      v-if="getPickLastEvent(pk)"
+                      class="last-ev-pill"
+                      :class="`tier-${getPickLastEvent(pk)!.tier}`"
+                    >
+                      {{ getPickLastEvent(pk)!.points > 0 ? `+${formatPts(getPickLastEvent(pk)!.points)}` : '0' }}
+                    </span>
+                    <strong class="smc-ath-pts">{{ formatPts(pk.points || 0) }} {{ t('common.pts') }}</strong>
+                  </div>
                 </div>
               </div>
 
@@ -1825,154 +1984,255 @@ onUnmounted(() => {
           </div>
 
           <!-- ZAKŁADKA: TABELA LIGI -->
-          <div v-else class="card standings-showcase-card">
-            <div class="standings-showcase-header flex-between">
-              <div>
-                <div class="showcase-eyebrow">{{ t('draft.standingsEyebrow') }}</div>
-                <h3>{{ categoryLabels[selectedLeague.category_code] || selectedLeague.category_code }} • {{ t('common.season') }} {{ selectedLeague.season }}</h3>
-                <p class="showcase-sub">
-                  {{ t('draft.standingsSubStart') }} {{ selectedLeague.scoring_from_date || t('draft.calSubStart') }}
-                  <template v-if="selectedLeague.scoring_to_date"> {{ t('draft.toPrefix') }} {{ selectedLeague.scoring_to_date }}</template>.
-                  {{ t('draft.standingsTieHint') }}
-                </p>
+          <div v-else class="standings-tab-stack">
+            <!-- PASEK PODSUMOWANIA FPL DRAFT -->
+            <div class="fpl-kpi-grid">
+              <div class="fpl-kpi-card is-accent">
+                <span class="kpi-label">{{ t('draft.kpiYourRank') }}</span>
+                <template v-if="myStandingSummary">
+                  <strong class="kpi-value">#{{ myStandingSummary.rank }} <span>/ {{ myStandingSummary.total }}</span></strong>
+                  <small class="kpi-sub">
+                    {{ formatPts(myStandingSummary.row.total_points || 0) }} {{ t('common.pts') }}
+                    <template v-if="getManagerLastEventPoints(myStandingSummary.row) !== null">
+                      • {{ t('draft.lastEventShort') }}: +{{ formatPts(getManagerLastEventPoints(myStandingSummary.row) || 0) }}
+                    </template>
+                  </small>
+                </template>
+                <template v-else>
+                  <strong class="kpi-value">—</strong>
+                </template>
               </div>
-              <div class="league-top-actions">
-                <button type="button" class="btn-dark-ghost" @click="expandAllStandings">{{ t('draft.expandAll') }}</button>
-                <button v-if="expandedStandingUserIds.length > 0" type="button" class="btn-dark-ghost" @click="collapseAllStandings">
-                  {{ t('draft.collapseBtn') }}
-                </button>
+
+              <div class="fpl-kpi-card">
+                <span class="kpi-label">{{ t('draft.kpiLeader') }}</span>
+                <template v-if="leaderRow">
+                  <strong class="kpi-value kpi-truncate">{{ leaderRow.name }}</strong>
+                  <small class="kpi-sub kpi-green">{{ formatPts(leaderPoints) }} {{ t('common.pts') }}</small>
+                </template>
+                <template v-else>
+                  <strong class="kpi-value">—</strong>
+                </template>
               </div>
+
+              <div class="fpl-kpi-card">
+                <span class="kpi-label">{{ t('draft.kpiEventsPlayed') }}</span>
+                <strong class="kpi-value">{{ countedCompetitionsCount }}</strong>
+                <small class="kpi-sub">{{ categoryLabels[selectedLeague.category_code] || selectedLeague.category_code }} {{ selectedLeague.season }}</small>
+              </div>
+
+              <button
+                type="button"
+                class="fpl-kpi-card is-clickable"
+                @click="activeRoomTab = 'competitions'"
+              >
+                <span class="kpi-label">{{ t('draft.kpiLatestEvent') }}</span>
+                <template v-if="latestCompetition">
+                  <strong class="kpi-value kpi-place-line">
+                    <CountryFlag v-if="latestCompetition.country" :code="latestCompetition.country" size="xs" />
+                    <span class="kpi-truncate">{{ latestCompetition.event_place }}</span>
+                  </strong>
+                  <small class="kpi-sub kpi-link">{{ latestCompetition.date }} • {{ t('draft.kpiViewAllComps') }} →</small>
+                </template>
+                <template v-else>
+                  <strong class="kpi-value">—</strong>
+                  <small class="kpi-sub">{{ t('draft.kpiNoEventsYet') }}</small>
+                </template>
+              </button>
             </div>
 
-            <div class="standings-showcase-body">
-              <div class="standings-table-wrap">
-                <table class="standings-table dark-table">
-                  <thead>
-                    <tr>
-                      <th class="col-rank-th">{{ t('draft.thPos') }}</th>
-                      <th>{{ t('draft.thPlayer') }}</th>
-                      <th class="col-roster-th">{{ t('draft.thSquad') }}</th>
-                      <th class="th-pts">{{ t('draft.thSumPts') }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <template v-for="(row, rIdx) in (selectedLeague.standings as any[])" :key="row.user_id">
-                      <tr
-                        class="dark-standing-row"
-                        :class="{ 'me-row': row.user_id === myUserId, expanded: isStandingExpanded(row.user_id) }"
-                        @click="toggleStandingRow(row.user_id)"
-                      >
-                        <td class="td-rank">
-                          <span v-if="rIdx === 0" class="rank-pill gold">🥇 1</span>
-                          <span v-else-if="rIdx === 1" class="rank-pill silver">🥈 2</span>
-                          <span v-else-if="rIdx === 2" class="rank-pill bronze">🥉 3</span>
-                          <span v-else class="rank-pill rest">{{ rIdx + 1 }}</span>
-                        </td>
-                        <td class="td-player">
-                          <div class="u-left">
-                            <img v-if="row.picture" :src="row.picture" class="p-avatar" alt="Avatar" />
-                            <div class="player-name-stack">
-                              <strong class="player-name-text">
-                                {{ row.name }}
-                                <span v-if="row.user_id === myUserId" class="me-tag">{{ t('draft.youTag') }}</span>
-                              </strong>
-                              <span class="mobile-roster-pill">
-                                {{ formatJumpersCount(row.picks_count) }} {{ isStandingExpanded(row.user_id) ? '▴' : '▾' }}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-                        <td class="td-roster-toggle">
-                          <span class="roster-expand-pill dark">
-                            {{ formatJumpersCount(row.picks_count) }} {{ isStandingExpanded(row.user_id) ? '▴' : '▾' }}
-                          </span>
-                        </td>
-                        <td class="td-total-pts">
-                          <strong>{{ row.total_points }}</strong> <span class="pts-unit">{{ t('common.pts') }}</span>
-                          <div v-if="rIdx > 0" class="pts-gap-sub">
-                            {{ t('draft.gapBehind', { pts: Math.round((leaderPoints - row.total_points) * 10) / 10 }) }}
-                          </div>
-                        </td>
+            <!-- KARTA TABELI LIGI + WYKRES POSTĘPU -->
+            <div class="card standings-showcase-card">
+              <div class="standings-showcase-header flex-between">
+                <div>
+                  <div class="showcase-eyebrow">{{ t('draft.standingsEyebrow') }}</div>
+                  <h3>{{ categoryLabels[selectedLeague.category_code] || selectedLeague.category_code }} • {{ t('common.season') }} {{ selectedLeague.season }}</h3>
+                  <p class="showcase-sub">
+                    {{ t('draft.standingsSubStart') }} {{ selectedLeague.scoring_from_date || t('draft.calSubStart') }}
+                    <template v-if="selectedLeague.scoring_to_date"> {{ t('draft.toPrefix') }} {{ selectedLeague.scoring_to_date }}</template>.
+                    {{ t('draft.standingsTieHint') }}
+                  </p>
+                </div>
+                <div class="league-top-actions">
+                  <button type="button" class="btn-dark-ghost" @click="expandAllStandings">{{ t('draft.expandAll') }}</button>
+                  <button v-if="expandedStandingUserIds.length > 0" type="button" class="btn-dark-ghost" @click="collapseAllStandings">
+                    {{ t('draft.collapseBtn') }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="standings-showcase-body">
+                <div class="standings-table-wrap">
+                  <table class="standings-table dark-table">
+                    <thead>
+                      <tr>
+                        <th class="col-rank-th">{{ t('draft.thPos') }}</th>
+                        <th>{{ t('draft.thPlayer') }}</th>
+                        <th class="col-roster-th">{{ t('draft.thSquad') }}</th>
+                        <th v-if="latestCompetition" class="col-last-th th-pts">{{ t('draft.thLastEvent') }}</th>
+                        <th class="th-pts">{{ t('draft.thSumPts') }}</th>
                       </tr>
-                      <tr v-if="isStandingExpanded(row.user_id)" class="dark-breakdown">
-                        <td colspan="4">
-                          <div class="breakdown-panel">
-                            <div class="breakdown-top-bar">
-                              <span class="breakdown-title">{{ t('draft.squadLabel') }} <strong>{{ row.name }}</strong></span>
-                              <button type="button" class="details-modal-link" @click.stop="openPlayerDetailsModal(row)">
-                                {{ t('draft.scoringDetails') }}
-                              </button>
+                    </thead>
+                    <tbody>
+                      <template v-for="(row, rIdx) in (selectedLeague.standings as any[])" :key="row.user_id">
+                        <tr
+                          class="dark-standing-row"
+                          :class="{ 'me-row': row.user_id === myUserId, expanded: isStandingExpanded(row.user_id) }"
+                          @click="toggleStandingRow(row.user_id)"
+                        >
+                          <td class="td-rank">
+                            <span v-if="rIdx === 0" class="rank-pill gold">🥇 1</span>
+                            <span v-else-if="rIdx === 1" class="rank-pill silver">🥈 2</span>
+                            <span v-else-if="rIdx === 2" class="rank-pill bronze">🥉 3</span>
+                            <span v-else class="rank-pill rest">{{ rIdx + 1 }}</span>
+                          </td>
+                          <td class="td-player">
+                            <div class="u-left">
+                              <img v-if="row.picture" :src="row.picture" class="p-avatar" alt="Avatar" />
+                              <div class="player-name-stack">
+                                <strong class="player-name-text">
+                                  {{ row.name }}
+                                  <span v-if="row.user_id === myUserId" class="me-tag">{{ t('draft.youTag') }}</span>
+                                </strong>
+                                <div class="mobile-sub-meta">
+                                  <span class="mobile-roster-pill">
+                                    {{ formatJumpersCount(row.picks_count) }} {{ isStandingExpanded(row.user_id) ? '▴' : '▾' }}
+                                  </span>
+                                  <span
+                                    v-if="getManagerLastEventPoints(row) !== null"
+                                    class="mobile-last-pill"
+                                    :class="{ 'is-top': latestEventBestScore > 0 && getManagerLastEventPoints(row) === latestEventBestScore }"
+                                  >
+                                    {{ t('draft.lastEventShort') }}: +{{ formatPts(getManagerLastEventPoints(row) || 0) }}
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-                            <table class="roster-points-table">
-                              <thead>
-                                <tr>
-                                  <th style="width: 44px">{{ t('common.country') }}</th>
-                                  <th>{{ t('draft.thAthlete') }}</th>
-                                  <th class="rp-spark-th">{{ t('draft.chartColForm') }}</th>
-                                  <th style="text-align: right; width: 96px">{{ t('common.points') }}</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                <tr v-for="pk in row.picks" :key="pk.fis_code">
-                                  <td><CountryFlag :code="pk.country_code" size="xs" /></td>
-                                  <td class="rp-name">
-                                    <div class="rp-ath-cell">
-                                      <span class="ath-mini-avatar-wrap small">
-                                        <img
-                                          v-if="getAthleteAvatarUrl(pk)"
-                                          :src="getAthleteAvatarUrl(pk)!"
-                                          :alt="pk.full_name"
-                                          class="ath-mini-avatar"
-                                          loading="lazy"
-                                          @error="markAthleteAvatarFailed(pk)"
-                                        />
-                                        <span v-else class="ath-mini-avatar-fallback">{{ getAthleteInitials(pk.full_name) }}</span>
+                          </td>
+                          <td class="td-roster-toggle">
+                            <span class="roster-expand-pill dark">
+                              {{ formatJumpersCount(row.picks_count) }} {{ isStandingExpanded(row.user_id) ? '▴' : '▾' }}
+                            </span>
+                          </td>
+                          <td v-if="latestCompetition" class="td-last-ev">
+                            <span
+                              class="last-ev-manager-badge"
+                              :class="{
+                                'is-top': latestEventBestScore > 0 && getManagerLastEventPoints(row) === latestEventBestScore,
+                                'is-zero': (getManagerLastEventPoints(row) || 0) <= 0,
+                              }"
+                            >
+                              +{{ formatPts(getManagerLastEventPoints(row) || 0) }}
+                            </span>
+                          </td>
+                          <td class="td-total-pts">
+                            <strong>{{ formatPts(row.total_points || 0) }}</strong> <span class="pts-unit">{{ t('common.pts') }}</span>
+                            <div v-if="rIdx > 0" class="pts-gap-sub">
+                              {{ t('draft.gapBehind', { pts: formatPts(leaderPoints - row.total_points) }) }}
+                            </div>
+                          </td>
+                        </tr>
+                        <tr v-if="isStandingExpanded(row.user_id)" class="dark-breakdown">
+                          <td :colspan="latestCompetition ? 5 : 4">
+                            <div class="breakdown-panel">
+                              <div class="breakdown-top-bar">
+                                <span class="breakdown-title">{{ t('draft.squadLabel') }} <strong>{{ row.name }}</strong></span>
+                                <button type="button" class="details-modal-link" @click.stop="openPlayerDetailsModal(row)">
+                                  {{ t('draft.scoringDetails') }}
+                                </button>
+                              </div>
+                              <table class="roster-points-table">
+                                <thead>
+                                  <tr>
+                                    <th class="rp-col-flag">{{ t('common.country') }}</th>
+                                    <th>{{ t('draft.thAthlete') }}</th>
+                                    <th v-if="latestCompetition" class="rp-col-last">{{ t('draft.thLastEvent') }}</th>
+                                    <th class="rp-spark-th">{{ t('draft.chartColForm') }}</th>
+                                    <th class="rp-col-pts">{{ t('common.points') }}</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  <tr v-for="pk in row.picks" :key="pk.fis_code">
+                                    <td><CountryFlag :code="pk.country_code" size="xs" /></td>
+                                    <td class="rp-name">
+                                      <div class="rp-ath-cell">
+                                        <span class="ath-mini-avatar-wrap small">
+                                          <img
+                                            v-if="getAthleteAvatarUrl(pk)"
+                                            :src="getAthleteAvatarUrl(pk)!"
+                                            :alt="pk.full_name"
+                                            class="ath-mini-avatar"
+                                            loading="lazy"
+                                            @error="markAthleteAvatarFailed(pk)"
+                                          />
+                                          <span v-else class="ath-mini-avatar-fallback">{{ getAthleteInitials(pk.full_name) }}</span>
+                                        </span>
+                                        <div class="rp-ath-text">
+                                          <span class="rp-ath-fullname">{{ pk.full_name }}</span>
+                                          <span
+                                            v-if="getPickLastEvent(pk)"
+                                            class="rp-last-mobile"
+                                            :class="`tier-${getPickLastEvent(pk)!.tier}`"
+                                          >
+                                            {{ t('draft.lastEventShort') }}:
+                                            <template v-if="getPickLastEvent(pk)!.started">
+                                              {{ getPickLastEvent(pk)!.points > 0 ? `+${formatPts(getPickLastEvent(pk)!.points)}` : '0' }}
+                                              <template v-if="getPickLastEvent(pk)!.rank"> (#{{ getPickLastEvent(pk)!.rank }})</template>
+                                            </template>
+                                            <template v-else>{{ t('draft.lastEventNoStart') }}</template>
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </td>
+                                    <td v-if="latestCompetition" class="rp-last-td">
+                                      <span
+                                        v-if="getPickLastEvent(pk)"
+                                        class="last-ev-pill"
+                                        :class="`tier-${getPickLastEvent(pk)!.tier}`"
+                                      >
+                                        <template v-if="getPickLastEvent(pk)!.started">
+                                          {{ getPickLastEvent(pk)!.points > 0 ? `+${formatPts(getPickLastEvent(pk)!.points)}` : '0' }}
+                                          <small v-if="getPickLastEvent(pk)!.rank">#{{ getPickLastEvent(pk)!.rank }}</small>
+                                        </template>
+                                        <template v-else>{{ t('draft.lastEventNoStart') }}</template>
                                       </span>
-                                      <span>{{ pk.full_name }}</span>
-                                    </div>
-                                    <div v-if="selectedLeague.counted_competitions?.length" class="rp-spark-mobile">
+                                    </td>
+                                    <!-- Sparkline widoczny wyłącznie na desktopie (>= 1100px) -->
+                                    <td class="rp-spark-td">
                                       <AthleteEventsChart
                                         mode="sparkline"
                                         :events="pk.events || []"
                                         :counted-competitions="selectedLeague.counted_competitions || []"
                                       />
-                                    </div>
-                                  </td>
-                                  <td class="rp-spark-td">
-                                    <AthleteEventsChart
-                                      mode="sparkline"
-                                      :events="pk.events || []"
-                                      :counted-competitions="selectedLeague.counted_competitions || []"
-                                    />
-                                  </td>
-                                  <td class="rp-pts">+{{ pk.points }} {{ t('common.pts') }}</td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </div>
-                        </td>
-                      </tr>
-                    </template>
-                  </tbody>
-                </table>
-              </div>
+                                    </td>
+                                    <td class="rp-pts">+{{ formatPts(pk.points || 0) }} {{ t('common.pts') }}</td>
+                                  </tr>
+                                </tbody>
+                              </table>
+                            </div>
+                          </td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
 
-              <DraftProgressChart
-                :standings="selectedLeague.standings || []"
-                :counted-competitions="selectedLeague.counted_competitions || []"
-                :current-user-id="myUserId"
-              />
+                <DraftProgressChart
+                  :standings="selectedLeague.standings || []"
+                  :counted-competitions="selectedLeague.counted_competitions || []"
+                  :current-user-id="myUserId"
+                />
 
-              <div class="scope-box dark-scope-summary">
-                <div class="scope-head-row">
-                  <div>
-                    <h5>{{ t('draft.scoringRangeTitle') }}</h5>
-                    <p>
-                      {{ t('draft.scoringFromPrefix') }} <strong>{{ scoringStartDisplay }}</strong>
-                      <template v-if="selectedLeague.scoring_to_date"> • {{ t('draft.scoringToPrefix') }} <strong>{{ selectedLeague.scoring_to_date }}</strong></template>
-                    </p>
+                <div class="scope-box dark-scope-summary">
+                  <div class="scope-head-row">
+                    <div>
+                      <h5>{{ t('draft.scoringRangeTitle') }}</h5>
+                      <p>
+                        {{ t('draft.scoringFromPrefix') }} <strong>{{ scoringStartDisplay }}</strong>
+                        <template v-if="selectedLeague.scoring_to_date"> • {{ t('draft.scoringToPrefix') }} <strong>{{ selectedLeague.scoring_to_date }}</strong></template>
+                      </p>
+                    </div>
+                    <button type="button" class="btn-dark-link" @click="openCalendarTab">{{ t('draft.fullCalLink') }}</button>
                   </div>
-                  <button type="button" class="btn-dark-link" @click="openCalendarTab">{{ t('draft.fullCalLink') }}</button>
                 </div>
               </div>
             </div>
@@ -2013,14 +2273,14 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- MODAL SZCZEGÓŁÓW PUNKTACJI GRACZA -->
+    <!-- MODAL SZCZEGÓŁÓW PUNKTACJI GRACZA (NAJŚWIEŻSZY KONKURS NA GÓRZE) -->
     <div v-if="detailsModalPlayer" class="confirm-overlay" @click.self="closePlayerDetailsModal">
       <div class="score-details-modal">
         <div class="sdm-header">
           <div>
             <h3>{{ t('draft.scoreDetailsTitle', { name: detailsModalPlayer.name }) }}</h3>
             <small class="sdm-sub">
-              {{ t('draft.scoreDetailsTotal') }} <strong>{{ detailsModalPlayer.total_points }} {{ t('common.pts') }}</strong> • {{ t('draft.scoreDetailsClickHint') }}
+              {{ t('draft.scoreDetailsTotal') }} <strong>{{ formatPts(detailsModalPlayer.total_points || 0) }} {{ t('common.pts') }}</strong> • {{ t('draft.scoreDetailsClickHint') }}
             </small>
           </div>
           <button type="button" class="sdm-close-btn" @click="closePlayerDetailsModal" :aria-label="t('common.close')">&times;</button>
@@ -2044,7 +2304,7 @@ onUnmounted(() => {
                 <strong>{{ pk.full_name }}</strong>
               </span>
               <span class="sdm-ath-right">
-                <strong class="sdm-ath-pts">+{{ pk.points }} {{ t('common.pts') }}</strong>
+                <strong class="sdm-ath-pts">+{{ formatPts(pk.points || 0) }} {{ t('common.pts') }}</strong>
                 <span class="sdm-arrow">{{ expandedModalAthletes[String(pk.fis_code)] ? '▴' : '▾' }}</span>
               </span>
             </button>
@@ -2066,11 +2326,24 @@ onUnmounted(() => {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="(ev, eIdx) in pk.events" :key="`${ev.session_id}_${eIdx}`">
+                    <tr v-for="(ev, eIdx) in getSortedPickEventsNewestFirst(pk.events)" :key="`${ev.session_id}_${eIdx}`">
                       <td>{{ ev.event_place }}</td>
                       <td class="sdm-col-date">{{ ev.date }}</td>
-                      <td style="text-align: center">{{ ev.rank || '-' }}</td>
-                      <td class="sdm-col-pts" style="text-align: right; color: #16a34a; font-weight: 700">+{{ ev.points }}</td>
+                      <td style="text-align: center">
+                        <span
+                          v-if="ev.rank"
+                          class="sdm-rank-pill"
+                          :class="`tier-${getResultTier(ev.rank, Number(ev.points || 0))}`"
+                        >
+                          #{{ ev.rank }}
+                        </span>
+                        <span v-else>-</span>
+                      </td>
+                      <td class="sdm-col-pts" style="text-align: right">
+                        <span class="sdm-pts-val" :class="`tier-${getResultTier(ev.rank, Number(ev.points || 0))}`">
+                          +{{ formatPts(Number(ev.points || 0)) }}
+                        </span>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -2101,6 +2374,7 @@ onUnmounted(() => {
   gap: 16px;
   box-sizing: border-box;
 }
+
 .lobby-grid > *,
 .draft-board-grid > *,
 .card,
@@ -2129,6 +2403,7 @@ onUnmounted(() => {
   font-size: 0.85rem;
   font-weight: 700;
   text-decoration: none;
+  transition: border-color 0.14s, color 0.14s;
 }
 
 .btn-back-hub:hover {
@@ -2247,6 +2522,12 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  transition: background 0.14s;
+}
+
+.btn-glass:hover,
+.btn-glass-code:hover {
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .btn-glass-code code {
@@ -2264,25 +2545,50 @@ onUnmounted(() => {
   display: flex;
   gap: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
-  padding-top: 12px;
+  padding-top: 10px;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .lm-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background: transparent;
   border: none;
   border-bottom: 3px solid transparent;
   color: #cbd5e1;
-  padding: 8px 14px 12px;
+  padding: 9px 16px 12px;
   font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition: color 0.14s, border-color 0.14s, background 0.14s;
+}
+
+.lm-tab-btn:hover {
+  color: #ffffff;
 }
 
 .lm-tab-btn.active {
   color: #ffffff;
   border-bottom-color: #38bdf8;
+}
+
+.lm-tab-badge {
+  background: rgba(56, 189, 248, 0.24);
+  color: #7dd3fc;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lm-tab-btn.active .lm-tab-badge {
+  background: #38bdf8;
+  color: #0f172a;
 }
 
 /* Status pills */
@@ -2355,14 +2661,14 @@ onUnmounted(() => {
 .rule-tile span { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #64748b; }
 .rule-tile strong { font-size: 0.92rem; color: #0f172a; }
 .snake-hint-box { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 10px 12px; border-radius: 9px; font-size: 0.82rem; font-weight: 600; }
-.cutoff-info-box { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; padding: 10px 12px; border-radius: 9px; font-size: 0.8rem; display: flex; flex-direction: column; gap: 3px; }
+.cutoff-info-box { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 10px 12px; border-radius: 9px; font-size: 0.8rem; display: flex; flex-direction: column; gap: 3px; }
 .lobby-actions-row { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .participants-list { display: flex; flex-direction: column; gap: 8px; }
 .participant-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
 .participant-row.invited { border-style: dashed; background: #fffbeb; }
 .order-num { font-weight: 800; color: #0284c7; min-width: 24px; }
-.p-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.p-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
 .p-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .p-info small { color: #64748b; font-size: 0.74rem; }
 .order-btns { display: flex; gap: 4px; }
@@ -2508,8 +2814,6 @@ onUnmounted(() => {
 .ath-mini-avatar-wrap.small { width: 28px; height: 28px; border: 1.5px solid #cbd5e1; }
 .ath-mini-avatar-wrap.xs { width: 20px; height: 20px; border: 1px solid #cbd5e1; }
 .ath-mini-avatar-wrap.xs .ath-mini-avatar-fallback { font-size: 0.56rem; }
-.rp-ath-cell { display: flex; align-items: center; gap: 8px; }
-.cutoff-info-box.info-clean { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
 .ath-mini-avatar { width: 100%; height: 100%; object-fit: cover; }
 .ath-mini-avatar-fallback { font-size: 0.72rem; font-weight: 800; color: #1e3a8a; }
 
@@ -2556,80 +2860,604 @@ onUnmounted(() => {
 
 .finished-rosters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 
-/* FAZA 4: TABELA LIGI & SKŁADY */
-.standings-showcase-card { background: linear-gradient(180deg, #0f172a 0%, #172554 100%); color: #f8fafc; border-color: #1e3a8a; }
-.standings-showcase-header { padding: 20px 22px; border-bottom: 1px solid rgba(148, 163, 184, 0.22); }
-.showcase-eyebrow { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; color: #38bdf8; margin-bottom: 4px; }
-.standings-showcase-header h3 { margin: 0 0 4px; font-size: 1.2rem; color: #ffffff; }
-.showcase-sub { margin: 0; font-size: 0.82rem; color: #cbd5e1; }
-.league-top-actions { display: flex; gap: 8px; }
-.btn-dark-ghost { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.24); color: #f8fafc; border-radius: 8px; padding: 6px 11px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
-.standings-showcase-body { padding: 18px 22px; display: flex; flex-direction: column; gap: 16px; }
-.standings-table-wrap { overflow-x: auto; }
-.standings-table.dark-table { width: 100%; border-collapse: collapse; }
-.standings-table.dark-table th { text-align: left; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; padding: 8px 10px; border-bottom: 1px solid rgba(148, 163, 184, 0.22); }
-.th-pts { text-align: right !important; }
-.dark-standing-row { cursor: pointer; transition: background 0.14s; }
-.dark-standing-row:hover { background: rgba(255, 255, 255, 0.05); }
-.dark-standing-row.me-row { background: rgba(56, 189, 248, 0.12); }
-.dark-standing-row td { padding: 12px 10px; border-bottom: 1px solid rgba(148, 163, 184, 0.14); }
-.rank-pill { display: inline-block; font-size: 0.78rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
-.rank-pill.gold { background: #fef08a; color: #713f12; }
+/* FAZA 4: FPL KPI STRIP & TABELA LIGI */
+.standings-tab-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fpl-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fpl-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  min-width: 0;
+}
+
+.fpl-kpi-card.is-accent {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  border-color: #1e3a8a;
+  color: #ffffff;
+}
+
+.fpl-kpi-card.is-accent .kpi-label {
+  color: #7dd3fc;
+}
+
+.fpl-kpi-card.is-accent .kpi-value {
+  color: #ffffff;
+}
+
+.fpl-kpi-card.is-accent .kpi-value span {
+  font-size: 0.86rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.fpl-kpi-card.is-accent .kpi-sub {
+  color: #cbd5e1;
+}
+
+.fpl-kpi-card.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.14s, transform 0.14s, box-shadow 0.14s;
+}
+
+.fpl-kpi-card.is-clickable:hover {
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.1);
+}
+
+.kpi-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+}
+
+.kpi-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-place-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kpi-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kpi-sub {
+  font-size: 0.75rem;
+  color: #64748b;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-green {
+  color: #15803d;
+  font-weight: 800;
+}
+
+.kpi-link {
+  color: #0284c7;
+  font-weight: 700;
+}
+
+.standings-showcase-card {
+  background: linear-gradient(180deg, #0f172a 0%, #172554 100%);
+  color: #f8fafc;
+  border-color: #1e3a8a;
+}
+
+.standings-showcase-header {
+  padding: 20px 22px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.showcase-eyebrow {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #38bdf8;
+  margin-bottom: 4px;
+}
+
+.standings-showcase-header h3 {
+  margin: 0 0 4px;
+  font-size: 1.2rem;
+  color: #ffffff;
+}
+
+.showcase-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.league-top-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-dark-ghost {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #f8fafc;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.standings-showcase-body {
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.standings-table-wrap {
+  overflow-x: auto;
+}
+
+.standings-table.dark-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.standings-table.dark-table th {
+  text-align: left;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.th-pts {
+  text-align: right !important;
+}
+
+.dark-standing-row {
+  cursor: pointer;
+  transition: background 0.14s;
+}
+
+.dark-standing-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.dark-standing-row.me-row {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.dark-standing-row td {
+  padding: 12px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.rank-pill {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.rank-pill.gold { background: #dcfce7; color: #166534; }
 .rank-pill.silver { background: #e2e8f0; color: #1e293b; }
-.rank-pill.bronze { background: #fed7aa; color: #7c2d12; }
+.rank-pill.bronze { background: #e0f2fe; color: #0c4a6e; }
 .rank-pill.rest { background: rgba(255, 255, 255, 0.12); color: #e2e8f0; }
-.me-tag { background: #38bdf8; color: #0f172a; font-size: 0.68rem; font-weight: 900; padding: 1px 6px; border-radius: 5px; margin-left: 6px; }
-.mobile-roster-pill { display: none; font-size: 0.74rem; color: #94a3b8; }
-.roster-expand-pill.dark { background: rgba(255, 255, 255, 0.1); color: #e2e8f0; padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
-.td-total-pts { text-align: right; white-space: nowrap; }
-.td-total-pts strong { font-size: 1.08rem; color: #38bdf8; }
-.pts-unit { font-size: 0.76rem; color: #94a3b8; }
-.pts-gap-sub { font-size: 0.7rem; color: #94a3b8; margin-top: 2px; }
 
-.breakdown-panel { background: #ffffff; color: #0f172a; border-radius: 10px; padding: 12px 14px; margin: 6px 0; }
-.breakdown-top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
-.details-modal-link { background: #e0f2fe; color: #0369a1; border: none; border-radius: 7px; padding: 5px 10px; font-size: 0.78rem; font-weight: 800; cursor: pointer; }
-.roster-points-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-.roster-points-table th { text-align: left; color: #64748b; font-size: 0.72rem; border-bottom: 1px solid #e2e8f0; padding: 5px 6px; }
-.roster-points-table td { padding: 6px; border-bottom: 1px solid #f1f5f9; }
-.rp-pts { text-align: right; color: #16a34a; font-weight: 800; white-space: nowrap; }
-.rp-spark-th { text-align: right !important; width: 138px; }
+.player-name-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.player-name-text {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.me-tag {
+  background: #38bdf8;
+  color: #0f172a;
+  font-size: 0.68rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.mobile-sub-meta {
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.mobile-roster-pill {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.mobile-last-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.14);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mobile-last-pill.is-top {
+  color: #86efac;
+  background: rgba(22, 163, 74, 0.28);
+}
+
+.roster-expand-pill.dark {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.td-last-ev {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.last-ev-manager-badge {
+  display: inline-block;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.14);
+  padding: 3px 8px;
+  border-radius: 7px;
+}
+
+.last-ev-manager-badge.is-top {
+  background: rgba(22, 163, 74, 0.34);
+  color: #86efac;
+  border: 1px solid rgba(134, 239, 172, 0.35);
+}
+
+.last-ev-manager-badge.is-zero {
+  background: rgba(148, 163, 184, 0.12);
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.td-total-pts {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.td-total-pts strong {
+  font-size: 1.08rem;
+  color: #38bdf8;
+}
+
+.pts-unit {
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+
+.pts-gap-sub {
+  font-size: 0.7rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+/* Rozwinięty skład w tabeli */
+.breakdown-panel {
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 6px 0;
+}
+
+.breakdown-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.details-modal-link {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: none;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.details-modal-link:hover {
+  background: #bae6fd;
+}
+
+.roster-points-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.roster-points-table th {
+  text-align: left;
+  color: #64748b;
+  font-size: 0.72rem;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 5px 6px;
+}
+
+.roster-points-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.rp-col-flag { width: 42px; }
+.rp-col-last { text-align: right !important; width: 108px; }
+.rp-col-pts { text-align: right !important; width: 96px; }
+.rp-spark-th { text-align: right !important; width: 146px; }
 .rp-spark-td { text-align: right; vertical-align: middle; }
-.rp-spark-mobile { display: none; margin-top: 4px; }
+.rp-last-td { text-align: right; white-space: nowrap; }
 
-.competitions-scope-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.scope-box { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; padding: 12px 14px; font-size: 0.8rem; }
+.rp-ath-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rp-ath-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rp-ath-fullname {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.rp-last-mobile {
+  display: none;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-last-mobile.tier-podium { color: #15803d; }
+.rp-last-mobile.tier-top10 { color: #059669; }
+.rp-last-mobile.tier-top30 { color: #0284c7; }
+.rp-last-mobile.tier-zero { color: #64748b; }
+
+.last-ev-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.last-ev-pill small {
+  font-size: 0.66rem;
+  opacity: 0.85;
+  font-weight: 700;
+}
+
+.last-ev-pill.tier-podium {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.last-ev-pill.tier-top10 {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.last-ev-pill.tier-top30 {
+  background: #f0f9ff;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+.last-ev-pill.tier-zero {
+  background: #f1f5f9;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.rp-pts {
+  text-align: right;
+  color: #15803d;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.scope-box {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.8rem;
+}
+
 .scope-box h5 { margin: 0 0 6px; font-size: 0.84rem; color: #e2e8f0; }
 .scope-box p { margin: 0; color: #cbd5e1; line-height: 1.45; }
-.dark-muted { color: #94a3b8 !important; }
 .scope-head-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .btn-dark-link { background: none; border: none; color: #38bdf8; font-size: 0.78rem; font-weight: 700; cursor: pointer; padding: 0; }
 
 /* Porównanie Składów */
-.squads-comparison-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
-.squad-manager-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04); }
-.squad-manager-card.me-squad { border: 2px solid #0284c7; }
-.smc-header { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #ffffff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.smc-rank { background: rgba(255, 255, 255, 0.16); padding: 3px 8px; border-radius: 6px; font-weight: 800; font-size: 0.8rem; }
+.squads-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 14px;
+}
+
+.squad-manager-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+}
+
+.squad-manager-card.me-squad {
+  border: 2px solid #0284c7;
+}
+
+.smc-header {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #ffffff;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.smc-name-col {
+  min-width: 0;
+}
+
+.smc-rank {
+  background: rgba(255, 255, 255, 0.16);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
 .smc-header small { display: block; font-size: 0.72rem; }
-.gap-leader { color: #86efac; }
+.gap-leader { color: #86efac; font-weight: 700; }
 .gap-behind { color: #cbd5e1; }
+.smc-total-pts { text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .smc-total-pts strong { font-size: 1.15rem; color: #38bdf8; }
 .smc-total-pts span { font-size: 0.72rem; color: #cbd5e1; }
-.smc-roster-list { padding: 10px 14px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
-.smc-athlete-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; padding: 5px 0; border-bottom: 1px solid #f1f5f9; }
-.smc-ath-pts { color: #16a34a; font-weight: 800; white-space: nowrap; }
-.smc-footer { padding: 10px 14px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; }
+.smc-last-sub { font-size: 0.7rem; color: #86efac; font-weight: 700; margin-top: 1px; }
+
+.smc-roster-list {
+  padding: 10px 14px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.smc-athlete-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  padding: 5px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.smc-athlete-row:last-child {
+  border-bottom: none;
+}
+
+.smc-ath-left {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.smc-ath-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.smc-ath-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.smc-ath-pts {
+  color: #15803d;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.smc-footer {
+  padding: 10px 14px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: flex-end;
+}
 
 /* Kalendarz */
 .cal-filter-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.cal-filter-btn { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 999px; padding: 5px 11px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+.cal-filter-btn { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 999px; padding: 6px 12px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
 .cal-filter-btn.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
 .cal-events-list { display: flex; flex-direction: column; gap: 8px; }
 .cal-event-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .cal-event-item.cal-in-scope { border-left: 4px solid #16a34a; }
-.cal-event-item.cal-excluded { border-left: 4px solid #94a3b8; opacity: 0.8; }
-.cal-ev-top { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+.cal-event-item.cal-excluded { border-left: 4px solid #94a3b8; opacity: 0.78; }
+.cal-ev-top { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; flex-wrap: wrap; }
 .cal-ev-dates { font-size: 0.78rem; color: #64748b; }
 .cal-pill { font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
 .cal-pill.active-done { background: #dcfce7; color: #166534; }
@@ -2644,8 +3472,9 @@ onUnmounted(() => {
 .confirm-player-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.94rem; }
 .confirm-sub { color: #64748b; font-size: 0.84rem; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+
 .score-details-modal {
-  max-width: 580px;
+  max-width: 600px;
   padding: 0;
   overflow: hidden;
   display: flex;
@@ -2653,6 +3482,7 @@ onUnmounted(() => {
   max-height: 90vh;
   max-height: 90dvh;
 }
+
 .sdm-header {
   background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
   color: #ffffff;
@@ -2662,9 +3492,11 @@ onUnmounted(() => {
   align-items: flex-start;
   flex-shrink: 0;
 }
+
 .sdm-header h3 { margin: 0 0 3px; font-size: 1.05rem; }
 .sdm-sub { color: #cbd5e1; font-size: 0.8rem; }
 .sdm-close-btn { background: rgba(255, 255, 255, 0.16); color: #ffffff; border: none; width: 28px; height: 28px; border-radius: 7px; font-size: 1.15rem; cursor: pointer; flex-shrink: 0; }
+
 .sdm-body {
   padding: 14px 18px;
   flex: 1 1 auto;
@@ -2676,6 +3508,7 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 8px;
 }
+
 .sdm-athlete-item {
   border: 1px solid #e2e8f0;
   border-radius: 10px;
@@ -2683,54 +3516,83 @@ onUnmounted(() => {
   flex-shrink: 0;
   min-width: 0;
 }
+
 .sdm-athlete-toggle { width: 100%; background: #f8fafc; border: none; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; gap: 8px; }
 .sdm-ath-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sdm-ath-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.sdm-ath-pts { color: #16a34a; white-space: nowrap; }
+.sdm-ath-pts { color: #15803d; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sdm-events-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .sdm-events-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .sdm-events-table th { text-align: left; color: #64748b; font-size: 0.72rem; padding: 6px 10px; border-bottom: 1px solid #e2e8f0; }
-.sdm-events-table td { padding: 6px 10px; border-bottom: 1px solid #f1f5f9; }
-.sdm-col-date, .sdm-col-pts { white-space: nowrap; }
+.sdm-events-table td { padding: 7px 10px; border-bottom: 1px solid #f1f5f9; }
+.sdm-col-date, .sdm-col-pts { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.sdm-rank-pill {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #f1f5f9;
+  color: #334155;
+}
+.sdm-rank-pill.tier-podium { background: #dcfce7; color: #15803d; }
+.sdm-rank-pill.tier-top10 { background: #ecfdf5; color: #059669; }
+.sdm-rank-pill.tier-top30 { background: #e0f2fe; color: #0369a1; }
+
+.sdm-pts-val { font-weight: 800; }
+.sdm-pts-val.tier-podium { color: #15803d; }
+.sdm-pts-val.tier-top10 { color: #059669; }
+.sdm-pts-val.tier-top30 { color: #0284c7; }
+.sdm-pts-val.tier-zero { color: #94a3b8; font-weight: 600; }
+
 .sdm-no-events { padding: 10px 12px; margin: 0; color: #64748b; font-size: 0.82rem; }
 .empty-side { padding: 20px; text-align: center; color: #64748b; }
 
-@media (min-width: 961px) and (max-width: 1120px) {
-  .lobby-grid { grid-template-columns: 1fr 1fr; gap: 14px; }
-  .form-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .lm-tabs-bar { gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .lm-tab-btn { padding: 9px 11px; font-size: 0.85rem; white-space: nowrap; }
-  .standings-table.dark-table th { padding: 8px 6px; font-size: 0.72rem; }
-  .dark-standing-row td { padding: 9px 6px; font-size: 0.86rem; }
+/* Sparkline ukryty na wszystkich urządzeniach poniżej 1100px (tablet Lenovo 11" + telefon S24) */
+@media (max-width: 1099px) {
+  .rp-spark-th,
+  .rp-spark-td {
+    display: none;
+  }
+
+  .fpl-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-@media (min-width: 641px) and (max-width: 960px) {
+
+/* Tablet (Lenovo 11": ~641px - 1099px) */
+@media (min-width: 641px) and (max-width: 1099px) {
   .lobby-grid { grid-template-columns: 1fr; gap: 14px; }
   .form-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .lm-tabs-bar { flex-wrap: wrap; gap: 6px; padding-top: 10px; }
-  .lm-tab-btn { padding: 8px 10px; font-size: 0.84rem; }
-  .standings-table.dark-table th { padding: 7px 6px; font-size: 0.7rem; }
-  .dark-standing-row td { padding: 9px 6px; font-size: 0.85rem; }
+  .lm-tabs-bar { gap: 4px; padding-top: 10px; }
+  .lm-tab-btn { padding: 9px 12px 11px; font-size: 0.85rem; }
+  .standings-table.dark-table th { padding: 8px 7px; font-size: 0.72rem; }
+  .dark-standing-row td { padding: 10px 7px; font-size: 0.86rem; }
+  .squads-comparison-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
 @media (max-width: 960px) {
-  .lobby-grid, .draft-board-grid, .competitions-scope-grid { grid-template-columns: 1fr; }
+  .lobby-grid, .draft-board-grid { grid-template-columns: 1fr; }
   .draft-side-stack { position: static; }
   .pool-list { max-height: none; overflow-y: visible; overscroll-behavior: auto; }
 }
+
+/* Mobile (Samsung S24: <= 640px) */
 @media (max-width: 640px) {
-  .league-room-page { padding: 10px 8px; overflow-x: clip; }
+  .league-room-page { padding: 10px 8px 36px; overflow-x: clip; }
   .room-top-nav { flex-direction: column; align-items: stretch; gap: 8px; }
   .league-switcher-select { width: 100%; max-width: 100%; }
   .form-row-2, .rules-summary-grid { grid-template-columns: 1fr; }
   .finished-rosters-grid, .squads-comparison-grid { grid-template-columns: 1fr; }
   .card-header, .card-body { padding: 12px; }
-  .participant-row, .user-result-row, .cal-event-item { flex-wrap: wrap; gap: 8px; }
+  .participant-row, .cal-event-item { flex-wrap: wrap; gap: 8px; }
   .invite-code-box { flex-direction: column; align-items: stretch; }
   .turn-banner { padding: 12px 14px; gap: 7px; border-radius: 12px; }
   .turn-banner h2 { font-size: 1rem; line-height: 1.3; }
   .round-tag { font-size: 0.68rem; margin-bottom: 2px; }
   .snake-queue-strip { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
-  .draft-subtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-  .subtab-btn { padding: 7px 6px; font-size: 0.74rem; text-align: center; white-space: normal; line-height: 1.2; }
+
   .pool-title-row { flex-wrap: nowrap; align-items: center; gap: 8px; }
   .pool-title-row h3 { font-size: 0.96rem; }
   .pool-filters-toggle-btn { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
@@ -2747,19 +3609,60 @@ onUnmounted(() => {
   .btn-show-more { width: 100%; }
   .country-dd-trigger { width: 100%; max-width: none; }
   .country-dd-menu { left: 0; right: auto; width: 100%; }
-  .league-masthead { padding: 14px 12px 10px; }
+
+  .league-masthead { padding: 14px 12px 12px; gap: 12px; }
   .lm-title-col h1 { font-size: 1.25rem; word-break: break-word; }
   .lm-actions-col { width: 100%; }
-  .lm-tabs-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; overflow-x: visible; padding-top: 10px; }
-  .lm-tab-btn { padding: 8px 6px; font-size: 0.78rem; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; text-align: center; white-space: normal; line-height: 1.2; }
-  .lm-tab-btn.active { background: rgba(56, 189, 248, 0.18); border-color: #38bdf8; border-bottom-color: #38bdf8; }
+  .lm-tabs-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    overflow-x: visible;
+    padding-top: 10px;
+  }
+  .lm-tab-btn {
+    min-height: 42px;
+    padding: 8px 8px;
+    font-size: 0.79rem;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 9px;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .lm-tab-btn.active {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: #38bdf8;
+    border-bottom-color: #38bdf8;
+  }
+
+  .fpl-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .fpl-kpi-card {
+    padding: 10px 11px;
+  }
+  .kpi-value {
+    font-size: 1rem;
+  }
+
   .standings-showcase-header { padding: 14px 12px; }
   .standings-showcase-body { padding: 12px 8px; }
   .standings-table.dark-table th { padding: 6px 4px; font-size: 0.68rem; }
-  .dark-standing-row td { padding: 9px 4px; font-size: 0.84rem; }
-  .col-roster-th, .td-roster-toggle { display: none; }
-  .mobile-roster-pill { display: inline-block; margin-top: 3px; }
-  .rp-spark-th, .rp-spark-td { display: none; }
-  .rp-spark-mobile { display: flex; justify-content: flex-start; }
+  .dark-standing-row td { padding: 10px 4px; font-size: 0.84rem; }
+  .col-roster-th, .td-roster-toggle, .col-last-th, .td-last-ev { display: none; }
+  .mobile-sub-meta { display: flex; }
+
+  .breakdown-panel { padding: 10px; }
+  .rp-col-last, .rp-last-td { display: none; }
+  .rp-last-mobile { display: inline-block; }
+  .roster-points-table td { padding: 7px 4px; }
+  .rp-col-flag { width: 32px; }
+  .rp-col-pts { width: 78px; }
+  .rp-pts { font-size: 0.8rem; }
+
+  .confirm-overlay { padding: 10px; }
+  .sdm-body { padding: 10px 12px; }
 }
 </style>

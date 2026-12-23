@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
@@ -89,6 +89,13 @@ const filteredLeagues = computed(() => {
   if (hubFilter.value === 'lobby') return lobbyLeagues.value
   return leagues.value
 })
+
+const formatPts = (val: number | string | null | undefined): string => {
+  const num = Number(val || 0)
+  const r = Math.round(num * 10) / 10
+  if (Math.abs(r) < 1e-9) return '0'
+  return Number.isInteger(r) ? String(r) : r.toFixed(1)
+}
 
 const myStandingRow = (lg: any) => {
   const row = (lg.standings || []).find((r: any) => r.user_id === myUserId.value)
@@ -286,26 +293,53 @@ watch(lastDraftEvent, (ev) => {
   fetchLeaguesList(true)
 })
 
+const isAnyModalOpen = computed(() => Boolean(showCreateModal.value || showJoinModal.value))
+let savedBodyOverflow: string | null = null
+
+const syncBodyScrollLock = (locked: boolean) => {
+  if (typeof document === 'undefined') return
+  if (locked) {
+    if (savedBodyOverflow === null) {
+      savedBodyOverflow = document.body.style.overflow
+    }
+    document.body.style.overflow = 'hidden'
+  } else if (savedBodyOverflow !== null) {
+    document.body.style.overflow = savedBodyOverflow
+    savedBodyOverflow = null
+  }
+}
+
+watch(isAnyModalOpen, (open) => {
+  syncBodyScrollLock(open)
+})
+
 onMounted(async () => {
   if (redirectIfLegacyLeagueQuery()) return
   await fetchLeaguesList(false)
+})
+
+onUnmounted(() => {
+  syncBodyScrollLock(false)
 })
 </script>
 
 <template>
   <div class="draft-hub-page">
     <div class="draft-hub-container">
-      <!-- HERO HUB -->
+      <!-- HERO HUB (FPL DRAFT STYLE W KOLORYSTYCE FANTASKI) -->
       <header class="hub-hero">
         <div class="hub-hero-copy">
-          <div class="hub-eyebrow">FantaSKI DRAFT</div>
+          <div class="hub-eyebrow-row">
+            <span class="hub-eyebrow">FantaSKI DRAFT</span>
+            <span class="plan-pill">
+              {{ auth.isPro.value ? t('draft.proPill') : t('draft.freePill', { count: eligibility.active_leagues_count }) }}
+            </span>
+          </div>
           <h1>{{ t('nav.draft') }} {{ t('draft.heroSuffix') }}</h1>
           <p class="hero-sub">{{ t('draft.subtitle') }}</p>
         </div>
+
         <div class="hub-hero-actions">
-          <span class="plan-pill">
-            {{ auth.isPro.value ? t('draft.proPill') : t('draft.freePill', { count: eligibility.active_leagues_count }) }}
-          </span>
           <button
             type="button"
             class="btn-hero-join"
@@ -434,80 +468,87 @@ onMounted(async () => {
             :key="lg.id"
             :to="`/draft/league/${lg.id}`"
             class="league-hub-card"
-            :class="{
-              'is-my-turn': lg.status === 'ACTIVE_DRAFT' && lg.current_turn_user_id === myUserId,
-              'is-invited': lg.status === 'LOBBY' && getParticipantStatus(lg) === 'INVITED',
-            }"
+            :class="[
+              `status-${String(lg.status || '').toLowerCase()}`,
+              {
+                'is-my-turn': lg.status === 'ACTIVE_DRAFT' && lg.current_turn_user_id === myUserId,
+                'is-invited': lg.status === 'LOBBY' && getParticipantStatus(lg) === 'INVITED',
+              },
+            ]"
           >
-            <div class="lhc-top">
-              <div class="lhc-chips">
-                <span class="cat-chip">{{ lg.category_code }}</span>
-                <span class="season-chip">{{ lg.season }}</span>
-              </div>
-              <span class="status-pill" :class="String(lg.status || '').toLowerCase()">
-                <span class="status-dot" :class="String(lg.status || '').toLowerCase()"></span>
-                {{ statusLabels[lg.status] || lg.status }}
-              </span>
-            </div>
+            <div class="lhc-accent-bar"></div>
 
-            <div class="lhc-title-block">
-              <h3>{{ lg.name }}</h3>
-              <small>{{ t('draft.hostLabel') }} <strong>{{ lg.creator_name }}</strong></small>
-            </div>
-
-            <div class="lhc-stats-strip">
-              <div class="lhc-stat">
-                <span class="lhc-stat-label">{{ t('draft.ruleSquadSize') }}</span>
-                <strong>{{ formatJumpersCount(lg.picks_per_player) }}</strong>
-              </div>
-              <div class="lhc-stat">
-                <span class="lhc-stat-label">{{ t('draft.thPlayer') }}</span>
-                <strong>{{ t('draft.hubPlayersCount', { count: acceptedCount(lg) }) }}</strong>
-              </div>
-              <div class="lhc-stat">
-                <span class="lhc-stat-label">{{ t('draft.ruleScoringFrom') }}</span>
-                <strong>{{ lg.scoring_from_date || t('draft.allFeminine') }}</strong>
-              </div>
-            </div>
-
-            <!-- Live status strip wewnątrz karty -->
-            <div class="lhc-live-area">
-              <template v-if="lg.status === 'LOBBY' && getParticipantStatus(lg) === 'INVITED'">
-                <span class="mini-alert invite">{{ t('draft.miniInvite') }}</span>
-              </template>
-              <template v-else-if="lg.status === 'ACTIVE_DRAFT'">
-                <div class="lhc-draft-progress">
-                  <div class="lhc-dp-top">
-                    <span v-if="lg.current_turn_user_id === myUserId" class="mini-alert turn">{{ t('draft.miniMyTurn') }}</span>
-                    <span v-else class="lhc-turn-other">{{ t('draft.hubCurrentTurn') }} <strong>{{ currentTurnPlayerName(lg) }}</strong></span>
-                    <small>{{ t('draft.hubDraftProgress', { pick: (lg.current_pick_index ?? 0) + 1, total: lg.total_picks ?? 0, round: lg.current_round || 1 }) }}</small>
-                  </div>
-                  <div class="lhc-progress-track">
-                    <div
-                      class="lhc-progress-fill"
-                      :style="{ width: `${Math.round(((lg.current_pick_index || 0) / Math.max(1, lg.total_picks || 1)) * 100)}%` }"
-                    ></div>
-                  </div>
+            <div class="lhc-inner">
+              <div class="lhc-top">
+                <div class="lhc-chips">
+                  <span class="cat-chip">{{ lg.category_code }}</span>
+                  <span class="season-chip">{{ lg.season }}</span>
                 </div>
-              </template>
-              <template v-else-if="lg.status === 'DRAFT_FINISHED'">
-                <span v-if="lg.creator_id === myUserId" class="mini-alert launch">{{ t('draft.miniLaunch') }}</span>
-                <span v-else class="lhc-turn-other">{{ t('draft.statusFinished') }}</span>
-              </template>
-              <template v-else-if="(lg.status === 'LEAGUE_ACTIVE' || lg.status === 'COMPLETED') && myStandingRow(lg)">
-                <div class="lhc-standing-row">
-                  <span class="lhc-rank-badge">
-                    {{ t('draft.hubYourRank') }}: <strong>#{{ myStandingRow(lg).rank }} / {{ acceptedCount(lg) }}</strong>
-                  </span>
-                  <span class="lhc-pts-badge">
-                    <strong>{{ myStandingRow(lg).total_points }}</strong> {{ t('common.pts') }}
-                  </span>
-                </div>
-              </template>
-            </div>
+                <span class="status-pill" :class="String(lg.status || '').toLowerCase()">
+                  <span class="status-dot" :class="String(lg.status || '').toLowerCase()"></span>
+                  {{ statusLabels[lg.status] || lg.status }}
+                </span>
+              </div>
 
-            <div class="lhc-footer">
-              <span class="lhc-cta">{{ t('draft.openRoomBtn') }}</span>
+              <div class="lhc-title-block">
+                <h3>{{ lg.name }}</h3>
+                <small>{{ t('draft.hostLabel') }} <strong>{{ lg.creator_name }}</strong></small>
+              </div>
+
+              <div class="lhc-stats-strip">
+                <div class="lhc-stat">
+                  <span class="lhc-stat-label">{{ t('draft.ruleSquadSize') }}</span>
+                  <strong>{{ formatJumpersCount(lg.picks_per_player) }}</strong>
+                </div>
+                <div class="lhc-stat">
+                  <span class="lhc-stat-label">{{ t('draft.thPlayer') }}</span>
+                  <strong>{{ t('draft.hubPlayersCount', { count: acceptedCount(lg) }) }}</strong>
+                </div>
+                <div class="lhc-stat">
+                  <span class="lhc-stat-label">{{ t('draft.ruleScoringFrom') }}</span>
+                  <strong>{{ lg.scoring_from_date || t('draft.allFeminine') }}</strong>
+                </div>
+              </div>
+
+              <!-- Live status strip wewnątrz karty -->
+              <div class="lhc-live-area">
+                <template v-if="lg.status === 'LOBBY' && getParticipantStatus(lg) === 'INVITED'">
+                  <span class="mini-alert invite">{{ t('draft.miniInvite') }}</span>
+                </template>
+                <template v-else-if="lg.status === 'ACTIVE_DRAFT'">
+                  <div class="lhc-draft-progress">
+                    <div class="lhc-dp-top">
+                      <span v-if="lg.current_turn_user_id === myUserId" class="mini-alert turn">{{ t('draft.miniMyTurn') }}</span>
+                      <span v-else class="lhc-turn-other">{{ t('draft.hubCurrentTurn') }} <strong>{{ currentTurnPlayerName(lg) }}</strong></span>
+                      <small>{{ t('draft.hubDraftProgress', { pick: (lg.current_pick_index ?? 0) + 1, total: lg.total_picks ?? 0, round: lg.current_round || 1 }) }}</small>
+                    </div>
+                    <div class="lhc-progress-track">
+                      <div
+                        class="lhc-progress-fill"
+                        :style="{ width: `${Math.round(((lg.current_pick_index || 0) / Math.max(1, lg.total_picks || 1)) * 100)}%` }"
+                      ></div>
+                    </div>
+                  </div>
+                </template>
+                <template v-else-if="lg.status === 'DRAFT_FINISHED'">
+                  <span v-if="lg.creator_id === myUserId" class="mini-alert launch">{{ t('draft.miniLaunch') }}</span>
+                  <span v-else class="lhc-turn-other">{{ t('draft.statusFinished') }}</span>
+                </template>
+                <template v-else-if="(lg.status === 'LEAGUE_ACTIVE' || lg.status === 'COMPLETED') && myStandingRow(lg)">
+                  <div class="lhc-standing-row" :class="{ 'is-leader': Number(myStandingRow(lg).rank) === 1 }">
+                    <span class="lhc-rank-badge">
+                      {{ t('draft.hubYourRank') }}: <strong>#{{ myStandingRow(lg).rank }} / {{ acceptedCount(lg) }}</strong>
+                    </span>
+                    <span class="lhc-pts-badge">
+                      <strong>{{ formatPts(myStandingRow(lg).total_points) }}</strong> {{ t('common.pts') }}
+                    </span>
+                  </div>
+                </template>
+              </div>
+
+              <div class="lhc-footer">
+                <span class="lhc-cta">{{ t('draft.openRoomBtn') }} →</span>
+              </div>
             </div>
           </RouterLink>
         </div>
@@ -647,19 +688,21 @@ onMounted(async () => {
 
 <style scoped>
 .draft-hub-page {
-  padding: 22px 16px 48px;
+  padding: 20px 16px 48px;
   background: #f8fafc;
   min-height: calc(100vh - 70px);
 }
 
 .draft-hub-container {
-  max-width: 1260px;
+  max-width: 1320px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
 }
 
+/* HERO */
 .hub-hero {
   background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
   color: #ffffff;
@@ -671,6 +714,21 @@ onMounted(async () => {
   flex-wrap: wrap;
   gap: 18px;
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+
+.hub-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hub-eyebrow-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .hub-eyebrow {
@@ -680,19 +738,30 @@ onMounted(async () => {
   letter-spacing: 0.12em;
   color: #38bdf8;
   text-transform: uppercase;
-  margin-bottom: 6px;
+}
+
+.plan-pill {
+  background: rgba(15, 23, 42, 0.48);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .hub-hero h1 {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 1.65rem;
+  line-height: 1.2;
 }
 
 .hero-sub {
   margin: 0;
   color: #cbd5e1;
-  font-size: 0.92rem;
-  max-width: 680px;
+  font-size: 0.9rem;
+  max-width: 660px;
+  line-height: 1.45;
 }
 
 .hub-hero-actions {
@@ -702,25 +771,17 @@ onMounted(async () => {
   flex-wrap: wrap;
 }
 
-.plan-pill {
-  background: rgba(15, 23, 42, 0.45);
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  color: #e2e8f0;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
 .btn-hero-join {
   background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 9px;
-  padding: 10px 15px;
+  border-radius: 10px;
+  padding: 10px 16px;
+  min-height: 42px;
   font-weight: 700;
   font-size: 0.88rem;
   cursor: pointer;
+  transition: background 0.14s;
 }
 
 .btn-hero-join:hover:not(:disabled) {
@@ -731,16 +792,19 @@ onMounted(async () => {
   background: linear-gradient(135deg, #0284c7, #0ea5e9);
   color: #ffffff;
   border: none;
-  border-radius: 9px;
-  padding: 10px 16px;
+  border-radius: 10px;
+  padding: 10px 18px;
+  min-height: 42px;
   font-weight: 800;
   font-size: 0.88rem;
   cursor: pointer;
   box-shadow: 0 6px 14px rgba(2, 132, 199, 0.35);
+  transition: filter 0.14s, transform 0.14s;
 }
 
 .btn-hero-create:hover:not(:disabled) {
   filter: brightness(1.07);
+  transform: translateY(-1px);
 }
 
 .btn-hero-join:disabled,
@@ -778,7 +842,7 @@ onMounted(async () => {
 
 .invites-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
   gap: 12px;
 }
 
@@ -881,10 +945,16 @@ onMounted(async () => {
   color: #475569;
   border: 1px solid #cbd5e1;
   border-radius: 999px;
-  padding: 6px 12px;
+  padding: 6px 13px;
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.hub-pill:hover {
+  border-color: #94a3b8;
+  color: #0f172a;
 }
 
 .hub-pill.active {
@@ -930,12 +1000,14 @@ onMounted(async () => {
   display: flex;
   gap: 10px;
   margin-top: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
-/* Siatka Kart Lig */
+/* Siatka Kart Lig (Desktop: 3 kolumny) */
 .hub-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -943,29 +1015,60 @@ onMounted(async () => {
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
-  padding: 18px;
   text-decoration: none;
   color: inherit;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  overflow: hidden;
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  min-width: 0;
 }
 
 .league-hub-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.09);
   border-color: #38bdf8;
 }
 
+.lhc-accent-bar {
+  height: 4px;
+  width: 100%;
+  background: #cbd5e1;
+}
+
+.league-hub-card.status-lobby .lhc-accent-bar {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+.league-hub-card.status-active_draft .lhc-accent-bar {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+}
+.league-hub-card.status-draft_finished .lhc-accent-bar {
+  background: linear-gradient(90deg, #7c3aed, #a855f7);
+}
+.league-hub-card.status-league_active .lhc-accent-bar,
+.league-hub-card.status-completed .lhc-accent-bar {
+  background: linear-gradient(90deg, #16a34a, #34d399);
+}
+
 .league-hub-card.is-my-turn {
-  border-color: #22c55e;
-  box-shadow: 0 6px 18px rgba(34, 197, 94, 0.14);
+  border-color: #16a34a;
+  box-shadow: 0 6px 20px rgba(22, 163, 74, 0.16);
+}
+.league-hub-card.is-my-turn .lhc-accent-bar {
+  background: linear-gradient(90deg, #16a34a, #22c55e);
 }
 
 .league-hub-card.is-invited {
   border-color: #60a5fa;
+}
+
+.lhc-inner {
+  padding: 16px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  flex: 1;
 }
 
 .lhc-top {
@@ -1002,12 +1105,13 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 800;
   padding: 3px 9px;
   border-radius: 999px;
   background: #f1f5f9;
   color: #334155;
+  white-space: nowrap;
 }
 
 .status-pill.lobby { background: #fef3c7; color: #92400e; }
@@ -1030,8 +1134,10 @@ onMounted(async () => {
 
 .lhc-title-block h3 {
   margin: 0 0 3px;
-  font-size: 1.12rem;
+  font-size: 1.1rem;
   color: #0f172a;
+  line-height: 1.25;
+  word-break: break-word;
 }
 
 .lhc-title-block small {
@@ -1041,7 +1147,7 @@ onMounted(async () => {
 
 .lhc-stats-strip {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -1057,7 +1163,7 @@ onMounted(async () => {
 }
 
 .lhc-stat-label {
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: #64748b;
@@ -1073,9 +1179,10 @@ onMounted(async () => {
 }
 
 .lhc-live-area {
-  min-height: 28px;
+  min-height: 36px;
   display: flex;
   align-items: center;
+  margin-top: auto;
 }
 
 .mini-alert {
@@ -1084,7 +1191,7 @@ onMounted(async () => {
   padding: 4px 10px;
   border-radius: 999px;
 }
-.mini-alert.turn { background: #dcfce7; color: #166534; }
+.mini-alert.turn { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
 .mini-alert.invite { background: #fef3c7; color: #92400e; }
 .mini-alert.launch { background: #f3e8ff; color: #6b21a8; }
 
@@ -1117,7 +1224,7 @@ onMounted(async () => {
 
 .lhc-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #0284c7, #22c55e);
+  background: linear-gradient(90deg, #0284c7, #16a34a);
   border-radius: 999px;
 }
 
@@ -1126,16 +1233,26 @@ onMounted(async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #0f172a;
+  background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
   color: #f8fafc;
-  padding: 8px 12px;
-  border-radius: 9px;
+  padding: 9px 12px;
+  border-radius: 10px;
   font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lhc-standing-row.is-leader {
+  background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+}
+
+.lhc-standing-row.is-leader .lhc-pts-badge strong {
+  color: #86efac;
 }
 
 .lhc-pts-badge strong {
   color: #38bdf8;
-  font-size: 0.94rem;
+  font-size: 0.96rem;
 }
 
 .lhc-footer {
@@ -1168,7 +1285,8 @@ onMounted(async () => {
   background: #ffffff;
   border-radius: 16px;
   width: 100%;
-  max-height: 92vh;
+  max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
@@ -1185,6 +1303,7 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .dm-header h3 { margin: 0 0 4px; font-size: 1.12rem; }
@@ -1194,16 +1313,19 @@ onMounted(async () => {
   background: rgba(255, 255, 255, 0.14);
   border: none;
   color: #ffffff;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   font-size: 1.2rem;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .dm-body {
   padding: 18px 20px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .dm-footer {
@@ -1213,6 +1335,7 @@ onMounted(async () => {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .btn-primary {
@@ -1257,11 +1380,11 @@ onMounted(async () => {
 
 .create-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 
-.checkbox-group { grid-column: span 3; }
+.checkbox-group { grid-column: 1 / -1; }
 
 .form-group {
   display: flex;
@@ -1277,7 +1400,7 @@ onMounted(async () => {
   width: 100%;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
-  padding: 8px 10px;
+  padding: 9px 10px;
   font-size: 0.88rem;
   background: #ffffff;
   box-sizing: border-box;
@@ -1301,16 +1424,103 @@ onMounted(async () => {
   padding: 0;
 }
 
-@media (max-width: 780px) {
-  .draft-hub-page { padding: 12px 10px; overflow-x: clip; }
-  .draft-hub-container, .league-hub-card, .invite-spotlight-card, .hub-empty-card, .draft-modal-card { min-width: 0; width: 100%; box-sizing: border-box; }
-  .hub-hero { flex-direction: column; align-items: stretch; padding: 18px 16px; gap: 14px; }
-  .hub-hero-actions { flex-wrap: wrap; width: 100%; }
-  .hub-bar { flex-direction: column; align-items: stretch; gap: 10px; }
-  .hub-filter-pills { flex-wrap: wrap; }
-  .join-code-row { flex-direction: column; align-items: stretch; }
-  .invite-code-input { min-width: 0; width: 100%; }
-  .create-grid { grid-template-columns: 1fr; }
-  .hub-cards-grid { grid-template-columns: 1fr; }
+/* Tablet (Lenovo 11": 641px - 1099px) */
+@media (min-width: 641px) and (max-width: 1099px) {
+  .hub-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .create-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile (Samsung S24: <= 640px) */
+@media (max-width: 640px) {
+  .draft-hub-page { padding: 12px 10px 36px; overflow-x: clip; }
+  .draft-hub-container, .league-hub-card, .invite-spotlight-card, .hub-empty-card, .draft-modal-card {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .hub-hero {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 18px 15px;
+    gap: 14px;
+  }
+
+  .hub-hero h1 { font-size: 1.35rem; }
+  .hero-sub { font-size: 0.84rem; }
+
+  .hub-hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .btn-hero-join,
+  .btn-hero-create {
+    width: 100%;
+    padding: 10px 10px;
+    font-size: 0.82rem;
+    text-align: center;
+  }
+
+  .hub-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .hub-filter-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+
+  .hub-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .hub-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .invites-cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lhc-inner {
+    padding: 14px 14px 12px;
+  }
+
+  .draft-modal-overlay {
+    padding: 10px;
+  }
+
+  .dm-body {
+    padding: 14px;
+  }
+
+  .join-code-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .invite-code-input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .create-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
 }
 </style>
