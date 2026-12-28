@@ -2018,8 +2018,8 @@ onUnmounted(() => {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: stretch;
     background: var(--color-bottom-nav-bg);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     border-top: 1px solid var(--color-border);
     padding-bottom: env(safe-area-inset-bottom, 0px);
     box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);

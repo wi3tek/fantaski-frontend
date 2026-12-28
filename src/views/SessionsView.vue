@@ -215,6 +215,15 @@ const expandedWeekendKeys = ref<Record<string, boolean>>({})
 const refreshingWeekendKey = ref<string | null>(null)
 const weekendFeedback = ref<{ type: 'ok' | 'err'; text: string } | null>(null)
 
+const stripArrow = (label: string): string => label.replace(/\s*↗+$/g, '').trim()
+
+const canRefreshWeekend = (group: {
+  eventId: string
+  minDate: string
+  maxDate: string
+}): boolean =>
+  Boolean(auth.isAdmin.value && group.eventId && isWithinOneMonth(group.maxDate || group.minDate))
+
 const isWithinOneMonth = (dateStr?: string | null): boolean => {
   if (!dateStr) return true
   const parsed = Date.parse(String(dateStr).slice(0, 10))
@@ -405,22 +414,28 @@ onMounted(() => {
           {{ t('sessions.calCount', { count: calendarEvents.length }) }}
         </span>
       </div>
-      <div class="view-mode-tabs">
+      <div class="view-mode-tabs" role="tablist">
         <button
           type="button"
+          role="tab"
+          :aria-selected="activeViewTab === 'sessions'"
           class="view-tab-btn"
           :class="{ active: activeViewTab === 'sessions' }"
           @click="activeViewTab = 'sessions'"
         >
-          {{ t('sessions.tabSessions') }}
+          <AppIcon name="table" :size="14" />
+          <span>{{ t('sessions.tabSessions') }}</span>
         </button>
         <button
           type="button"
+          role="tab"
+          :aria-selected="activeViewTab === 'calendar'"
           class="view-tab-btn"
           :class="{ active: activeViewTab === 'calendar' }"
           @click="openCalendarTab"
         >
-          {{ t('sessions.tabCalendar') }}
+          <AppIcon name="calendar" :size="14" />
+          <span>{{ t('sessions.tabCalendar') }}</span>
         </button>
       </div>
     </div>
@@ -585,7 +600,8 @@ onMounted(() => {
                             :to="`/sessions/${s.id}`"
                             class="btn-details-sm"
                           >
-                            {{ t('common.results') }} ↗
+                            <span>{{ stripArrow(t('common.results')) }}</span>
+                            <AppIcon name="chevron-right" :size="14" />
                           </RouterLink>
                         </div>
                       </div>
@@ -687,7 +703,8 @@ onMounted(() => {
                     <span v-if="s.is_cancelled" class="cal-session-cancelled">{{ t('sessions.cancelledSingle') }}</span>
                   </div>
                   <RouterLink :to="`/sessions/${s.id}`" class="btn-details-sm smc-session-link">
-                    {{ t('common.results') }} ↗
+                    <span>{{ stripArrow(t('common.results')) }}</span>
+                    <AppIcon name="chevron-right" :size="14" />
                   </RouterLink>
                 </div>
               </div>
@@ -820,7 +837,7 @@ onMounted(() => {
                   </small>
                 </div>
               </div>
-              <div class="wg-actions" @click.stop>
+              <div class="wg-actions" :class="{ 'is-single': !canRefreshWeekend(grp) }" @click.stop>
                 <RouterLink
                   :to="getWeekendSummaryLink(grp)"
                   class="btn-weekend-summary"
@@ -829,7 +846,7 @@ onMounted(() => {
                   <span>{{ t('sessions.weekendTableBtn') }}</span>
                 </RouterLink>
                 <button
-                  v-if="auth.isAdmin.value && grp.eventId && isWithinOneMonth(grp.maxDate || grp.minDate)"
+                  v-if="canRefreshWeekend(grp)"
                   type="button"
                   class="btn-weekend-refresh"
                   :disabled="refreshingWeekendKey === grp.key"
@@ -878,8 +895,9 @@ onMounted(() => {
                     {{ t('sessions.lastCheckedAt', { date: formatSessionTimestamp(getLastCheckedRaw(s), bcp47Locale) }) }}
                   </span>
                 </div>
-                <RouterLink :to="`/sessions/${s._id}`" class="btn-details-sm">
-                  {{ t('common.details') }} ↗
+                <RouterLink :to="`/sessions/${s._id}`" class="btn-details-sm wg-details-btn">
+                  <span>{{ stripArrow(t('common.details')) }}</span>
+                  <AppIcon name="chevron-right" :size="14" />
                 </RouterLink>
               </div>
             </div>
@@ -944,7 +962,8 @@ onMounted(() => {
                 </td>
                 <td style="text-align: right">
                   <RouterLink :to="`/sessions/${s._id}`" class="btn-details-sm">
-                    {{ t('common.details') }} ↗
+                    <span>{{ stripArrow(t('common.details')) }}</span>
+                    <AppIcon name="chevron-right" :size="14" />
                   </RouterLink>
                 </td>
               </tr>
@@ -1091,7 +1110,12 @@ onMounted(() => {
   font-size: 0.85em;
   color: var(--color-text);
   width: 100%;
+  min-height: 36px;
   box-sizing: border-box;
+}
+select.filter-input-sm {
+  padding-right: 26px;
+  text-overflow: ellipsis;
 }
 .filter-input-sm:focus {
   outline: none;
@@ -1341,21 +1365,22 @@ onMounted(() => {
   }
   .view-mode-tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
     width: 100%;
   }
   .view-tab-btn {
-    padding: 8px 8px;
-    font-size: 0.76rem;
+    padding: 6px 8px;
+    font-size: 0.78rem;
     text-align: center;
-    white-space: normal;
+    white-space: nowrap;
     line-height: 1.2;
-    min-height: 38px;
+    min-height: 36px;
+    min-width: 0;
   }
   .filters-toolbar {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     padding: 10px;
     align-items: end;
@@ -1365,16 +1390,87 @@ onMounted(() => {
     min-width: 0;
     width: 100%;
   }
+  .filter-input-sm {
+    font-size: 0.82rem;
+    min-height: 36px;
+  }
+  select.filter-input-sm {
+    padding-right: 26px;
+  }
   .filter-actions {
     grid-column: 1 / -1;
     width: 100%;
-    flex-wrap: wrap;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .view-split-pills {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 36px;
+    align-items: stretch;
+  }
+  .split-pill-btn {
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    padding: 4px 8px;
+    font-size: 0.78rem;
   }
   .btn-clear-sm {
-    flex: 1;
+    flex: 0 0 auto;
     height: 36px;
     min-height: 36px;
+    padding: 0 12px;
     font-size: 0.78rem;
+  }
+  .wg-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+  .wg-left {
+    width: 100%;
+    align-items: flex-start;
+  }
+  .wg-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .wg-actions.is-single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .btn-weekend-summary,
+  .btn-weekend-refresh {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 0.78rem;
+    justify-content: center;
+    box-sizing: border-box;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wg-sessions-body .cal-session-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 0;
+  }
+  .wg-sessions-body .wg-details-btn {
+    width: 100%;
+    min-height: 36px;
+    flex-shrink: 0;
   }
   .mobile-cards-list {
     flex-direction: column;
@@ -1480,27 +1576,37 @@ onMounted(() => {
 }
 
 .view-mode-tabs {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
 }
 
 .view-tab-btn {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
   color: var(--color-text-secondary);
-  padding: 7px 14px;
-  border-radius: var(--radius-md);
-  font-size: 0.85em;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.84em;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  white-space: nowrap;
+  min-height: 34px;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
 
 .view-tab-btn.active {
   background: var(--color-primary);
-  border-color: var(--color-primary);
   color: #ffffff;
+  box-shadow: var(--shadow-sm);
 }
 
 .cal-aggregate-row {
@@ -1926,5 +2032,13 @@ onMounted(() => {
   font-size: 0.85em;
   font-weight: 700;
   margin-bottom: 12px;
+}
+
+:global([data-theme="dark"]) .view-tab-btn.active,
+:global([data-theme="dark"]) .split-pill-btn.active,
+:global([data-theme="dark"]) .btn-weekend-summary,
+:global([data-theme="dark"]) .btn-details-sm,
+:global([data-theme="dark"]) .btn-cal-expand.active {
+  color: var(--color-bg);
 }
 </style>

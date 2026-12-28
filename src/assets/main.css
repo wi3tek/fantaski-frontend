@@ -54,7 +54,7 @@
     --color-cyan: #0ea5e9;
     --color-gold: #d97706;
     --color-header-bg: rgba(255, 255, 255, 0.92);
-    --color-bottom-nav-bg: rgba(255, 255, 255, 0.88);
+    --color-bottom-nav-bg: rgba(255, 255, 255, 0.96);
 
     --radius-sm: 6px;
     --radius-md: 8px;
@@ -106,7 +106,7 @@
     --color-cyan: #38bdf8;
     --color-gold: #f59e0b;
     --color-header-bg: rgba(11, 18, 32, 0.9);
-    --color-bottom-nav-bg: rgba(11, 18, 32, 0.86);
+    --color-bottom-nav-bg: rgba(11, 18, 32, 0.96);
 
     --shadow-sm: 0 1px 3px rgba(2, 6, 23, 0.4);
     --shadow-md: 0 4px 12px rgba(2, 6, 23, 0.5);

@@ -401,10 +401,7 @@ onMounted(async () => {
 
 <template>
   <div class="page">
-    <h2>{{ t('nav.stats') }}</h2>
-    <p v-if="latestPriceUpdatedAt" class="prices-updated-hint">
-      {{ t('search.pricesUpdatedAt', { date: latestPriceUpdatedAt }) }}
-    </p>
+    <h2 class="page-heading">{{ t('nav.stats') }}</h2>
 
     <div v-if="!auth.isPro.value" class="lite-notice-banner">
       <span>{{ t('search.freeBanner') }}</span>
@@ -418,6 +415,7 @@ onMounted(async () => {
       v-model:priceMax="priceMax"
       v-model:collapsed="isFiltersCollapsed"
       :hasResults="results.length > 0"
+      :priceUpdatedAt="latestPriceUpdatedAt"
       :availableNames="availableNames"
       :athletesWithPrices="athletesWithPrices"
       :dictionaries="dictionaries"
@@ -508,13 +506,22 @@ onMounted(async () => {
 <style scoped>
 .page {
   background: transparent;
-  padding: 30px;
+  border: none;
+  box-shadow: none;
+  padding: 24px 30px;
   width: 100%;
   max-width: 1900px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 25px;
+  gap: 18px;
+}
+
+.page-heading {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .lite-notice-banner {
@@ -571,7 +578,11 @@ onMounted(async () => {
   background: var(--color-primary);
   color: #ffffff;
   border-color: var(--color-primary);
-  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+  box-shadow: var(--shadow-sm);
+}
+
+:global(:root[data-theme='dark']) .results-tab-btn.active {
+  color: #0b1220;
 }
 
 .empty-state-card {
@@ -617,7 +628,7 @@ onMounted(async () => {
 
 .btn-preset-action {
   background: var(--color-primary);
-  color: white;
+  color: #ffffff;
   border: none;
   padding: 10px 18px;
   border-radius: 8px;
@@ -625,6 +636,10 @@ onMounted(async () => {
   font-size: 0.88rem;
   cursor: pointer;
   transition: background 0.15s ease;
+}
+
+:global(:root[data-theme='dark']) .btn-preset-action {
+  color: #0b1220;
 }
 
 .btn-preset-action:hover {
@@ -651,12 +666,13 @@ onMounted(async () => {
 /* Responsive Layout */
 @media (max-width: 768px) {
   .page {
-    padding: 10px;
-    gap: 15px;
+    padding: 12px 10px;
+    gap: 12px;
   }
-  h2 {
-    font-size: 1.4rem;
-    text-align: center;
+  .page-heading {
+    font-size: 1.3rem;
+    text-align: left;
+    padding: 0 2px;
   }
   .results-tabs-bar {
     gap: 6px;

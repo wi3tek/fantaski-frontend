@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useNotice } from '@/stores/notice'
 import { useI18n } from '@/i18n'
+import AppIcon from '@/components/AppIcon.vue'
 
 const auth = useAuth()
 const notice = useNotice()
@@ -16,6 +17,7 @@ const props = defineProps<{
   priceMax: number
   collapsed?: boolean
   hasResults?: boolean
+  priceUpdatedAt?: string
   availableNames: string[]
   athletesWithPrices: any[]
   dictionaries: any
@@ -70,6 +72,18 @@ const localPriceMax = computed({
   get: () => props.priceMax,
   set: (v) => emit('update:priceMax', v),
 })
+
+const switchToCompareMode = () => {
+  localPriceMode.value = false
+}
+
+const switchToPriceMode = () => {
+  if (!auth.isPro.value) {
+    openPriceLockedNotice()
+    return
+  }
+  localPriceMode.value = true
+}
 
 const nameInput = ref('')
 const showDropdown = ref(false)
@@ -299,22 +313,9 @@ const activeCriteriaCount = computed(() => {
   return count
 })
 
-// Lista aktywnych filtrów do szybkiego usuwania pojedynczych kryteriów (Active Filter Chips)
+// Lista aktywnych filtrów do szybkiego usuwania pojedynczych kryteriów
 const activeFiltersList = computed(() => {
   const chips: { key: string; label: string; clear: () => void }[] = []
-
-  if (localPriceMode.value) {
-    chips.push({
-      key: 'price',
-      label: t('searchForm.chipPrice', {
-        min: Number(localPriceMin.value).toFixed(1),
-        max: Number(localPriceMax.value).toFixed(1),
-      }),
-      clear: () => {
-        localPriceMode.value = false
-      },
-    })
-  }
 
   if (localForm.value.place) {
     chips.push({
@@ -388,24 +389,27 @@ const activeFiltersList = computed(() => {
   return chips
 })
 
-// Szybkie presety 1-click
+// Szybkie presety 1-click (z przełączaniem aktywnego stanu)
 const applyQuickPreset = (preset: 'wc' | 'flying' | 'individual' | 'recent') => {
   if (preset === 'wc') {
-    localForm.value.category = ['WC']
-    localForm.value.session_type = ''
-    localForm.value.limit = auth.isPro.value ? 20 : 10
+    const isActive = localForm.value.category.length === 1 && localForm.value.category[0] === 'WC'
+    localForm.value.category = isActive ? [] : ['WC']
+    if (!isActive) {
+      localForm.value.session_type = ''
+      localForm.value.limit = auth.isPro.value ? 20 : 10
+    }
   } else if (preset === 'flying') {
-    localForm.value.hill_type = 'FLYING'
+    localForm.value.hill_type = localForm.value.hill_type === 'FLYING' ? '' : 'FLYING'
   } else if (preset === 'individual') {
-    localForm.value.session_type = 'INDIVIDUAL'
+    localForm.value.session_type =
+      localForm.value.session_type === 'INDIVIDUAL' ? '' : 'INDIVIDUAL'
   } else if (preset === 'recent') {
-    localForm.value.limit = 5
+    localForm.value.limit = localForm.value.limit === 5 ? 10 : 5
   }
 }
 
 // --- CZYSZCZENIE FILTRÓW ---
 const clearFilters = () => {
-  // Resetujemy formularz do wartości domyślnych
   localForm.value = {
     place: '',
     hill_type: '',
@@ -415,14 +419,16 @@ const clearFilters = () => {
     date_to: '',
     limit: 10,
   }
-
-  // Resetujemy resztę zmiennych
   localNames.value = []
-  localPriceMode.value = false
   localPriceMin.value = priceBounds.value.min
   localPriceMax.value = priceBounds.value.max
   nameInput.value = ''
 }
+
+const submitLabel = computed(() => {
+  if (props.loading) return t('searchForm.submittingBtn')
+  return localPriceMode.value ? t('searchForm.submitBtn') : t('searchForm.submitCompareBtn')
+})
 
 const submitSearch = () => {
   let finalNames: string[] = []
@@ -474,155 +480,104 @@ const submitSearch = () => {
 
 <template>
   <!-- ZWINIĘTY PASEK PODSUMOWANIA FILTRÓW NA MOBILCE -->
-  <div v-if="isCollapsed" class="card search-collapsed-bar">
+  <div v-if="isCollapsed" class="search-collapsed-bar">
     <div class="scb-info">
-      <span class="scb-title">🔍 {{ selectedNamesPreview }}</span>
+      <span class="scb-title">
+        <AppIcon name="search" :size="15" />
+        <span class="scb-title-text">{{ selectedNamesPreview }}</span>
+      </span>
       <span v-if="activeFiltersList.length > 0" class="scb-meta">
         {{ t('searchForm.activeCountMeta', { count: activeFiltersList.length }) }}
       </span>
     </div>
-    <div class="scb-actions">
-      <button type="button" class="btn-scb-edit" @click="isCollapsed = false">
-        {{ t('searchForm.editBtn') }}
-      </button>
-    </div>
+    <button type="button" class="btn-scb-edit" @click="isCollapsed = false">
+      <AppIcon name="sliders" :size="14" />
+      <span>{{ t('searchForm.editBtn') }}</span>
+    </button>
   </div>
 
-  <div v-show="!isCollapsed" class="card search-card">
-    <div class="card-header header-flex-row">
-      <div>
-        <h3>{{ t('searchForm.title') }}</h3>
-        <p class="subtitle">
-          {{ auth.isPro.value ? t('searchForm.subPro') : t('searchForm.subFree') }}
-        </p>
-      </div>
-      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+  <!-- JEDNA CZYSTA POWIERZCHNIA FORMULARZA -->
+  <section v-show="!isCollapsed" class="search-surface">
+    <header class="sf-header">
+      <h3 class="sf-title">{{ t('searchForm.title') }}</h3>
+      <div class="sf-header-actions">
         <button
           v-if="hasResults"
           type="button"
-          class="preset-chip mobile-only-inline"
+          class="sf-icon-btn mobile-only-inline"
           @click="isCollapsed = true"
         >
           {{ t('searchForm.collapseBtn') }}
         </button>
-        <button type="button" class="preset-chip reset-chip" @click="clearFilters">
-          🔄 {{ t('common.clearAll') }}
+        <button type="button" class="sf-icon-btn sf-clear-btn" @click="clearFilters">
+          <AppIcon name="refresh" :size="14" />
+          <span>{{ t('common.clear') }}</span>
         </button>
       </div>
-    </div>
+    </header>
 
     <form @submit.prevent="submitSearch" class="search-form">
-      <!-- SZYBKIE PRESETY 1-CLICK + ANALIZA CEN -->
-      <div class="quick-presets-bar">
-        <span class="presets-intro">{{ t('searchForm.quickIntro') }}</span>
-        <button
-          type="button"
-          class="preset-chip"
-          :class="{ active: localForm.category.length === 1 && localForm.category[0] === 'WC' }"
-          @click="applyQuickPreset('wc')"
-        >
-          {{ t('searchForm.presetWc') }}
-        </button>
-        <button
-          type="button"
-          class="preset-chip"
-          :class="{ active: localForm.hill_type === 'FLYING' }"
-          @click="applyQuickPreset('flying')"
-        >
-          {{ t('searchForm.presetFlying') }}
-        </button>
-        <button
-          type="button"
-          class="preset-chip"
-          :class="{ active: localForm.session_type === 'INDIVIDUAL' }"
-          @click="applyQuickPreset('individual')"
-        >
-          {{ t('searchForm.presetComp') }}
-        </button>
-        <button
-          type="button"
-          class="preset-chip"
-          :class="{ active: localForm.limit === 5 }"
-          @click="applyQuickPreset('recent')"
-        >
-          {{ t('searchForm.presetRecent5') }}
-        </button>
-        <label
-          v-if="auth.isPro.value"
-          class="toggle-label toggle-esm"
-          style="margin-left: auto"
-          :title="t('searchForm.priceModeTitle')"
-        >
-          <input v-model="localPriceMode" type="checkbox" />
-          <span style="font-weight: 600">{{ t('searchForm.priceMode') }}</span>
-        </label>
-        <button
-          v-else
-          type="button"
-          class="toggle-label toggle-esm toggle-esm-locked"
-          style="margin-left: auto"
-          :title="t('searchForm.priceModeLockedTitle')"
-          @click="openPriceLockedNotice"
-        >
-          <span style="font-weight: 600">{{ t('searchForm.priceModeLocked') }}</span>
-        </button>
-      </div>
-
-      <div v-if="localPriceMode" class="price-panel-box" style="margin-bottom: 20px">
-        <div v-if="pricePresets.length > 0" class="price-presets-row">
-          <span class="presets-intro">{{ t('searchForm.pricePresetsLabel') }}</span>
+      <!-- PRZEŁĄCZNIK 2 TRYBÓW (50/50) -->
+      <div class="sf-section sf-mode-section">
+        <div class="mode-switch" role="tablist" :aria-label="t('searchForm.title')">
           <button
-            v-for="preset in pricePresets"
-            :key="preset.key"
             type="button"
-            class="preset-chip"
-            :class="{ active: isPricePresetActive(preset.min, preset.max) }"
-            @click="applyPricePreset(preset.min, preset.max)"
+            role="tab"
+            :aria-selected="!localPriceMode"
+            class="mode-tab-btn"
+            :class="{ active: !localPriceMode }"
+            @click="switchToCompareMode"
           >
-            {{ preset.label }}
-            <span class="preset-range-meta"
-              >({{ preset.min.toFixed(1) }}–{{ preset.max.toFixed(1) }})</span
-            >
+            <AppIcon name="users" :size="16" />
+            <span>{{ t('searchForm.modeCompare') }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="localPriceMode"
+            class="mode-tab-btn"
+            :class="{ active: localPriceMode, 'is-locked': !auth.isPro.value }"
+            :title="
+              auth.isPro.value ? t('searchForm.priceModeTitle') : t('searchForm.priceModeLockedTitle')
+            "
+            @click="switchToPriceMode"
+          >
+            <AppIcon name="trending-up" :size="16" />
+            <span>{{ t('searchForm.modePrice') }}</span>
           </button>
         </div>
+        <p v-if="priceUpdatedAt" class="prices-updated-meta">
+          {{ t('search.pricesUpdatedAt', { date: priceUpdatedAt }) }}
+        </p>
+      </div>
 
-        <div class="price-sliders-container">
-          <div class="slider-group">
-            <div class="slider-header">
-              <label>{{ t('searchForm.priceMin') }}</label>
-              <span class="price-badge">{{ Number(localPriceMin).toFixed(1) }}</span>
-            </div>
-            <input
-              type="range"
-              class="styled-slider"
-              v-model.number="localPriceMin"
-              :min="priceBounds.min"
-              :max="priceBounds.max"
-              step="0.1"
-              @input="onPriceMinInput"
-            />
-          </div>
-
-          <div class="slider-group">
-            <div class="slider-header">
-              <label>{{ t('searchForm.priceMax') }}</label>
-              <span class="price-badge">{{ Number(localPriceMax).toFixed(1) }}</span>
-            </div>
-            <input
-              type="range"
-              class="styled-slider"
-              v-model.number="localPriceMax"
-              :min="priceBounds.min"
-              :max="priceBounds.max"
-              step="0.1"
-              @input="onPriceMaxInput"
-            />
+      <!-- TRYB 2: ANALIZA CEN (PRESETY -> LICZNIK -> SUWAKI) -->
+      <div v-if="localPriceMode" class="sf-section price-panel-box">
+        <div v-if="pricePresets.length > 0" class="price-presets-row">
+          <span class="section-inline-label">{{ t('searchForm.pricePresetsLabel') }}</span>
+          <div class="presets-pills-wrap">
+            <button
+              v-for="preset in pricePresets"
+              :key="preset.key"
+              type="button"
+              class="preset-chip"
+              :class="{ active: isPricePresetActive(preset.min, preset.max) }"
+              @click="applyPricePreset(preset.min, preset.max)"
+            >
+              <span>{{ preset.label }}</span>
+              <span class="preset-range-meta"
+                >{{ preset.min.toFixed(1) }}–{{ preset.max.toFixed(1) }}</span
+              >
+            </button>
           </div>
         </div>
 
         <div
           class="price-live-counter"
-          :class="{ 'is-warning': matchedInPriceRange.length > 40, 'is-empty': matchedInPriceRange.length === 0 }"
+          :class="{
+            'is-warning': matchedInPriceRange.length > 40,
+            'is-empty': matchedInPriceRange.length === 0,
+          }"
         >
           <span>
             {{
@@ -634,19 +589,56 @@ const submitSearch = () => {
             }}
           </span>
           <span v-if="matchedInPriceRange.length > 40" class="price-live-warn">
-            ⚠️ {{ t('searchForm.priceLiveCountWarn') }}
+            {{ t('searchForm.priceLiveCountWarn') }}
           </span>
+        </div>
+
+        <div class="sf-price-sliders">
+          <div class="slider-group">
+            <div class="slider-header">
+              <label>{{ t('searchForm.priceMin') }}</label>
+              <span class="sf-value-badge">{{ Number(localPriceMin).toFixed(1) }}</span>
+            </div>
+            <input
+              type="range"
+              class="styled-slider sf-slider"
+              v-model.number="localPriceMin"
+              :min="priceBounds.min"
+              :max="priceBounds.max"
+              step="0.1"
+              @input="onPriceMinInput"
+            />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label>{{ t('searchForm.priceMax') }}</label>
+              <span class="sf-value-badge">{{ Number(localPriceMax).toFixed(1) }}</span>
+            </div>
+            <input
+              type="range"
+              class="styled-slider sf-slider"
+              v-model.number="localPriceMax"
+              :min="priceBounds.min"
+              :max="priceBounds.max"
+              step="0.1"
+              @input="onPriceMaxInput"
+            />
+          </div>
         </div>
       </div>
 
-      <div class="multi-select-container" ref="athleteContainerRef">
-        <label v-if="localPriceMode">{{ t('searchForm.pickLimit') }}</label>
-        <label v-else>{{ t('searchForm.pickAthletes') }}</label>
+      <!-- WYSZUKIWARKA SKOCZKÓW (GŁÓWNA W TRYBIE PORÓWNAJ, OPCJONALNA W TRYBIE CEN) -->
+      <div class="sf-section multi-select-container" ref="athleteContainerRef">
+        <label class="field-label" v-if="localPriceMode">{{ t('searchForm.pickLimit') }}</label>
+        <label class="field-label" v-else>{{ t('searchForm.pickAthletes') }}</label>
 
         <div class="chips-box">
           <span v-for="name in localNames" :key="name" class="chip">
             {{ name }}
-            <button type="button" @click="removeName(name)">&times;</button>
+            <button type="button" class="chip-remove" @click="removeName(name)" aria-label="Usuń">
+              <AppIcon name="x" :size="12" :strokeWidth="2.2" />
+            </button>
           </span>
 
           <div class="input-wrapper">
@@ -656,6 +648,7 @@ const submitSearch = () => {
               @input="showDropdown = true"
               @keydown="handleKeydown"
               type="text"
+              class="athlete-input"
               :placeholder="
                 localPriceMode ? t('searchForm.phPickPrice') : t('searchForm.phPickName')
               "
@@ -667,250 +660,610 @@ const submitSearch = () => {
                 @mousedown.prevent="addName(item.name)"
                 :class="{ 'active-item': activeIndex === index }"
               >
-                {{ item.name }}
+                <span>{{ item.name }}</span>
                 <span v-if="'price' in item" class="badge price-autocomplete-badge">{{
                   Number(item.price).toFixed(1)
                 }}</span>
               </li>
             </ul>
           </div>
-
-          <div v-if="auth.isPro.value" class="saved-sets-toolbar">
-            <div v-if="Object.keys(savedSets).length > 0" class="saved-sets-pills">
-              <span class="sets-label">{{ t('searchForm.savedSets') }}</span>
-              <span v-for="(_, sName) in savedSets" :key="sName" class="saved-set-pill">
-                <button
-                  type="button"
-                  class="btn-load-set"
-                  @click="loadSet(String(sName))"
-                  :title="t('searchForm.loadSetTitle')"
-                >
-                  📋 {{ sName }}
-                </button>
-                <button
-                  type="button"
-                  class="btn-del-set"
-                  @click="deleteSavedSet(String(sName))"
-                  :title="t('searchForm.delSetTitle')"
-                >
-                  ✕
-                </button>
-              </span>
-            </div>
-            <button
-              v-if="localNames.length > 0"
-              type="button"
-              @click="showSaveModal = true"
-              class="btn-save-set"
-              :title="t('searchForm.saveBtnTitle')"
-            >
-              {{ t('searchForm.saveSetBtn') }}
-            </button>
-            <div v-if="showSaveModal" class="save-set-inline-modal">
-              <input
-                v-model="newSetName"
-                type="text"
-                :placeholder="t('searchForm.saveSetPh')"
-                @keyup.enter="saveCurrentSet"
-              />
-              <button type="button" @click="saveCurrentSet" class="btn-confirm-save">
-                {{ t('searchForm.saveConfirm') }}
-              </button>
-              <button type="button" @click="showSaveModal = false" class="btn-cancel-save">
-                {{ t('common.cancel') }}
-              </button>
-            </div>
-          </div>
         </div>
-      </div>
 
-      <!-- ZWIJANY PANEL KRYTERIÓW ZAAWANSOWANYCH -->
-      <div class="advanced-filters-toggle" @click="showAdvancedFilters = !showAdvancedFilters">
-        <span class="toggle-text">
-          {{ t('searchForm.advToggle') }}
-          <span v-if="activeCriteriaCount > 0" class="criteria-counter">{{ t('searchForm.advActive', { count: activeCriteriaCount }) }}</span>
-        </span>
-        <span class="toggle-icon">{{ showAdvancedFilters ? t('common.collapse') : t('common.expand') }}</span>
-      </div>
-
-      <div v-show="showAdvancedFilters" class="form-grid mt-4">
-        <div class="filter-group autocomplete-container" ref="placeContainerRef">
-          <label>{{ t('common.place') }}</label>
-          <input
-            type="text"
-            v-model="localForm.place"
-            @focus="showPlaceDropdown = true"
-            :placeholder="t('searchForm.placePh')"
-          />
-          <ul
-            v-if="showPlaceDropdown && filteredPlaces.length > 0"
-            class="autocomplete-list place-list"
+        <div
+          v-if="auth.isPro.value && (Object.keys(savedSets).length > 0 || localNames.length > 0)"
+          class="saved-sets-toolbar"
+        >
+          <div v-if="Object.keys(savedSets).length > 0" class="saved-sets-pills">
+            <span class="sets-label">{{ t('searchForm.savedSets') }}</span>
+            <span v-for="(_, sName) in savedSets" :key="sName" class="saved-set-pill">
+              <button
+                type="button"
+                class="btn-load-set"
+                @click="loadSet(String(sName))"
+                :title="t('searchForm.loadSetTitle')"
+              >
+                {{ sName }}
+              </button>
+              <button
+                type="button"
+                class="btn-del-set"
+                @click="deleteSavedSet(String(sName))"
+                :title="t('searchForm.delSetTitle')"
+              >
+                <AppIcon name="x" :size="11" :strokeWidth="2.2" />
+              </button>
+            </span>
+          </div>
+          <button
+            v-if="localNames.length > 0"
+            type="button"
+            @click="showSaveModal = true"
+            class="btn-save-set"
+            :title="t('searchForm.saveBtnTitle')"
           >
-            <li v-for="p in filteredPlaces" :key="p" @mousedown.prevent="selectPlace(p)">
-              {{ p }}
-            </li>
-          </ul>
-        </div>
-
-        <div class="filter-group">
-          <label>{{ t('searchForm.hillSize') }}</label>
-          <select v-model="localForm.hill_type">
-            <option value="">{{ t('common.all') }}</option>
-            <option v-for="(_, code) in dictionaries?.hills || {}" :key="code" :value="code">
-              {{ formatHillType(String(code), undefined, true) }}
-            </option>
-          </select>
-        </div>
-
-        <div class="filter-group" style="position: relative">
-          <label>{{ t('searchForm.catCycle') }}</label>
-          <div class="dropdown-trigger" @click="showCategoryDropdown = !showCategoryDropdown">
-            <span>{{
-              localForm.category.length > 0 ? t('common.selectedCount', { count: localForm.category.length }) : t('common.all')
-            }}</span>
-            <span style="font-size: 0.8em; color: #94a3b8">{{
-              showCategoryDropdown ? '▲' : '▼'
-            }}</span>
+            {{ t('searchForm.saveSetBtn') }}
+          </button>
+          <div v-if="showSaveModal" class="save-set-inline-modal">
+            <input
+              v-model="newSetName"
+              type="text"
+              :placeholder="t('searchForm.saveSetPh')"
+              @keyup.enter="saveCurrentSet"
+            />
+            <button type="button" @click="saveCurrentSet" class="btn-confirm-save">
+              {{ t('searchForm.saveConfirm') }}
+            </button>
+            <button type="button" @click="showSaveModal = false" class="btn-cancel-save">
+              {{ t('common.cancel') }}
+            </button>
           </div>
-          <div v-if="showCategoryDropdown" class="checkbox-list-container custom-dropdown">
-            <label
-              v-for="(_, code) in dictionaries?.categories || {}"
-              :key="code"
-              class="toggle-label list-checkbox"
-            >
-              <input type="checkbox" :value="code" v-model="localForm.category" />
-              <span>{{ formatCategory(String(code)) }}</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="filter-group">
-          <label>{{ t('searchForm.sessionType') }}</label>
-          <select v-model="localForm.session_type">
-            <option value="">{{ t('common.all') }}</option>
-            <option v-for="(_, code) in dictionaries?.sessions || {}" :key="code" :value="code">
-              {{ formatSessionType(String(code)) }}
-            </option>
-          </select>
-        </div>
-
-        <div class="filter-group">
-          <label>{{ t('searchForm.dateFrom') }}</label>
-          <input type="date" v-model="localForm.date_from" />
-        </div>
-
-        <div class="filter-group">
-          <label>{{ t('searchForm.dateTo') }}</label>
-          <input type="date" v-model="localForm.date_to" />
-        </div>
-
-        <div class="filter-group slider-group">
-          <div class="slider-header limit-slider-header" style="margin-bottom: 5px">
-            <label class="limit-slider-label">
-              {{ t('searchForm.lastJumpsLimit') }}
-              <small v-if="!auth.isPro.value" class="limit-note">{{ t('searchForm.freeMax10') }}</small>
-            </label>
-            <span class="price-badge">{{ localForm.limit }}</span>
-          </div>
-          <input
-            type="range"
-            class="styled-slider"
-            v-model.number="localForm.limit"
-            min="1"
-            :max="auth.isPro.value ? 100 : 10"
-            step="1"
-          />
         </div>
       </div>
 
-      <!-- AKTYWNE FILTRY (ACTIVE CHIPS BAR) -->
-      <div v-if="activeFiltersList.length > 0" class="active-filters-container">
-        <span class="active-label">{{ t('searchForm.activeFilters') }}</span>
+      <!-- SZYBKIE FILTRY (TYLKO W TRYBIE PORÓWNAJ SKOCZKÓW) -->
+      <div v-if="!localPriceMode" class="sf-section quick-presets-row">
+        <span class="section-inline-label">{{ t('searchForm.quickIntro') }}</span>
+        <div class="presets-pills-wrap">
+          <button
+            type="button"
+            class="preset-chip"
+            :class="{ active: localForm.category.length === 1 && localForm.category[0] === 'WC' }"
+            @click="applyQuickPreset('wc')"
+          >
+            {{ t('searchForm.presetWc') }}
+          </button>
+          <button
+            type="button"
+            class="preset-chip"
+            :class="{ active: localForm.hill_type === 'FLYING' }"
+            @click="applyQuickPreset('flying')"
+          >
+            {{ t('searchForm.presetFlying') }}
+          </button>
+          <button
+            type="button"
+            class="preset-chip"
+            :class="{ active: localForm.session_type === 'INDIVIDUAL' }"
+            @click="applyQuickPreset('individual')"
+          >
+            {{ t('searchForm.presetComp') }}
+          </button>
+          <button
+            type="button"
+            class="preset-chip"
+            :class="{ active: localForm.limit === 5 }"
+            @click="applyQuickPreset('recent')"
+          >
+            {{ t('searchForm.presetRecent5') }}
+          </button>
+        </div>
+      </div>
+
+      <!-- ZWIJANY PANEL DODATKOWYCH FILTRÓW -->
+      <div class="sf-section sf-advanced-section">
+        <button
+          type="button"
+          class="advanced-filters-toggle"
+          @click="showAdvancedFilters = !showAdvancedFilters"
+        >
+          <span class="toggle-text">
+            <AppIcon name="sliders" :size="15" />
+            <span>{{ t('searchForm.advToggle') }}</span>
+            <span v-if="activeCriteriaCount > 0" class="criteria-counter">{{
+              t('searchForm.advActive', { count: activeCriteriaCount })
+            }}</span>
+          </span>
+          <span class="toggle-icon">{{
+            showAdvancedFilters ? t('common.collapse') : t('common.expand')
+          }}</span>
+        </button>
+
+        <div v-show="showAdvancedFilters" class="form-grid">
+          <div class="filter-group autocomplete-container" ref="placeContainerRef">
+            <label>{{ t('common.place') }}</label>
+            <input
+              type="text"
+              v-model="localForm.place"
+              @focus="showPlaceDropdown = true"
+              :placeholder="t('searchForm.placePh')"
+            />
+            <ul
+              v-if="showPlaceDropdown && filteredPlaces.length > 0"
+              class="autocomplete-list place-list"
+            >
+              <li v-for="p in filteredPlaces" :key="p" @mousedown.prevent="selectPlace(p)">
+                {{ p }}
+              </li>
+            </ul>
+          </div>
+
+          <div class="filter-group">
+            <label>{{ t('searchForm.hillSize') }}</label>
+            <select v-model="localForm.hill_type">
+              <option value="">{{ t('common.all') }}</option>
+              <option v-for="(_, code) in dictionaries?.hills || {}" :key="code" :value="code">
+                {{ formatHillType(String(code), undefined, true) }}
+              </option>
+            </select>
+          </div>
+
+          <div class="filter-group" style="position: relative">
+            <label>{{ t('searchForm.catCycle') }}</label>
+            <div class="dropdown-trigger" @click="showCategoryDropdown = !showCategoryDropdown">
+              <span>{{
+                localForm.category.length > 0
+                  ? t('common.selectedCount', { count: localForm.category.length })
+                  : t('common.all')
+              }}</span>
+              <span class="dropdown-caret">{{ showCategoryDropdown ? '▲' : '▼' }}</span>
+            </div>
+            <div v-if="showCategoryDropdown" class="checkbox-list-container custom-dropdown">
+              <label
+                v-for="(_, code) in dictionaries?.categories || {}"
+                :key="code"
+                class="toggle-label list-checkbox"
+              >
+                <input type="checkbox" :value="code" v-model="localForm.category" />
+                <span>{{ formatCategory(String(code)) }}</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="filter-group">
+            <label>{{ t('searchForm.sessionType') }}</label>
+            <select v-model="localForm.session_type">
+              <option value="">{{ t('common.all') }}</option>
+              <option v-for="(_, code) in dictionaries?.sessions || {}" :key="code" :value="code">
+                {{ formatSessionType(String(code)) }}
+              </option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>{{ t('searchForm.dateFrom') }}</label>
+            <input type="date" v-model="localForm.date_from" />
+          </div>
+
+          <div class="filter-group">
+            <label>{{ t('searchForm.dateTo') }}</label>
+            <input type="date" v-model="localForm.date_to" />
+          </div>
+
+          <div class="filter-group slider-group">
+            <div class="slider-header limit-slider-header">
+              <label class="limit-slider-label">
+                {{ t('searchForm.lastJumpsLimit') }}
+                <small v-if="!auth.isPro.value" class="limit-note">{{
+                  t('searchForm.freeMax10')
+                }}</small>
+              </label>
+              <span class="sf-value-badge">{{ localForm.limit }}</span>
+            </div>
+            <input
+              type="range"
+              class="styled-slider sf-slider"
+              v-model.number="localForm.limit"
+              min="1"
+              :max="auth.isPro.value ? 100 : 10"
+              step="1"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- AKTYWNE FILTRY (CHIPY) -->
+      <div v-if="activeFiltersList.length > 0" class="sf-section active-filters-container">
+        <span class="section-inline-label">{{ t('searchForm.activeFilters') }}</span>
         <div class="active-chips-wrap">
           <span v-for="af in activeFiltersList" :key="af.key" class="active-filter-badge">
-            {{ af.label }}
-            <button type="button" class="btn-remove-chip" @click="af.clear()">&times;</button>
+            <span>{{ af.label }}</span>
+            <button type="button" class="btn-remove-chip" @click="af.clear()" aria-label="Usuń">
+              <AppIcon name="x" :size="11" :strokeWidth="2.2" />
+            </button>
           </span>
         </div>
       </div>
 
       <div class="form-actions">
-        <button type="submit" class="btn-submit" :disabled="loading">
-          {{ loading ? t('searchForm.submittingBtn') : t('searchForm.submitBtn') }}
+        <button type="submit" class="btn-submit-cta" :disabled="loading">
+          <AppIcon name="search" :size="16" />
+          <span>{{ submitLabel }}</span>
         </button>
       </div>
     </form>
-  </div>
+  </section>
 </template>
 
 <style scoped>
+/* JEDNA CZYSTA POWIERZCHNIA (bez 3-poziomowych pudełek) */
+.search-surface {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 18px 20px;
+}
+
+.sf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.sf-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sf-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sf-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.sf-icon-btn:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.sf-clear-btn:hover {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+}
+
 .search-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.sf-section {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.sf-mode-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* PRZEŁĄCZNIK 2 TRYBÓW (50/50, wysoki kontrast WCAG AA w light i dark) */
+.mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.mode-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.15s ease;
+}
+
+.mode-tab-btn:hover:not(.active) {
+  color: var(--color-text);
   background: var(--color-surface);
 }
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 15px;
-  margin-bottom: 20px;
+
+.mode-tab-btn.active {
+  background: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
 }
-.mt-4 {
-  margin-top: 1rem;
+
+:global(:root[data-theme='dark']) .mode-tab-btn.active {
+  color: #0b1220;
 }
-.multi-select-container label {
-  margin-bottom: 8px;
-  display: block;
-  font-size: 0.85em;
-  color: var(--color-text-secondary);
+
+.mode-tab-btn.is-locked {
+  opacity: 0.78;
+}
+
+.prices-updated-meta {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+  text-align: right;
   font-weight: 500;
 }
+
+.section-inline-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.field-label {
+  margin-bottom: 8px;
+  display: block;
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+/* PRESETY I SZYBKIE FILTRY */
+.quick-presets-row,
+.price-presets-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.presets-pills-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  padding: 6px 12px;
+  min-height: 34px;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.preset-chip:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.preset-chip.active {
+  background: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--color-primary);
+}
+
+:global(:root[data-theme='dark']) .preset-chip.active {
+  color: #0b1220;
+}
+
+.preset-range-meta {
+  font-weight: 500;
+  opacity: 0.85;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* PANEL ANALIZY CEN */
+.price-panel-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.price-live-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-info-soft);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-live-counter.is-warning {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
+.price-live-counter.is-empty {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger-text);
+}
+
+.price-live-warn {
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.sf-price-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.slider-header label {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  margin: 0;
+}
+
+.sf-value-badge {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  border: 1px solid var(--color-info-border);
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-slider {
+  background: var(--color-border-strong);
+}
+
+.sf-slider::-webkit-slider-thumb {
+  background: var(--color-primary);
+}
+
+.sf-slider::-moz-range-thumb {
+  background: var(--color-primary);
+}
+
+/* WYSZUKIWARKA I CHIPY SKOCZKÓW */
 .chips-box {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  background: var(--color-surface-subtle);
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
   align-items: center;
+  transition: border-color 0.15s ease;
 }
+
+.chips-box:focus-within {
+  border-color: var(--color-primary);
+}
+
 .chip {
-  background: #0284c7;
-  color: white;
-  padding: 3px 10px;
-  border-radius: 16px;
-  font-size: 0.85em;
-  font-weight: 500;
+  background: var(--color-primary);
+  color: #ffffff;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 0.82rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
 }
-.chip button {
+
+:global(:root[data-theme='dark']) .chip {
+  color: #0b1220;
+}
+
+.chip-remove {
   background: none;
   border: none;
-  color: white;
+  color: inherit;
   cursor: pointer;
-  font-size: 1.2em;
-  line-height: 1;
   padding: 0;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.82;
 }
-.chip button:hover {
-  color: var(--color-text);
+
+.chip-remove:hover {
+  opacity: 1;
 }
+
 .input-wrapper {
   position: relative;
-  flex-grow: 1;
+  flex: 1 1 160px;
+  min-width: 0;
 }
-.input-wrapper input {
+
+.athlete-input {
   border: none;
   width: 100%;
   outline: none;
-  padding: 4px;
+  padding: 4px 2px;
   background: transparent;
+  color: var(--color-text);
+  font-size: 0.94rem;
 }
+
+.athlete-input::placeholder {
+  color: var(--color-text-muted);
+}
+
 .autocomplete-container {
   position: relative;
 }
+
 .autocomplete-list {
   position: absolute;
   top: 100%;
@@ -918,526 +1271,52 @@ const submitSearch = () => {
   width: 100%;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 4px;
-  max-height: 150px;
+  border-radius: var(--radius-md);
+  max-height: 200px;
   overflow-y: auto;
   list-style: none;
   padding: 0;
-  margin: 4px 0 0 0;
-  z-index: 10;
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  margin: 6px 0 0 0;
+  z-index: 40;
+  box-shadow: var(--shadow-elevated);
 }
+
 .autocomplete-list li {
-  padding: 8px 12px;
+  padding: 9px 12px;
   cursor: pointer;
-  font-size: 0.9em;
+  font-size: 0.88rem;
+  color: var(--color-text);
   border-bottom: 1px solid var(--color-border-subtle);
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
-.autocomplete-list li:hover {
-  background: var(--color-surface-subtle);
-  color: #38bdf8;
+
+.autocomplete-list li:last-child {
+  border-bottom: none;
 }
+
+.autocomplete-list li:hover,
 .autocomplete-list li.active-item {
   background: var(--color-surface-subtle);
-  color: #38bdf8;
-  font-weight: bold;
+  color: var(--color-primary);
 }
-.place-list {
-  max-height: 200px;
-}
+
 .price-autocomplete-badge {
-  background: #fef08a;
-  color: #854d0e;
-}
-.options-container {
-  margin-bottom: 20px;
-  padding-top: 15px;
-}
-.toggle-esm {
-  background: lightgoldenrodyellow;
-  padding: 8px 15px;
-  border-radius: 6px;
-  display: inline-flex;
-  width: fit-content;
-  border: dotted 2px;
-}
-.toggle-esm-locked {
-  opacity: 0.8;
-  cursor: pointer;
-  color: var(--color-text-muted);
-  font: inherit;
-  border-color: var(--color-border);
-  background: var(--color-surface-subtle);
-  transition: all 0.15s ease;
-}
-.toggle-esm-locked:hover {
-  opacity: 1;
-  border-color: #94a3b8;
-  background: var(--color-border);
-  color: var(--color-text);
-}
-.price-panel-box {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.price-presets-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.preset-range-meta {
-  font-weight: 500;
-  opacity: 0.82;
-  margin-left: 3px;
-}
-.price-live-counter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--color-info-soft);
-  border: 1px solid #bae6fd;
-  color: var(--color-info-text);
-  font-size: 0.83rem;
-  font-weight: 600;
-}
-.price-live-counter.is-warning {
   background: var(--color-warning-soft);
-  border-color: #fcd34d;
   color: var(--color-warning-text);
-}
-.price-live-counter.is-empty {
-  background: var(--color-danger-soft);
-  border-color: #fecaca;
-  color: var(--color-danger-text);
-}
-.price-live-warn {
+  border: 1px solid var(--color-warning-border);
   font-weight: 700;
-  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
 }
-.filter-group label.limit-slider-label {
-  height: auto;
-  min-height: 18px;
-  margin-bottom: 0;
-  flex: 1 1 auto;
-  white-space: nowrap;
-}
-.limit-slider-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.limit-note {
-  color: var(--color-text-muted);
-  font-weight: 500;
-  margin-left: 4px;
-}
+
+/* ZAPISANE SKŁADY */
 .saved-sets-toolbar {
   display: flex;
   align-items: center;
-  gap: 15px;
-  margin-top: 10px;
-  margin-bottom: 15px;
-  flex-wrap: wrap;
-  width: 100%;
-}
-.filter-group label {
-  display: block;
-  height: 18px;
-  line-height: 18px;
-  font-size: 0.82em;
-  font-weight: 500;
-  color: var(--color-text-muted);
-  margin-bottom: 4px;
-}
-.set-picker label {
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  font-weight: 500;
-  margin-right: 5px;
-}
-.set-picker select {
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  font-size: 0.85rem;
-}
-.btn-save-set {
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  padding: 6px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 500;
-  font-size: 0.85rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-  transition: all 0.2s;
-}
-.btn-save-set:hover {
-  background: var(--color-border);
-  border-color: #94a3b8;
-}
-.save-set-inline-modal {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-}
-.save-set-inline-modal input {
-  padding: 6px 10px;
-  font-size: 0.85rem;
-  border: 1px solid #8b5cf6;
-  border-radius: 6px;
-}
-.btn-confirm-save {
-  background: #0284c7;
-  color: white;
-  border: none;
-  padding: 6px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-}
-.btn-cancel-save {
-  background: var(--color-border);
-  color: var(--color-text-muted);
-  border: none;
-  padding: 6px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-}
-.checkbox-list-container {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 120px;
-  overflow-y: auto;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  padding: 8px;
-  background: var(--color-surface);
-  scrollbar-width: thin;
-}
-.list-checkbox {
-  font-size: 0.9em;
-  margin-bottom: 0;
-}
-.dropdown-trigger {
-  padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  background: var(--color-surface);
-  cursor: pointer;
-  font-size: 1em;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  user-select: none;
-}
-.dropdown-trigger:hover {
-  border-color: #94a3b8;
-  background: var(--color-surface-subtle);
-}
-.custom-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 50;
-  margin-top: 4px;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-}
-
-/* SZYBKIE PRESETY */
-.quick-presets-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 10px 14px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  margin-bottom: 16px;
-}
-
-.presets-intro {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--color-text-muted);
-}
-
-.preset-chip {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  padding: 4px 10px;
-  border-radius: 9999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.preset-chip:hover {
-  border-color: #0284c7;
-  color: #0284c7;
-  background: var(--color-info-soft);
-}
-
-.preset-chip.active {
-  background: #0284c7;
-  color: white;
-  border-color: #0284c7;
-}
-
-.preset-chip.reset-chip {
-  margin-left: auto;
-  color: var(--color-text-muted);
-  border-style: dashed;
-}
-
-.preset-chip.reset-chip:hover {
-  color: #dc2626;
-  border-color: #dc2626;
-  background: var(--color-danger-soft);
-}
-
-/* AKORDEON FILTRÓW ZAAWANSOWANYCH */
-.advanced-filters-toggle {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 14px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.15s ease;
-  margin-top: 14px;
-}
-
-.advanced-filters-toggle:hover {
-  background: var(--color-border);
-}
-
-.toggle-text {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--color-text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.criteria-counter {
-  background: #0284c7;
-  color: white;
-  font-size: 0.7rem;
-  padding: 2px 7px;
-  border-radius: 9999px;
-  font-weight: 800;
-}
-
-.toggle-icon {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #0284c7;
-  white-space: nowrap;
-}
-
-/* AKTYWNE CHIPSY */
-.active-filters-container {
-  display: flex;
-  align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  background: var(--color-info-soft);
-  border: 1px solid #bae6fd;
-  border-radius: 8px;
-  margin-top: 14px;
-  margin-bottom: 6px;
-  flex-wrap: wrap;
-}
-
-.active-label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--color-info-text);
-}
-
-.active-chips-wrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.active-filter-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--color-surface);
-  border: 1px solid #93c5fd;
-  color: var(--color-info-text);
-  padding: 2px 8px;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.btn-remove-chip {
-  background: none;
-  border: none;
-  color: #93c5fd;
-  font-size: 1.05rem;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0;
-  font-weight: 700;
-}
-
-.btn-remove-chip:hover {
-  color: #1e3a8a;
-}
-
-.btn-clear-all-link {
-  background: none;
-  border: none;
-  color: #ef4444;
-  font-size: 0.75rem;
-  font-weight: 700;
-  cursor: pointer;
-  text-decoration: underline;
-  margin-left: 6px;
-}
-
-.form-actions {
-  display: flex;
-  gap: 15px;
-  align-items: center;
   margin-top: 10px;
-}
-
-.btn-clear {
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border);
-  padding: 12px 20px;
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.btn-clear:hover {
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
-  border-color: #94a3b8;
-}
-
-/* Upewnij się, że .btn-submit nie zajmuje już 100% szerokości sam z siebie,
-   tylko wypełnia wolną przestrzeń obok przycisku czyszczenia */
-.btn-submit {
-  flex-grow: 1;
-  /* (resztę właściwości btn-submit masz już w globalnym main.css) */
-}
-
-/* Responsive Form */
-@media (max-width: 768px), (max-width: 960px) and (max-height: 520px) {
-  .form-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .quick-presets-bar {
-    padding: 8px 10px;
-    gap: 6px;
-  }
-  .preset-chip {
-    font-size: 0.74rem;
-    padding: 4px 9px;
-  }
-  .toggle-esm {
-    padding: 5px 10px;
-    font-size: 0.76rem;
-  }
-  .advanced-filters-toggle {
-    padding: 8px 10px;
-  }
-  .toggle-text,
-  .toggle-icon {
-    font-size: 0.76rem;
-  }
-  .dropdown-trigger {
-    font-size: 0.82rem;
-    padding: 7px 9px;
-  }
-  .price-sliders-container {
-    flex-direction: column;
-    gap: 14px;
-    padding: 10px 12px;
-  }
-  .form-actions {
-    flex-direction: column;
-    width: 100%;
-  }
-  .btn-clear,
-  .btn-submit {
-    width: 100%;
-    padding: 12px;
-    font-size: 0.9rem;
-  }
-  .chips-box {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .chip {
-    font-size: 0.76rem;
-    padding: 3px 8px;
-  }
-  .saved-sets-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-
-.header-flex-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
 }
 
 .saved-sets-pills {
@@ -1448,7 +1327,7 @@ const submitSearch = () => {
 }
 
 .sets-label {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: var(--color-text-muted);
 }
@@ -1458,7 +1337,7 @@ const submitSearch = () => {
   align-items: center;
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: 9999px;
   overflow: hidden;
 }
 
@@ -1481,10 +1360,10 @@ const submitSearch = () => {
   border-left: 1px solid var(--color-border);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
   padding: 4px 8px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
 }
 
 .btn-del-set:hover {
@@ -1492,16 +1371,283 @@ const submitSearch = () => {
   color: var(--color-danger-text);
 }
 
+.btn-save-set {
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.btn-save-set:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.save-set-inline-modal {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.save-set-inline-modal input {
+  padding: 6px 10px;
+  font-size: 0.84rem;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.btn-confirm-save {
+  background: var(--color-primary);
+  color: #ffffff;
+  border: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+:global(:root[data-theme='dark']) .btn-confirm-save {
+  color: #0b1220;
+}
+
+.btn-cancel-save {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* DODATKOWE FILTRY (AKORDEON) */
+.sf-advanced-section {
+  padding: 10px 0;
+}
+
+.advanced-filters-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  user-select: none;
+  white-space: normal;
+  text-align: left;
+}
+
+.toggle-text {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.criteria-counter {
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-weight: 800;
+}
+
+:global(:root[data-theme='dark']) .criteria-counter {
+  color: #0b1220;
+}
+
+.toggle-icon {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.filter-group label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin-bottom: 4px;
+}
+
+.filter-group label.limit-slider-label {
+  margin-bottom: 0;
+}
+
+.limit-note {
+  color: var(--color-text-muted);
+  font-weight: 500;
+  margin-left: 4px;
+}
+
+.dropdown-trigger {
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+}
+
+.dropdown-trigger:hover {
+  border-color: var(--color-primary);
+}
+
+.dropdown-caret {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+}
+
+.checkbox-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  background: var(--color-surface);
+}
+
+.custom-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  margin-top: 4px;
+  box-shadow: var(--shadow-elevated);
+}
+
+.list-checkbox {
+  font-size: 0.88rem;
+  margin-bottom: 0;
+}
+
+/* AKTYWNE FILTRY */
+.active-filters-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.active-chips-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.active-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-info-soft);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info-text);
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.btn-remove-chip {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.8;
+}
+
+.btn-remove-chip:hover {
+  opacity: 1;
+}
+
+/* GŁÓWNY PRZYCISK CTA */
+.form-actions {
+  padding-top: 14px;
+}
+
+.btn-submit-cta {
+  width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.btn-submit-cta:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.btn-submit-cta:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+:global(:root[data-theme='dark']) .btn-submit-cta {
+  color: #0b1220;
+}
+
+/* ZWINIĘTY PASEK PO WYSZUKIWANIU */
 .search-collapsed-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 10px 14px;
-  margin-bottom: 12px;
   background: var(--color-surface);
-  border: 1px solid #bae6fd;
-  border-left: 4px solid #0284c7;
+  border: 1px solid var(--color-info-border);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
 }
 
 .scb-info {
@@ -1512,9 +1658,16 @@ const submitSearch = () => {
 }
 
 .scb-title {
-  font-size: 0.84rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
   font-weight: 700;
   color: var(--color-text);
+  min-width: 0;
+}
+
+.scb-title-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1527,22 +1680,73 @@ const submitSearch = () => {
 }
 
 .btn-scb-edit {
-  border: 1px solid #bae6fd;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--color-info-border);
   background: var(--color-info-soft);
   color: var(--color-info-text);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  padding: 6px 10px;
-  border-radius: 7px;
+  padding: 7px 11px;
+  border-radius: var(--radius-sm);
   white-space: nowrap;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .mobile-only-inline {
   display: none;
 }
 
-@media (max-width: 768px) {
+/* RESPONSIVE MOBILE (390px) */
+@media (max-width: 768px), (max-width: 960px) and (max-height: 520px) {
+  .search-surface {
+    padding: 14px;
+  }
+  .sf-header {
+    padding-bottom: 10px;
+  }
+  .sf-title {
+    font-size: 0.96rem;
+  }
+  .sf-icon-btn {
+    min-height: 32px;
+    padding: 5px 9px;
+    font-size: 0.76rem;
+  }
+  .mode-tab-btn {
+    font-size: 0.82rem;
+    padding: 8px 6px;
+    gap: 5px;
+  }
+  .prices-updated-meta {
+    font-size: 0.7rem;
+  }
+  .sf-price-sliders {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .athlete-input {
+    font-size: 16px;
+  }
+  .preset-chip {
+    font-size: 0.78rem;
+    padding: 5px 10px;
+    min-height: 32px;
+  }
+  .chip {
+    font-size: 0.78rem;
+    padding: 3px 9px;
+  }
+  .saved-sets-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
   .mobile-only-inline {
     display: inline-flex;
   }

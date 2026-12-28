@@ -1783,6 +1783,27 @@ a.esm-player-chip:hover {
 }
 
 @media (max-width: 768px) {
+  .dash-quick-links {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .quick-chip {
+    justify-content: center;
+    padding: 0.42rem 0.45rem;
+    gap: 0.25rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .quick-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .matchday-hero {
     padding: 1.15rem 1.15rem;
     border-radius: 14px;
@@ -1792,6 +1813,11 @@ a.esm-player-chip:hover {
     flex-direction: column;
     align-items: stretch;
     gap: 1.1rem;
+  }
+
+  .hero-main {
+    flex: 0 0 auto;
+    width: 100%;
   }
 
   .hero-side {
