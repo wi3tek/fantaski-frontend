@@ -51,7 +51,8 @@ export const pl = {
   'common.networkError': 'Błąd połączenia z serwerem.',
   'common.selectAll': 'Zaznacz wszystkie',
   'common.selectedCount': 'Wybrano ({count})',
-  'common.desktopHint': '💻 Pełną, wielokolumnową tabelę zobaczysz na większym ekranie (komputerze).',
+  'common.desktopHint':
+    '💻 Pełną, wielokolumnową tabelę zobaczysz na większym ekranie (komputerze).',
   'common.start1': 'start',
   'common.start2': 'starty',
   'common.start5': 'startów',
@@ -151,7 +152,8 @@ export const pl = {
   'nav.tab.draft': 'Draft',
   'mySquad.placeholder.title': 'Mój skład',
   'mySquad.placeholder.badge': 'Wkrótce',
-  'mySquad.placeholder.desc': 'Widok zarządzania Twoim składem Fantasy jest w trakcie przygotowania. Tymczasem możesz korzystać z Draftu lub swojego Profilu.',
+  'mySquad.placeholder.desc':
+    'Widok zarządzania Twoim składem Fantasy jest w trakcie przygotowania. Tymczasem możesz korzystać z Draftu lub swojego Profilu.',
   'mySquad.placeholder.toDraft': 'Przejdź do Draftu',
   'mySquad.placeholder.toProfile': 'Mój profil',
   // === MÓJ SKŁAD (FANTASY COMMAND CENTER) ===
@@ -165,10 +167,12 @@ export const pl = {
   'mySquad.syncingEsm': 'Synchronizacja...',
   'mySquad.lastSynced': 'Aktualizacja: {time}',
   'mySquad.connectBannerTitle': 'Połącz konto ESM, aby śledzić swoją drużynę na żywo',
-  'mySquad.connectBannerDesc': 'Po połączeniu konta ESM zobaczysz tutaj swoją podstawową czwórkę, ławkę, punkty z weekendu oraz porównanie ze znajomymi. Możesz też podejrzeć dowolny własny zapisany skład.',
+  'mySquad.connectBannerDesc':
+    'Po połączeniu konta ESM zobaczysz tutaj swoją podstawową czwórkę, ławkę, punkty z weekendu oraz porównanie ze znajomymi. Możesz też podejrzeć dowolny własny zapisany skład.',
   'mySquad.connectEsmBtn': 'Połącz w profilu',
   'mySquad.emptySavedTitle': 'Brak zapisanego składu do podglądu',
-  'mySquad.emptySavedDesc': 'Połącz konto ESM w profilu albo zapisz własną ósemkę skoczków w widoku sesji, weekendu lub porównywarki.',
+  'mySquad.emptySavedDesc':
+    'Połącz konto ESM w profilu albo zapisz własną ósemkę skoczków w widoku sesji, weekendu lub porównywarki.',
   'mySquad.goToSessions': 'Przejdź do wyników',
   'mySquad.goToStats': 'Otwórz porównywarkę',
   'mySquad.kpiSquadValue': 'Wartość składu',
@@ -189,7 +193,8 @@ export const pl = {
   'mySquad.ctaWeekendTable': 'Tabela weekendowa',
   'mySquad.ctaCompare': 'Porównywarka',
   'mySquad.rosterTitle': 'Twoja ósemka',
-  'mySquad.rosterSub': 'Podział na podstawową czwórkę i rezerwowych z ostatnimi wynikami, formą i statusem gotowości.',
+  'mySquad.rosterSub':
+    'Podział na podstawową czwórkę i rezerwowych z ostatnimi wynikami, formą i statusem gotowości.',
   'mySquad.viewHill': 'Skocznia',
   'mySquad.viewList': 'Lista',
   'mySquad.arenaAria': 'Widok składu na skoczni',
@@ -212,7 +217,7 @@ export const pl = {
   'mySquad.badgeValueTitle': 'Wysoka forma względem aktualnej wyceny',
   'mySquad.exportPngBtn': 'Udostępnij PNG',
   'mySquad.exportPngDownload': 'Pobierz PNG',
-  'mySquad.exportPngTitle': 'Wyeksportuj grafikę składu (np. na Messenger)',
+  'mySquad.exportPngTitle': 'Udostępnij skład',
   'mySquad.exportingPng': 'Generowanie...',
   'mySquad.exportPngSuccess': 'Grafika składu gotowa!',
   'mySquad.exportPngError': 'Nie udało się wygenerować grafiki składu.',
@@ -229,10 +234,12 @@ export const pl = {
   'mySquad.toggleExpand': 'Rozwiń',
   // Sugerowana optymalna 4-ka
   'mySquad.optimalTitle': 'Sugerowana optymalna 4-ka',
-  'mySquad.optimalSub': 'Heurystyka: forma z ostatnich 5 konkursów, wykluczenie kontuzji{hillNote}.',
+  'mySquad.optimalSub':
+    'Heurystyka: forma z ostatnich 5 konkursów, wykluczenie kontuzji{hillNote}.',
   'mySquad.optimalHillNote': ' + zgodność ze skocznią {hill}',
   'mySquad.optimalOkTitle': 'Twoja podstawowa 4-ka wygląda optymalnie',
-  'mySquad.optimalOkDesc': 'Obecni podstawowi skoczkowie mają najwyższy wskaźnik gotowości i formy w Twojej ósemce.',
+  'mySquad.optimalOkDesc':
+    'Obecni podstawowi skoczkowie mają najwyższy wskaźnik gotowości i formy w Twojej ósemce.',
   'mySquad.optimalSwapTitle': 'Warto rozważyć rotację z ławki',
   'mySquad.optimalSwapAction': 'Wstaw {inName} za {outName}',
   'mySquad.optimalSwapReasonInjured': 'wykluczenie z powodu kontuzji / niedostępności',
@@ -262,11 +269,14 @@ export const pl = {
   'mySquad.transferCompareLink': 'Porównaj w porównywarce',
   // Historia składu kolejka po kolejce
   'mySquad.historyTitle': 'Historia mojego składu',
-  'mySquad.historySub': 'Suma punktów PŚ z konkursów głównych weekend po weekendzie w bieżącym sezonie.',
-  'mySquad.historyDisclaimer': 'Uwaga: punkty dla historycznych weekendów są przeliczane dla Twojego aktualnego składu (nie zapisujemy historycznych okienek transferowych).',
+  'mySquad.historySub':
+    'Suma punktów PŚ z konkursów głównych weekend po weekendzie w bieżącym sezonie.',
+  'mySquad.historyDisclaimer':
+    'Uwaga: punkty dla historycznych weekendów są przeliczane dla Twojego aktualnego składu (nie zapisujemy historycznych okienek transferowych).',
   'mySquad.historyLegendStarters': 'Podstawowa 4-ka',
   'mySquad.historyLegendAll': 'Cała 8-ka',
-  'mySquad.historyNoData': 'Brak zakończonych weekendów PŚ w bieżącym sezonie do wygenerowania wykresu.',
+  'mySquad.historyNoData':
+    'Brak zakończonych weekendów PŚ w bieżącym sezonie do wygenerowania wykresu.',
   'mySquad.historyAvgLabel': 'Śr. / weekend',
   'mySquad.historyBestLabel': 'Najlepszy weekend',
   'mySquad.historyTotalLabel': 'Łącznie w sezonie',
@@ -282,6 +292,12 @@ export const pl = {
   'mySquad.tournamentTcs': 'TCS',
   'mySquad.tournamentRawAir': 'Raw Air',
   'mySquad.tournamentPlanica': 'Planica 7',
+  'mySquad.transferSellTitle': 'Sprzedaż',
+  'mySquad.transferBuyTitle': 'Kupno',
+  'mySquad.transferSellHint': 'Wybierz skoczka ze składu, aby dobrać zamienniki:',
+  'mySquad.transferBuyFor': 'Zamienniki dla: {name}',
+  'mySquad.transferReasonSuspended': 'Czerwona kartka / zawieszony',
+  'mySquad.transferNoBuyForTarget': 'Brak aktywnych zamienników w zbliżonej cenie.',
   'nav.bottomNavAria': 'Nawigacja główna',
   'nav.login': 'Zaloguj się',
   'nav.loginMobile': '🚀 Zaloguj się na konto',
@@ -308,7 +324,8 @@ export const pl = {
 
   // === MODALE LOGOWANIA / SUPPORT / PWA / ROUTER ===
   'auth.modalTitle': 'Logowanie do FantaSKI',
-  'auth.modalSub': 'Zaloguj się, aby uzyskać dostęp do pełnych klasyfikacji i narzędzi analitycznych.',
+  'auth.modalSub':
+    'Zaloguj się, aby uzyskać dostęp do pełnych klasyfikacji i narzędzi analitycznych.',
   'auth.googleLabel': 'Logowanie kontem Google',
   'auth.googleFastLabel': 'Szybkie logowanie kontem Google',
   'auth.googleHint': 'Bezpieczne logowanie OAuth 2.0 przez konto Google',
@@ -321,8 +338,10 @@ export const pl = {
   'auth.loggingIn': 'Logowanie...',
   'auth.submitBtn': 'Zaloguj się',
   'auth.plansTitle': 'Dostępne plany FantaSKI:',
-  'auth.planFreeDesc': 'Bazy FIS, klasyfikacje generalne, Porównywarka (max 2 skoczków i 10 skoków) oraz 1 liga Drafta.',
-  'auth.planProDesc': 'Nielimitowana Porównywarka & ESM, nieograniczone ligi Drafta, wyceny Fantasy oraz Prognozy AI.',
+  'auth.planFreeDesc':
+    'Bazy FIS, klasyfikacje generalne, Porównywarka (max 2 skoczków i 10 skoków) oraz 1 liga Drafta.',
+  'auth.planProDesc':
+    'Nielimitowana Porównywarka & ESM, nieograniczone ligi Drafta, wyceny Fantasy oraz Prognozy AI.',
   'auth.freeBadge': 'DARMOWE (po zalogowaniu)',
   'auth.loginError': 'Błąd logowania testowego',
   'auth.googleError': 'Błąd logowania przez Google',
@@ -330,7 +349,8 @@ export const pl = {
   'notice.contactAdmin': '✨ Skontaktuj się z administratorem',
   'support.badge': 'KONTAKT Z ADMINISTRATOREM',
   'support.title': 'Napisz wiadomość',
-  'support.desc': 'Twoje zapytanie trafi prosto do panelu administratora. Gdy admin odpisze, dostaniesz powiadomienie tutaj w aplikacji.',
+  'support.desc':
+    'Twoje zapytanie trafi prosto do panelu administratora. Gdy admin odpisze, dostaniesz powiadomienie tutaj w aplikacji.',
   'support.sent': '✅ Wiadomość została wysłana do administratora!',
   'support.goMessages': '💬 Przejdź do moich wiadomości',
   'support.ph': 'Opisz krótko pytanie lub poproś o aktywację dostępu...',
@@ -343,41 +363,54 @@ export const pl = {
   'pwa.iosIntro': 'W przeglądarce Safari (iPhone / iPad) dodasz aplikację w 2 krokach:',
   'pwa.iosStep1': 'Dotknij ikony Udostępnij (kwadrat ze strzałką w górę na dole ekranu).',
   'pwa.iosStep2': 'Wybierz opcję „Do ekranu głównego” i zatwierdź przyciskiem Dodaj.',
-  'pwa.otherIntro': 'Dodaj ikonę FantaSKI bezpośrednio do pulpitu telefonu bez pobierania ze sklepu:',
+  'pwa.otherIntro':
+    'Dodaj ikonę FantaSKI bezpośrednio do pulpitu telefonu bez pobierania ze sklepu:',
   'pwa.otherStep1': 'Otwórz menu przeglądarki (ikona ⋮ w prawym górnym rogu).',
   'pwa.otherStep2': 'Wybierz „Zainstaluj aplikację” lub „Dodaj do ekranu głównego”.',
   'pwa.gotIt': 'Rozumiem',
   'router.noAccess': 'Brak dostępu',
-  'router.noAccessMsg': 'Ta sekcja administracyjna jest zastrzeżona. Skontaktuj się z administratorem serwisu.',
+  'router.noAccessMsg':
+    'Ta sekcja administracyjna jest zastrzeżona. Skontaktuj się z administratorem serwisu.',
   'router.blockedBadge': 'ZABLOKOWANE',
   'router.loginReqTitle': 'Wymagane darmowe logowanie',
-  'router.loginReqMsg': 'Zaloguj się bezpłatnie kontem Google, aby korzystać z porównywarki skoczków i lig Drafta.',
+  'router.loginReqMsg':
+    'Zaloguj się bezpłatnie kontem Google, aby korzystać z porównywarki skoczków i lig Drafta.',
   'router.loginReqBadge': 'ZALOGUJ SIĘ',
   'router.proLoginTitle': 'Wymagane logowanie',
-  'router.proLoginMsg': 'Dostęp do modułu przewidywań AI wymaga zalogowania i aktywnego pakietu PRO.',
+  'router.proLoginMsg':
+    'Dostęp do modułu przewidywań AI wymaga zalogowania i aktywnego pakietu PRO.',
   'router.proReqTitle': 'Wymagany pakiet FantaSKI PRO',
-  'router.proReqMsg': 'Prognozy wyników i modele sztucznej inteligencji (AI) są dostępne wyłącznie w ramach pakietu FantaSKI PRO. Skontaktuj się z administratorem serwisu, aby aktywować pakiet.',
+  'router.proReqMsg':
+    'Prognozy wyników i modele sztucznej inteligencji (AI) są dostępne wyłącznie w ramach pakietu FantaSKI PRO. Skontaktuj się z administratorem serwisu, aby aktywować pakiet.',
 
   // === LOGIN VIEW ===
   'login.badge': 'SEZON ZIMOWY 2026/27',
-  'login.subtitle': 'Twoje centrum skoków narciarskich: wyniki FIS, porównywarka skoczków, ligi Drafta oraz prognozy AI na zawody.',
+  'login.subtitle':
+    'Twoje centrum skoków narciarskich: wyniki FIS, porównywarka skoczków, ligi Drafta oraz prognozy AI na zawody.',
   'login.cardTitle': 'Zaloguj się do FantaSKI',
   'login.cardSub': 'Szybki dostęp przez konto Google — bez haseł i zbędnych formularzy.',
   'login.devTitle': 'Logowanie testowe (Dev)',
   'login.devBtn': 'Zaloguj się',
   'login.guestHint': 'Przeglądaj jako gość:',
   'login.featDraftTitle': 'Ligi Drafta',
-  'login.featDraftDesc': 'Załóż własną ligę lub dołącz 8-znakowym kodem od znajomych i zbieraj punkty w trakcie sezonu (1 liga za darmo, bez limitu w PRO).',
+  'login.featDraftDesc':
+    'Załóż własną ligę lub dołącz 8-znakowym kodem od znajomych i zbieraj punkty w trakcie sezonu (1 liga za darmo, bez limitu w PRO).',
   'login.featStatsTitle': 'Porównywarka Skoczków & ESM',
-  'login.featStatsDesc': 'Zestawiaj formę i serie skoków (do 2 skoczków i 10 prób za darmo, bez limitu oraz ze składami znajomych ESM w PRO).',
+  'login.featStatsDesc':
+    'Zestawiaj formę i serie skoków (do 2 skoczków i 10 prób za darmo, bez limitu oraz ze składami znajomych ESM w PRO).',
   'login.featDbTitle': 'Baza FIS & Kalendarz PŚ',
-  'login.featDbDesc': 'Kompletne wyniki treningów, kwalifikacji, konkursów, profile skoczni oraz klasyfikacje generalne FIS.',
+  'login.featDbDesc':
+    'Kompletne wyniki treningów, kwalifikacji, konkursów, profile skoczni oraz klasyfikacje generalne FIS.',
   'login.featAiTitle': 'Prognozy AI (PRO)',
-  'login.featAiDesc': 'Sieć neuronowa, 300 symulacji Monte Carlo, prognoza wiatru oraz wyceny Fantasy przed każdym konkursem.',
+  'login.featAiDesc':
+    'Sieć neuronowa, 300 symulacji Monte Carlo, prognoza wiatru oraz wyceny Fantasy przed każdym konkursem.',
   'login.expiredTitle': 'Wylogowano automatycznie',
-  'login.expiredDesc': 'Twoja sesja wygasła po upływie czasu ważności tokenu. Zaloguj się ponownie, aby kontynuować.',
-  'login.freeSmall': '1 liga Drafta (tworzenie lub dołączenie), Porównywarka (max 2 skoczków / 10 skoków), Bazy i Klasyfikacje FIS.',
-  'login.proSmall': 'Nielimitowane ligi Drafta, pełna Porównywarka + składy ESM, wyceny oraz Prognozy AI.',
+  'login.expiredDesc':
+    'Twoja sesja wygasła po upływie czasu ważności tokenu. Zaloguj się ponownie, aby kontynuować.',
+  'login.freeSmall':
+    '1 liga Drafta (tworzenie lub dołączenie), Porównywarka (max 2 skoczków / 10 skoków), Bazy i Klasyfikacje FIS.',
+  'login.proSmall':
+    'Nielimitowane ligi Drafta, pełna Porównywarka + składy ESM, wyceny oraz Prognozy AI.',
 
   // === DASHBOARD ===
   'dash.loading': 'Przygotowujemy Twój pulpit FantaSKI...',
@@ -465,7 +498,8 @@ export const pl = {
   'profile.avatarPreviewAlt': 'Podgląd awatara',
   'profile.avatarRandom': '🎲 Losuj inny awatar',
   'profile.avatarDefault': '🔄 Domyślny',
-  'profile.avatarHintGen': 'Wygenerowane awatary są unikalne i zapisują się w Twoim profilu bez obciążania pamięci.',
+  'profile.avatarHintGen':
+    'Wygenerowane awatary są unikalne i zapisują się w Twoim profilu bez obciążania pamięci.',
   'profile.uploadClick': 'Kliknij tutaj, aby wybrać zdjęcie z komputera',
   'profile.uploadTypes': 'Obsługiwane formaty: PNG, JPG, WebP (automatyczna kompresja)',
   'profile.urlLabel': 'Adres URL obrazka:',
@@ -476,9 +510,12 @@ export const pl = {
   'profile.resetChanges': '✕ Przywróć poprzednie',
   'profile.planTitle': '💎 Twój Pakiet i Możliwości',
   'profile.planSub': 'Szczegóły aktywnego konta w FantaSKI.',
-  'profile.roleAdminDesc': 'Pełny dostęp techniczny: scrapowanie danych FIS, kwarantanna wyników, zarządzanie rolami użytkowników i trenowanie modeli AI.',
-  'profile.roleProDesc': 'Pełny pakiet analityczny: nielimitowana porównywarka, wszystkie składy ESM znajomych, nielimitowane ligi Drafta oraz prognozy AI.',
-  'profile.roleFreeDesc': 'Darmowy dostęp po zalogowaniu: bazy i klasyfikacje FIS, 1 liga Drafta, porównywarka (max 2 skoczków i 10 skoków).',
+  'profile.roleAdminDesc':
+    'Pełny dostęp techniczny: scrapowanie danych FIS, kwarantanna wyników, zarządzanie rolami użytkowników i trenowanie modeli AI.',
+  'profile.roleProDesc':
+    'Pełny pakiet analityczny: nielimitowana porównywarka, wszystkie składy ESM znajomych, nielimitowane ligi Drafta oraz prognozy AI.',
+  'profile.roleFreeDesc':
+    'Darmowy dostęp po zalogowaniu: bazy i klasyfikacje FIS, 1 liga Drafta, porównywarka (max 2 skoczków i 10 skoków).',
   'profile.modulesTitle': 'Dostępne moduły:',
   'profile.modDb': '✓ Baza skoczków, sesji, skoczni i klasyfikacje FIS',
   'profile.modStats': 'Porównywarka zawodników (Panel Statystyczny)',
@@ -486,12 +523,15 @@ export const pl = {
   'profile.modPred': 'Prognozy AI (Sieć Neuronowa & Symulacje Wiatru)',
   'profile.modAdmin': '✓ Panel Zarządzania Bazy & Scrapowanie wyników FIS',
   'profile.esmTitle': '🏆 esmManager — Skład i Znajomi',
-  'profile.esmSub': 'Twój skład z bieżącego sezonu oraz zaakceptowani znajomi z FantaSKI automatycznie zasilają Porównywarkę Pakietów w wynikach konkursów.',
+  'profile.esmSub':
+    'Twój skład z bieżącego sezonu oraz zaakceptowani znajomi z FantaSKI automatycznie zasilają Porównywarkę Pakietów w wynikach konkursów.',
   'profile.esmSyncBtn': '🔄 Odśwież składy',
   'profile.esmSyncing': 'Synchronizacja...',
   'profile.esmNotLinked': 'Konto nie jest jeszcze przypisane do drużyny esmManager.',
-  'profile.esmNotLinkedP1': 'Ze względów bezpieczeństwa powiązanie Twojego konta FantaSKI z ID drużyny w esmManager wykonuje wyłącznie Administrator w Panelu Admina.',
-  'profile.esmNotLinkedP2': 'Gdy Administrator doda Twoje ID drużyny, w tym miejscu automatycznie pojawi się status synchronizacji oraz Twój skład.',
+  'profile.esmNotLinkedP1':
+    'Ze względów bezpieczeństwa powiązanie Twojego konta FantaSKI z ID drużyny w esmManager wykonuje wyłącznie Administrator w Panelu Admina.',
+  'profile.esmNotLinkedP2':
+    'Gdy Administrator doda Twoje ID drużyny, w tym miejscu automatycznie pojawi się status synchronizacji oraz Twój skład.',
   'profile.esmMyTeam': '⛷️ Mój Skład',
   'profile.esmTeamId': 'ID Drużyny',
   'profile.esmLastSync': 'Ostatnia synchronizacja',
@@ -499,7 +539,8 @@ export const pl = {
   'profile.esmStartersHeading': '⭐ Podstawowy skład ({count})',
   'profile.esmBenchHeading': '🪑 Ławka rezerwowych ({count})',
   'profile.esmFriendsTitle': '👥 Znajomi z esmManager',
-  'profile.esmFriendsSub': 'Zaproś innych graczy FantaSKI z podpiętą drużyną ESM. Po akceptacji zaproszenia ich aktualne składy pojawią się automatycznie w Porównywarce Pakietów.',
+  'profile.esmFriendsSub':
+    'Zaproś innych graczy FantaSKI z podpiętą drużyną ESM. Po akceptacji zaproszenia ich aktualne składy pojawią się automatycznie w Porównywarce Pakietów.',
   'profile.esmIncoming': '📩 Oczekujące zaproszenia ({count})',
   'profile.esmOutgoing': '📤 Wysłane zaproszenia ({count})',
   'profile.esmAcceptedFriends': '🤝 Zaakceptowani znajomi ({count})',
@@ -512,18 +553,22 @@ export const pl = {
   'profile.esmFindTitle': '🔍 Znajdź znajomych w FantaSKI',
   'profile.esmFindPh': 'Szukaj po nazwie gracza lub nazwie drużyny ESM...',
   'profile.esmFindBtn': 'Szukaj',
-  'profile.esmSearchEmpty': 'Brak innych graczy FantaSKI z przypisaną drużyną ESM dla tego wyszukiwania.',
+  'profile.esmSearchEmpty':
+    'Brak innych graczy FantaSKI z przypisaną drużyną ESM dla tego wyszukiwania.',
   'profile.esmFriendPill': '✓ Znajomy',
   'profile.esmSentPill': '⏳ Wysłano (Anuluj)',
   'profile.esmSendInvite': '+ Wyślij zaproszenie',
   'profile.notifTitle': '🔔 Historia powiadomień ({count})',
-  'profile.notifSub': 'Pełne archiwum powiadomień o Drafcie i ligach. Po kliknięciu powiadomienie znika z dzwoneczka na górze, ale pozostaje tutaj na stałe.',
+  'profile.notifSub':
+    'Pełne archiwum powiadomień o Drafcie i ligach. Po kliknięciu powiadomienie znika z dzwoneczka na górze, ale pozostaje tutaj na stałe.',
   'profile.notifEmpty': 'Brak zapisanych powiadomień.',
   'profile.notifOpen': 'Otwórz →',
   'profile.msgTitle': '💬 Wiadomości do Administratora',
-  'profile.msgSub': 'Zadaj pytanie o pakiet PRO, integrację ESM lub zgłoś problem — odpowiedź pojawi się tutaj i w dzwoneczku.',
+  'profile.msgSub':
+    'Zadaj pytanie o pakiet PRO, integrację ESM lub zgłoś problem — odpowiedź pojawi się tutaj i w dzwoneczku.',
   'profile.msgLoading': 'Ładowanie rozmowy...',
-  'profile.msgEmpty': 'Nie wysłałeś jeszcze żadnej wiadomości. Napisz poniżej, aby rozpocząć rozmowę z administratorem.',
+  'profile.msgEmpty':
+    'Nie wysłałeś jeszcze żadnej wiadomości. Napisz poniżej, aby rozpocząć rozmowę z administratorem.',
   'profile.msgSenderAdmin': '🛡️ Administrator',
   'profile.msgSenderYou': '👤 Ty',
   'profile.msgPh': 'Napisz wiadomość do administratora...',
@@ -629,7 +674,8 @@ export const pl = {
   'athleteDetail.priceHistory.loading': 'Ładowanie historii cen...',
   'athleteDetail.priceHistory.error': 'Nie udało się pobrać historii cen.',
   'athleteDetail.priceHistory.emptyTitle': 'Historia cen dopiero się gromadzi',
-  'athleteDetail.priceHistory.emptyDesc': 'Zapisujemy wyceny od momentu włączenia monitorowania cen (wcześniejsze wyceny nie były archiwizowane).',
+  'athleteDetail.priceHistory.emptyDesc':
+    'Zapisujemy wyceny od momentu włączenia monitorowania cen (wcześniejsze wyceny nie były archiwizowane).',
   'athleteDetail.priceHistory.statStart': 'Start',
   'athleteDetail.priceHistory.statMin': 'Min',
   'athleteDetail.priceHistory.statMax': 'Max',
@@ -720,7 +766,8 @@ export const pl = {
   'sessionDetail.squadNamePh': 'Nazwa składu (np. Skład A)...',
   'sessionDetail.saveAsSquad': '💾 Zapisz jako skład',
   'sessionDetail.drawerTitle': '📊 Porównanie składów w tym konkursie ({place})',
-  'sessionDetail.drawerSub': 'Twój skład ESM, składy znajomych oraz zapisane zestawy w jednym miejscu.',
+  'sessionDetail.drawerSub':
+    'Twój skład ESM, składy znajomych oraz zapisane zestawy w jednym miejscu.',
   'sessionDetail.scopeTitle': 'Zakres zawodników w kartach esmManager',
   'sessionDetail.starters4': 'Podst. 4',
   'sessionDetail.all8': 'Cały 8',
@@ -728,7 +775,8 @@ export const pl = {
   'sessionDetail.refreshSession': 'Odśwież sesję',
   'sessionDetail.refreshSessionOk': 'Sesja została zaktualizowana z FIS.',
   'sessionDetail.refreshSessionErr': 'Nie udało się odświeżyć sesji z FIS.',
-  'sessionDetail.awaitingBanner': '⏳ Oczekujemy na wyniki tej sesji. Po zakończeniu lub publikacji wyników kliknij „Odśwież sesję”.',
+  'sessionDetail.awaitingBanner':
+    '⏳ Oczekujemy na wyniki tej sesji. Po zakończeniu lub publikacji wyników kliknij „Odśwież sesję”.',
   'sessionDetail.showInTable': 'Pokaż w tabeli',
   'sessionDetail.showInTableTitle': 'Zaznacz tych skoczków w tabeli poniżej',
   'sessionDetail.delSquadTitle': 'Usuń zapisany skład',
@@ -746,12 +794,14 @@ export const pl = {
   'sessionDetail.selectOneAlert': 'Zaznacz przynajmniej jednego zawodnika!',
 
   // === HILLS ===
-  'hills.desc': 'Podział wg Miejscowości, Rodzajów skoczni oraz Historii wersji (modernizacje punktów K i HS, oficjalne rekordy).',
+  'hills.desc':
+    'Podział wg Miejscowości, Rodzajów skoczni oraz Historii wersji (modernizacje punktów K i HS, oficjalne rekordy).',
   'hills.addBtn': '+ Dodaj nową skocznię / wersję',
   'hills.statComplexes': 'Miejscowości / Kompleksy',
   'hills.statTypes': 'Rodzaje obiektów',
   'hills.statVersions': 'Wersje historyczne',
-  'hills.searchPh': 'Szukaj po miejscowości, kodzie kraju lub rekordziście (np. Zakopane, POL, Planica)...',
+  'hills.searchPh':
+    'Szukaj po miejscowości, kodzie kraju lub rekordziście (np. Zakopane, POL, Planica)...',
   'hills.filterAll': 'Wszystkie',
   'hills.filterFlying': '🦅 Mamucie',
   'hills.filterLarge': '🏔️ Duże',
@@ -792,7 +842,8 @@ export const pl = {
   'hills.modalAddTitle': 'Dodaj nową skocznię / wersję',
   'hills.modalAddSub': 'Wprowadź parametry obiektu lub nowej wersji modernizacyjnej skoczni.',
   'hills.modalEditTitle': 'Edytuj wersję skoczni',
-  'hills.modalEditSub': 'Modyfikacja parametrów technicznych i statusu aktualności skoczni w MongoDB.',
+  'hills.modalEditSub':
+    'Modyfikacja parametrów technicznych i statusu aktualności skoczni w MongoDB.',
   'hills.labelPlaceReq': 'Miejscowość / Kompleks *',
   'hills.phPlace': 'np. Zakopane',
   'hills.labelCountryReq': 'Kod kraju (IOC 3 litery) *',
@@ -817,17 +868,20 @@ export const pl = {
   'standings.filterPh': 'Wpisz nazwisko lub kraj...',
   'standings.thStarts': 'Starty',
   'standings.emptyTitle': 'Brak danych o klasyfikacji dla wybranego roku oraz kategorii.',
-  'standings.emptyHint': 'Upewnij się, że sesje dla kategorii {cat} w sezonie {season} zostały pobrane.',
+  'standings.emptyHint':
+    'Upewnij się, że sesje dla kategorii {cat} w sezonie {season} zostały pobrane.',
 
   // === STATS / SEARCH / RESULTS / ANALYTICS ===
   'search.freePlanLabel': 'Standardowy dostęp',
-  'search.freeBanner': 'ℹ️ Możesz porównywać do 2 zawodników i maksymalnie 10 ostatnich skoków. Szczegóły uprawnień konta znajdziesz w Profilu.',
+  'search.freeBanner':
+    'ℹ️ Możesz porównywać do 2 zawodników i maksymalnie 10 ostatnich skoków. Szczegóły uprawnień konta znajdziesz w Profilu.',
   'search.pricesUpdatedAt': 'Ceny zaktualizowane: {date}',
   'search.tabRanking': '📊 Ranking opłacalności',
   'search.tabChart': '📈 Wykres Cena vs Pozycja',
   'search.tabDetails': '📋 Szczegóły skoków',
   'search.emptyTitle': 'Brak wyników dla wybranych kryteriów',
-  'search.emptyDesc': 'Baza danych nie odnalazła skoków dla wskazanych filtrów. Możliwe, że wybrani skoczkowie nie startowali w wytypowanych zawodach lub ustawiono zbyt wąskie kryteria.',
+  'search.emptyDesc':
+    'Baza danych nie odnalazła skoków dla wskazanych filtrów. Możliwe, że wybrani skoczkowie nie startowali w wytypowanych zawodach lub ustawiono zbyt wąskie kryteria.',
   'search.resetWc': '🏆 Pokaż cały Puchar Świata',
   'search.resetCriteria': '🔄 Zresetuj kryteria wyszukiwania',
   'searchForm.title': 'Porównywarka i statystyki',
@@ -845,10 +899,13 @@ export const pl = {
   'searchForm.presetRecent5': 'Ostatnie 5 prób',
   'searchForm.priceMode': 'Analiza cen',
   'searchForm.priceModeLocked': 'Analiza cen',
-  'searchForm.priceModeTitle': 'Włącza filtrowanie po cenie z Fantasy i pobiera automatycznie wszystkich zawodników z przedziału.',
-  'searchForm.priceModeLockedTitle': 'Ta funkcja wymaga rozszerzonego dostępu — szczegóły w Profilu.',
+  'searchForm.priceModeTitle':
+    'Włącza filtrowanie po cenie z Fantasy i pobiera automatycznie wszystkich zawodników z przedziału.',
+  'searchForm.priceModeLockedTitle':
+    'Ta funkcja wymaga rozszerzonego dostępu — szczegóły w Profilu.',
   'searchForm.priceLockedNoticeTitle': 'Analiza cen niedostępna',
-  'searchForm.priceLockedNoticeMsg': 'Ta funkcja wymaga rozszerzonego dostępu do danych cenowych. Szczegóły swojego konta znajdziesz w sekcji Profil.',
+  'searchForm.priceLockedNoticeMsg':
+    'Ta funkcja wymaga rozszerzonego dostępu do danych cenowych. Szczegóły swojego konta znajdziesz w sekcji Profil.',
   'searchForm.priceLockedNoticeBadge': 'DOSTĘP ROZSZERZONY',
   'searchForm.pricePresetsLabel': 'Półki cenowe:',
   'searchForm.pricePresetBudget': 'Budżet',
@@ -886,10 +943,13 @@ export const pl = {
   'results.optionsBtn': 'Opcje ▼',
   'results.topNLabel': 'Wyróżnij miejsca do (Top X)',
   'results.hideEmpty': 'Ukryj skoczków bez skoków',
-  'results.hideEmptyTitle': 'Odznacza i ukrywa kolumny skoczków, którzy nie posiadają żadnych danych w wyszukanych zawodach.',
+  'results.hideEmptyTitle':
+    'Odznacza i ukrywa kolumny skoczków, którzy nie posiadają żadnych danych w wyszukanych zawodach.',
   'results.onlyCommon': 'Wyświetlaj tylko wspólne zawody',
-  'results.onlyCommonTitle': 'Pokaże tylko te serie, w których wszyscy aktualnie widoczni zawodnicy oddali skok',
-  'results.desktopHint': '💻 Na większym ekranie (komputerze) zobaczysz pełną macierz porównawczą w jednej tabeli.',
+  'results.onlyCommonTitle':
+    'Pokaże tylko te serie, w których wszyscy aktualnie widoczni zawodnicy oddali skok',
+  'results.desktopHint':
+    '💻 Na większym ekranie (komputerze) zobaczysz pełną macierz porównawczą w jednej tabeli.',
   'results.rowsLabel': 'Wiersze (Zawody):',
   'results.colsLabel': 'Kolumny (Skoczkowie):',
   'results.of': 'z',
@@ -904,19 +964,25 @@ export const pl = {
   'results.mobileNoJump': 'Brak startu w tej serii',
   'results.fullScreenTitle': 'Cały ekran',
   'results.emptyAfterFilter1': 'Brak zawodów spełniających kryteria filtrów widoku.',
-  'results.emptyAfterFilter2': 'Wybrani skoczkowie mogli nie startować razem w tej samej serii lub włączono filtr wspólnych zawodów.',
+  'results.emptyAfterFilter2':
+    'Wybrani skoczkowie mogli nie startować razem w tej samej serii lub włączono filtr wspólnych zawodów.',
   'results.disableOnlyCommon': '✕ Wyłącz filtr "Tylko wspólne zawody"',
   'analytics.title': '📊 Panel Analityczno-Statystyczny Zawodników',
-  'analytics.sub': 'Obiektywne zestawienie matematyczne dla wybranego zakresu zawodów: średnie, mediany, skuteczność punktowa, stabilność odległości i profile obiektów.',
+  'analytics.sub':
+    'Obiektywne zestawienie matematyczne dla wybranego zakresu zawodów: średnie, mediany, skuteczność punktowa, stabilność odległości i profile obiektów.',
   'analytics.leadEff': '💎 NAJWYŻSZA EFEKTYWNOŚĆ',
-  'analytics.leadEffHint': 'Najwyższy stosunek zdobywanych punktów do ceny (wymóg: min. 1 pkt i 2 skoki).',
+  'analytics.leadEffHint':
+    'Najwyższy stosunek zdobywanych punktów do ceny (wymóg: min. 1 pkt i 2 skoki).',
   'analytics.leadReg': '🎯 REGULARNOŚĆ TOP 30',
   'analytics.leadRegVal': '% awansów',
-  'analytics.leadRegHint': 'Najwyższy odsetek awansów do serii finałowej (Top 30) w analizowanym okresie.',
+  'analytics.leadRegHint':
+    'Najwyższy odsetek awansów do serii finałowej (Top 30) w analizowanym okresie.',
   'analytics.leadPodium': '🏆 CZOŁÓWKA & PODIUM',
-  'analytics.leadPodiumHint': 'Największa częstotliwość finiszów na podium lub w pierwszej dziesiątce.',
+  'analytics.leadPodiumHint':
+    'Największa częstotliwość finiszów na podium lub w pierwszej dziesiątce.',
   'analytics.leadVar': '📐 NAJWYŻSZA POWTARZALNOŚĆ',
-  'analytics.leadVarHint': 'Minimalne odchylenie standardowe miejsc – najbardziej powtarzalne skoki bez wahań.',
+  'analytics.leadVarHint':
+    'Minimalne odchylenie standardowe miejsc – najbardziej powtarzalne skoki bez wahań.',
   'analytics.searchPh': 'Filtruj po nazwisku skoczka...',
   'analytics.onlyPriced': '💰 Tylko z wyceną',
   'analytics.onlyScoring': '🎯 Tylko punktujący (Top 30)',
@@ -953,7 +1019,8 @@ export const pl = {
   // === PREDICTIONS ===
   'pred.loadingInit': 'Pobieranie najbliższego konkursu i listy startowej...',
   'pred.heroBadge': 'PROGNOZY AI NA KONKURS',
-  'pred.heroDesc': 'Sztuczna inteligencja ocenia aktualną formę skoczków, wyniki na wybranej skoczni, pogodę i powtarzalność skoków, aby oszacować szanse w nadchodzącym konkursie.',
+  'pred.heroDesc':
+    'Sztuczna inteligencja ocenia aktualną formę skoczków, wyniki na wybranej skoczni, pogodę i powtarzalność skoków, aby oszacować szanse w nadchodzącym konkursie.',
   'pred.howItWorksShow': 'ℹ️ Jak działają prognozy AI?',
   'pred.howItWorksHide': '▲ Ukryj szczegóły modelu AI',
   'pred.metaHistory': 'Historia nauki AI:',
@@ -1006,7 +1073,8 @@ export const pl = {
   'pred.mobileStab': 'Stabilność:',
 
   // === DRAFT ===
-  'draft.subtitle': 'Twórz ligi drafta (3–8 skoczków w drużynie), zapraszaj innych graczy po nazwie i rywalizuj o sumę punktów klasyfikacji generalnej sezonu.',
+  'draft.subtitle':
+    'Twórz ligi drafta (3–8 skoczków w drużynie), zapraszaj innych graczy po nazwie i rywalizuj o sumę punktów klasyfikacji generalnej sezonu.',
   'draft.proPill': '👑 PRO: Nielimitowane ligi',
   'draft.freePill': '🆓 Darmowe: {count}/1 liga',
   'draft.joinBtn': '🔑 Dołącz do ligi',
@@ -1014,10 +1082,12 @@ export const pl = {
   'draft.createBtn': '+ Nowa liga drafta',
   'draft.closeCreateBtn': '✕ Zamknij kreator',
   'draft.joinTitle': '🔑 Dołącz do ligi po kodzie',
-  'draft.joinSub': 'Wpisz 8-znakowy kod zaproszenia otrzymany od założyciela ligi (liga musi znajdować się w fazie Lobby).',
+  'draft.joinSub':
+    'Wpisz 8-znakowy kod zaproszenia otrzymany od założyciela ligi (liga musi znajdować się w fazie Lobby).',
   'draft.joinConfirm': '✅ Dołącz do ligi',
   'draft.createTitle': '➕ Utwórz nową ligę drafta',
-  'draft.createSub': 'Skonfiguruj turniej, liczbę zawodników (3–8) oraz wybierz od którego konkursu liczymy punkty.',
+  'draft.createSub':
+    'Skonfiguruj turniej, liczbę zawodników (3–8) oraz wybierz od którego konkursu liczymy punkty.',
   'draft.leagueName': 'Nazwa ligi',
   'draft.leagueNamePh': 'np. Ekipa PŚ 2027',
   'draft.tournament': 'Turniej (rodzaj punktów)',
@@ -1033,7 +1103,8 @@ export const pl = {
   'draft.createSubmit': '✓ Utwórz ligę (Lobby)',
   'draft.creating': 'Tworzenie...',
   'draft.myLeaguesTitle': 'Moje Ligi',
-  'draft.noLeagues': 'Nie uczestniczysz jeszcze w żadnej lidze. Utwórz nową ligę lub poczekaj na zaproszenie od znajomego!',
+  'draft.noLeagues':
+    'Nie uczestniczysz jeszcze w żadnej lidze. Utwórz nową ligę lub poczekaj na zaproszenie od znajomego!',
   'draft.selectOrCreateTitle': 'Wybierz lub utwórz ligę drafta',
   'draft.selectOrCreateSub': 'Zaproś innych graczy, skonfiguruj turniej i wystartuj Draft.',
   'draft.acceptInvite': '✓ Akceptuj udział',
@@ -1069,7 +1140,8 @@ export const pl = {
   'admin.tabNeural': 'Sieć neuronowa',
   'admin.tabMessages': 'Wiadomości',
   'admin.scraperTitle': 'Pobierz Wyniki Konkursów z FIS',
-  'admin.scraperSub': 'Pobieranie oficjalnych wyników konkursowych oraz kwalifikacji do bazy danych.',
+  'admin.scraperSub':
+    'Pobieranie oficjalnych wyników konkursowych oraz kwalifikacji do bazy danych.',
   'admin.categoriesLabel': 'Kategorie:',
   'admin.seasonsLabel': 'Sezony:',
   'admin.modeLabel': 'Tryb Pobierania:',
@@ -1083,7 +1155,8 @@ export const pl = {
   'admin.athletesSub': 'Pobierz najnowszą listę zawodników z FIS lub zaktualizuj ceny Fantasy.',
   'admin.refreshAthletes': '🔄 Odśwież Bazę Skoczków',
   'admin.usersTitle': 'Zarządzanie Użytkownikami i Uprawnieniami',
-  'admin.usersSub': 'Przeglądaj zarejestrowanych użytkowników i zarządzaj dostępem do FantaSKI PRO.',
+  'admin.usersSub':
+    'Przeglądaj zarejestrowanych użytkowników i zarządzaj dostępem do FantaSKI PRO.',
   'admin.refreshList': '🔄 Odśwież listę',
   'admin.usersSearchPh': 'Szukaj użytkownika po nazwie lub adresie e-mail...',
   'admin.esmLeagueLabel': '🏆 ID Ligi ESM (bieżący sezon):',
@@ -1102,7 +1175,8 @@ export const pl = {
   'admin.nnAutotuneBtn': 'Uruchom Auto-Tuning (MongoDB)',
   'admin.nnRefreshBtn': 'Odśwież metryki',
   'admin.msgTitle': '💬 Wiadomości od użytkowników',
-  'admin.msgSub': 'Zapytania wysłane przyciskiem „Skontaktuj się z administratorem” oraz historia rozmów.',
+  'admin.msgSub':
+    'Zapytania wysłane przyciskiem „Skontaktuj się z administratorem” oraz historia rozmów.',
   'admin.msgEmpty': 'Brak wiadomości od użytkowników.',
   'admin.msgPh': 'Wpisz odpowiedź dla użytkownika...',
   'admin.msgSendBtn': '📩 Wyślij odpowiedź',
@@ -1130,13 +1204,16 @@ export const pl = {
   'sessions.unknown': 'Nieznany',
   'hills.hierarchyBadge': 'Hierarchia 3-poziomowa',
   'hills.errFetchHierarchy': 'Nie udało się pobrać hierarchii skoczni z serwera.',
-  'hills.mergeCompatibilityErr': 'Możesz łączyć wyłącznie skocznie o tym samym profilu (np. Duża/Mamucia) oraz takim samym rozmiarze HS!',
+  'hills.mergeCompatibilityErr':
+    'Możesz łączyć wyłącznie skocznie o tym samym profilu (np. Duża/Mamucia) oraz takim samym rozmiarze HS!',
   'hills.mergeConfirmTitle': 'Połączenie {count} skoczni',
-  'hills.mergeConfirmText': 'Czy na pewno chcesz połączyć skocznie ({others}) w jedną kanoniczną skocznię "{targetId}"? Wszystkie powiązane sesje, wyniki i kwarantanna w bazie zostaną automatycznie zsynchronizowane.',
+  'hills.mergeConfirmText':
+    'Czy na pewno chcesz połączyć skocznie ({others}) w jedną kanoniczną skocznię "{targetId}"? Wszystkie powiązane sesje, wyniki i kwarantanna w bazie zostaną automatycznie zsynchronizowane.',
   'hills.mergeSuccess': 'Pomyślnie połączono wybrane skocznie.',
   'hills.mergeError': 'Błąd podczas łączenia skoczni.',
   'hills.setCurrentTitleConfirm': 'Oznaczenie wersji jako aktualnej',
-  'hills.setCurrentTextConfirm': 'Czy chcesz ustawić {hillId} ({unit} {size}, K-{kPoint}) jako aktualną wersję dla obiektu w {place}? Poprzednia wersja zostanie oznaczona jako archiwalna.',
+  'hills.setCurrentTextConfirm':
+    'Czy chcesz ustawić {hillId} ({unit} {size}, K-{kPoint}) jako aktualną wersję dla obiektu w {place}? Poprzednia wersja zostanie oznaczona jako archiwalna.',
   'hills.setCurrentSuccess': 'Wersja {hillId} została pomyślnie oznaczona jako aktualna.',
   'hills.setCurrentError': 'Błąd podczas zmiany aktualnej wersji.',
   'hills.errRequiredFields': 'Wypełnij wymagane pola: miejscowość oraz rozmiar skoczni.',
@@ -1145,7 +1222,8 @@ export const pl = {
   'hills.editVersionSuccess': 'Zaktualizowano parametry wersji {hillId}.',
   'hills.editVersionError': 'Błąd podczas aktualizacji wersji skoczni.',
   'hills.delConfirmTitle': 'Potwierdzenie usunięcia wersji skoczni',
-  'hills.delConfirmText': 'Czy na pewno chcesz bezpowrotnie usunąć wersję skoczni: {hillId}? Jeśli jest aktualna, system automatycznie wyznaczy najnowszą wersję archiwalną jako bieżącą.',
+  'hills.delConfirmText':
+    'Czy na pewno chcesz bezpowrotnie usunąć wersję skoczni: {hillId}? Jeśli jest aktualna, system automatycznie wyznaczy najnowszą wersję archiwalną jako bieżącą.',
   'hills.delSuccess': 'Pomyślnie usunięto wersję {hillId}.',
   'hills.delError': 'Błąd podczas usuwania wersji skoczni.',
   'hills.versionsOne': 'wersja',
@@ -1187,7 +1265,8 @@ export const pl = {
   'sessionDetail.leader': '👑 Lider',
   'sessionDetail.pickAria': 'Wybierz {name}',
   'search.freeLimitTitle': 'Limit konta darmowego',
-  'search.freeLimitSearchMsg': 'Darmowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników i 10 skoków. Przejdź na pakiet PRO, aby analizować dowolną liczbę skoczków i pełną historię.',
+  'search.freeLimitSearchMsg':
+    'Darmowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników i 10 skoków. Przejdź na pakiet PRO, aby analizować dowolną liczbę skoczków i pełną historię.',
   'search.freeBadgeMax2': 'FREE: MAX 2',
   'search.fetchErrTitle': 'Błąd pobierania danych',
   'search.fetchErrBadge': 'BŁĄD',
@@ -1201,12 +1280,15 @@ export const pl = {
   'searchForm.chipDates': 'Daty: {from} do {to}',
   'searchForm.chipLimit': 'Limit skoków: {limit}',
   'searchForm.errPriceTitle': 'Brak wyników cenowych',
-  'searchForm.errPriceMsg': 'Żaden zawodnik nie mieści się w wybranym przedziale cenowym. Rozszerz zakres suwaków.',
+  'searchForm.errPriceMsg':
+    'Żaden zawodnik nie mieści się w wybranym przedziale cenowym. Rozszerz zakres suwaków.',
   'searchForm.errPriceBadge': 'FILTR CENOWY',
   'searchForm.errPickTitle': 'Wybierz zawodników',
-  'searchForm.errPickMsg': 'Dodaj co najmniej jednego skoczka do listy, aby pobrać i porównać statystyki.',
+  'searchForm.errPickMsg':
+    'Dodaj co najmniej jednego skoczka do listy, aby pobrać i porównać statystyki.',
   'searchForm.errPickBadge': 'WYMAGANY SKOCZEK',
-  'searchForm.errFreeMsg': 'Darmowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników. Przejdź na pakiet PRO, aby analizować dowolną liczbę skoczków.',
+  'searchForm.errFreeMsg':
+    'Darmowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników. Przejdź na pakiet PRO, aby analizować dowolną liczbę skoczków.',
   'searchForm.saveBtnTitle': 'Zapisz bieżącą listę zawodników',
   'searchForm.placePh': 'np. Zakopane',
   'results.hideEmptyInline': 'ukryj puste',
@@ -1240,9 +1322,11 @@ export const pl = {
   'analytics.sortNameTitle': 'Sortuj alfabetycznie po nazwisku',
   'analytics.sortPriceTitle': 'Cena w Fantasy Ski Jumping',
   'analytics.sortJumpsTitle': 'Liczba oddanych i zanalizowanych skoków w wybranym zakresie',
-  'analytics.sortTotalPtsTitle': 'Suma punktów według oficjalnego klucza Pucharu Świata (miejsca 1-30)',
+  'analytics.sortTotalPtsTitle':
+    'Suma punktów według oficjalnego klucza Pucharu Świata (miejsca 1-30)',
   'analytics.sortAvgPtsTitle': 'Średnia liczba punktów FIS zdobywana na jeden skok',
-  'analytics.sortValTitle': 'Wskaźnik efektywności: średnie punkty FIS dzielone przez cenę (Pkt/Cena)',
+  'analytics.sortValTitle':
+    'Wskaźnik efektywności: średnie punkty FIS dzielone przez cenę (Pkt/Cena)',
   'analytics.sortAvgRankTitle': 'Średnie zajmowane miejsce (niższe = lepsze)',
   'analytics.sortMedRankTitle': 'Mediana miejsc (odporna na pojedyncze anomalie i upadki)',
   'analytics.sortRangeTitle': 'Zakres zajmowanych miejsc (Najlepsze - Najgorsze)',
@@ -1250,8 +1334,10 @@ export const pl = {
   'analytics.sortTop10Title': 'Procent skoków w pierwszej dziesiątce',
   'analytics.sortPodiumTitle': 'Procent skoków zakończonych na podium',
   'analytics.sortTrendTitle': 'Trend: porównanie średniej 3 ostatnich skoków do 3 poprzednich',
-  'analytics.sortStdTitle': 'Odchylenie standardowe miejsc (im mniejsza liczba, tym większa powtarzalność)',
-  'analytics.sortHillsTitle': 'Rozkład pozycji w zależności od rozmiaru skoczni (najedź po szczegóły)',
+  'analytics.sortStdTitle':
+    'Odchylenie standardowe miejsc (im mniejsza liczba, tym większa powtarzalność)',
+  'analytics.sortHillsTitle':
+    'Rozkład pozycji w zależności od rozmiaru skoczni (najedź po szczegóły)',
   'analytics.thMinMax': 'Min–Max',
   'analytics.valTitle': 'Średnio {avg} pkt FIS na {price} ceny',
   'analytics.stdTitle': 'Odchylenie standardowe miejsc: {val}',
@@ -1344,7 +1430,8 @@ export const pl = {
   'pred.scaleTail': '-2.5 (W plecy)',
   'pred.scaleCalm': '0.0 (Cisza)',
   'pred.scaleHead': '+3.0 (Pod narty)',
-  'pred.predictingLoader': 'Obliczanie prognozy dla {count} skoczków na podstawie formy, skoczni i pogody...',
+  'pred.predictingLoader':
+    'Obliczanie prognozy dla {count} skoczków na podstawie formy, skoczni i pogody...',
   'pred.weekendTitle': 'Wykryto serie z bieżącego weekendu (uwzględniono w modelu):',
   'pred.podiumTitle': '🏆 Przewidywane Podium',
   'pred.winLabel': 'Wygrana:',
@@ -1355,7 +1442,8 @@ export const pl = {
   'pred.gustiness': 'Porywistość:',
   'pred.windowTrend': 'Trend okna:',
   'pred.tempDrift': 'Drift temp.:',
-  'pred.corridorNote': 'Model przypisał dynamiczne warunki wyjścia na belkę do każdego zawodnika według kolejności startowej (niezależnie od numeru bib).',
+  'pred.corridorNote':
+    'Model przypisał dynamiczne warunki wyjścia na belkę do każdego zawodnika według kolejności startowej (niezależnie od numeru bib).',
   'pred.pillAll': 'Wszyscy',
   'pred.pillTop30': 'TOP 30 (Awans)',
   'pred.pillPol': '🇵🇱 Tylko Polacy',
@@ -1379,20 +1467,34 @@ export const pl = {
   'pred.profVolatile': '🎲 Chwiejny',
   'pred.profFlying': '🦅 Lotnik',
   'pred.profBalanced': '⚖️ Równy poziom',
-  'pred.legendDebDesc': 'Debiutant w Pucharze Świata: Oznaczany wyłącznie, gdy skoczek ma 0 startów w konkursie głównym PŚ (I seria). Udział w kwalifikacjach lub treningach nie znosi tego statusu.',
-  'pred.legendScoredDesc': 'Zawodnik zajął miejsce w czołowej trzydziestce (Top 30) przynajmniej w jednym konkursie Pucharu Świata w trwającym sezonie zimowym.',
-  'pred.legendActiveDesc': 'Weryfikacja realnych startów na śniegu w trwającym sezonie. Skoczkowie powracający po kontuzji lub bez powołań (0 startów zimowych) podlegają korekcie niepewności.',
-  'pred.legendEsmDesc': 'Wycena zawodnika w grze Ekstra Skoki Menadżer. Jest to wyłącznie informacja pomocnicza — cena nie wpływa na wyliczenia sztucznej inteligencji.',
-  'pred.legendTop30Desc': 'Prawdopodobieństwo awansu do II serii (miejsca 1–30) wyliczone metodą Monte Carlo (300 symulacji konkursu) przy uwzględnieniu losowości wiatru i dyspozycji.',
-  'pred.legendPodiumDesc': 'Prawdopodobieństwo ukończenia zawodów w pierwszej trójce (miejsca 1–3) wyznaczone w symulacji wielowariantowej.',
-  'pred.legendFormDesc': 'Dyspozycja skoczka z ostatnich 4 tygodni w relacji do średniej wielotygodniowej. Strzałka ▲ oznacza zwyżkę formy i wysoki trend punktowy.',
-  'pred.legendVenueDesc': 'Model analizuje historyczną dyspozycję zawodnika na tej konkretnej skoczni i w tej miejscowości (np. Ruka HS142) oraz dopasowanie do profilu obiektu.',
-  'pred.legendClutchDesc': 'Zyskuje statystycznie ≥ 2,5 pozycji w konkursie w porównaniu do treningów i kwalifikacji. Doskonale radzi sobie z presją.',
-  'pred.legendChokerDesc': 'W seriach próbnych osiąga wyższe lokaty niż w konkursie głównym (średni spadek o ≥ 3 pozycje pod presją).',
-  'pred.legendMetronomeDesc': 'Wysoka powtarzalność prób (> 80%). Minimalna różnica odległości między seriami treningowymi i konkursowymi.',
-  'pred.legendVolatileDesc': 'Duży rozrzut skoków i wysoka amplituda punktowa. Skoczek podatny na dyspozycję chwili i podmuchy wiatru.',
-  'pred.legendFlyingDesc': 'Specjalista od skoczni mamucich (HS 200+). Osiąga na nich wyraźnie większe odległości niż na obiektach tradycyjnych.',
-  'pred.legendBalancedDesc': 'Skacze na zbliżonym poziomie w seriach próbnych, kwalifikacyjnych i konkursowych bez wahań psychicznych.',
+  'pred.legendDebDesc':
+    'Debiutant w Pucharze Świata: Oznaczany wyłącznie, gdy skoczek ma 0 startów w konkursie głównym PŚ (I seria). Udział w kwalifikacjach lub treningach nie znosi tego statusu.',
+  'pred.legendScoredDesc':
+    'Zawodnik zajął miejsce w czołowej trzydziestce (Top 30) przynajmniej w jednym konkursie Pucharu Świata w trwającym sezonie zimowym.',
+  'pred.legendActiveDesc':
+    'Weryfikacja realnych startów na śniegu w trwającym sezonie. Skoczkowie powracający po kontuzji lub bez powołań (0 startów zimowych) podlegają korekcie niepewności.',
+  'pred.legendEsmDesc':
+    'Wycena zawodnika w grze Ekstra Skoki Menadżer. Jest to wyłącznie informacja pomocnicza — cena nie wpływa na wyliczenia sztucznej inteligencji.',
+  'pred.legendTop30Desc':
+    'Prawdopodobieństwo awansu do II serii (miejsca 1–30) wyliczone metodą Monte Carlo (300 symulacji konkursu) przy uwzględnieniu losowości wiatru i dyspozycji.',
+  'pred.legendPodiumDesc':
+    'Prawdopodobieństwo ukończenia zawodów w pierwszej trójce (miejsca 1–3) wyznaczone w symulacji wielowariantowej.',
+  'pred.legendFormDesc':
+    'Dyspozycja skoczka z ostatnich 4 tygodni w relacji do średniej wielotygodniowej. Strzałka ▲ oznacza zwyżkę formy i wysoki trend punktowy.',
+  'pred.legendVenueDesc':
+    'Model analizuje historyczną dyspozycję zawodnika na tej konkretnej skoczni i w tej miejscowości (np. Ruka HS142) oraz dopasowanie do profilu obiektu.',
+  'pred.legendClutchDesc':
+    'Zyskuje statystycznie ≥ 2,5 pozycji w konkursie w porównaniu do treningów i kwalifikacji. Doskonale radzi sobie z presją.',
+  'pred.legendChokerDesc':
+    'W seriach próbnych osiąga wyższe lokaty niż w konkursie głównym (średni spadek o ≥ 3 pozycje pod presją).',
+  'pred.legendMetronomeDesc':
+    'Wysoka powtarzalność prób (> 80%). Minimalna różnica odległości między seriami treningowymi i konkursowymi.',
+  'pred.legendVolatileDesc':
+    'Duży rozrzut skoków i wysoka amplituda punktowa. Skoczek podatny na dyspozycję chwili i podmuchy wiatru.',
+  'pred.legendFlyingDesc':
+    'Specjalista od skoczni mamucich (HS 200+). Osiąga na nich wyraźnie większe odległości niż na obiektach tradycyjnych.',
+  'pred.legendBalancedDesc':
+    'Skacze na zbliżonym poziomie w seriach próbnych, kwalifikacyjnych i konkursowych bez wahań psychicznych.',
   'pred.thPos': 'Msc',
   'pred.thJumper': 'Skoczek',
   'pred.thDist': 'Dystans',
@@ -1472,10 +1574,12 @@ export const pl = {
   'draft.hostDecides': 'Ustalona przez gospodarza',
   'draft.randomOnStart': 'Losowa przy START',
   'draft.scoringStartLabel': 'Start punktacji:',
-  'draft.snakeRule': '🔄 Kolejność naprzemienna: w rundach nieparzystych kolejność idzie 1 → N, a w parzystych od końca N → 1 (ostatni wybiera 2 razy z rzędu na nawrocie).',
+  'draft.snakeRule':
+    '🔄 Kolejność naprzemienna: w rundach nieparzystych kolejność idzie 1 → N, a w parzystych od końca N → 1 (ostatni wybiera 2 razy z rzędu na nawrocie).',
   'draft.excludedPre': '🚫 Wykluczone rozegrane wcześniej konkursy ({count}):',
   'draft.startDraftCount': '🚀 START DRAFTU ({count} graczy)',
-  'draft.minPlayersHint': 'Aby uruchomić START, co najmniej 2 graczy musi zaakceptować udział w lidze.',
+  'draft.minPlayersHint':
+    'Aby uruchomić START, co najmniej 2 graczy musi zaakceptować udział w lidze.',
   'draft.participantsTitle': '👥 Uczestnicy i Kolejność ({count} gotowych)',
   'draft.shuffleOrder': '🎲 Losuj kolejność',
   'draft.roleHost': 'Gospodarz',
@@ -1483,7 +1587,8 @@ export const pl = {
   'draft.awaitingInvite': 'Oczekuje na akceptację zaproszenia',
   'draft.revoke': 'Cofnij',
   'draft.inviteCodeTitle': '🔑 Kod zaproszenia do ligi',
-  'draft.inviteCodeSub': 'Udostępnij ten 8-znakowy kod znajomym — mogą użyć przycisku „Dołącz do ligi”.',
+  'draft.inviteCodeSub':
+    'Udostępnij ten 8-znakowy kod znajomym — mogą użyć przycisku „Dołącz do ligi”.',
   'draft.codeCopied': '✓ Skopiowano',
   'draft.copyCode': '📋 Kopiuj kod',
   'draft.inLeague': 'W lidze',
@@ -1498,29 +1603,37 @@ export const pl = {
   'draft.liveRosters': '📋 Aktualne wybory graczy',
   'draft.noPicksYet': 'Brak wyborów',
   'draft.esmPriceLabel': 'Cena ESM:',
-  'draft.finishedBannerTitle': '🏁 Draft zakończony! Wszystkie składy ({count} skoczków) są gotowe.',
-  'draft.finishedCreatorHint': 'Jako gospodarz kliknij „Rozpocznij Ligę”, aby uruchomić dla wszystkich uczestników oficjalną tabelę klasyfikacji generalnej sezonu {season}.',
-  'draft.finishedGuestHint': 'Oczekiwanie na gospodarza ({host}), aż kliknie „Rozpocznij Ligę” i otworzy tabelę klasyfikacji generalnej.',
+  'draft.finishedBannerTitle':
+    '🏁 Draft zakończony! Wszystkie składy ({count} skoczków) są gotowe.',
+  'draft.finishedCreatorHint':
+    'Jako gospodarz kliknij „Rozpocznij Ligę”, aby uruchomić dla wszystkich uczestników oficjalną tabelę klasyfikacji generalnej sezonu {season}.',
+  'draft.finishedGuestHint':
+    'Oczekiwanie na gospodarza ({host}), aż kliknie „Rozpocznij Ligę” i otworzy tabelę klasyfikacji generalnej.',
   'draft.finalRosters': '📋 Sfinalizowane składy po Drafcie',
   'draft.standingsEyebrow': '🏆 TABELA KLASYFIKACJI GENERALNEJ DRAFTU',
   'draft.standingsSubStart': 'Punkty liczone od',
-  'draft.standingsTieHint': 'Kliknij gracza, aby rozwinąć skład (remis pkt rozstrzyga kolejność wyboru w drafcie).',
+  'draft.standingsTieHint':
+    'Kliknij gracza, aby rozwinąć skład (remis pkt rozstrzyga kolejność wyboru w drafcie).',
   'draft.youTag': 'Ty',
   'draft.picksCountTag': '{count} skoczków',
   'draft.thAthlete': 'Zawodnik',
   'draft.countedTitle': '✅ Wliczone konkursy ({count})',
-  'draft.noCountedYet': 'Brak jeszcze zakończonych konkursów od {date}. Punkty naliczą się automatycznie po najbliższym konkursie {cat} {season}.',
+  'draft.noCountedYet':
+    'Brak jeszcze zakończonych konkursów od {date}. Punkty naliczą się automatycznie po najbliższym konkursie {cat} {season}.',
   'draft.excludedBoxTitle': '📅 Kalendarz i wykluczenia ({count})',
   'draft.fullCalLink': 'Pełny kalendarz (przyszłe i rozegrane) →',
   'draft.excludedPrefix': 'Wykluczone:',
-  'draft.allCompsInScope': 'Wszystkie rozegrane konkursy w tym turnieju mieszczą się w zakresie dat.',
+  'draft.allCompsInScope':
+    'Wszystkie rozegrane konkursy w tym turnieju mieszczą się w zakresie dat.',
   'draft.confirmPickText': 'Czy na pewno chcesz wybrać zawodnika',
   'draft.confirmFisCode': '(kod FIS: {code})?',
-  'draft.confirmPickSub': 'Po zatwierdzeniu wyboru tura przejdzie automatycznie do kolejnego gracza.',
+  'draft.confirmPickSub':
+    'Po zatwierdzeniu wyboru tura przejdzie automatycznie do kolejnego gracza.',
   'draft.confirmPickYes': '✓ Tak, wybieram',
   'draft.scoreDetailsTitle': '📊 Szczegóły punktacji — {name}',
   'draft.scoreDetailsTotal': 'Łącznie:',
-  'draft.scoreDetailsClickHint': 'Kliknij skoczka, aby zobaczyć punkty na poszczególnych skoczniach.',
+  'draft.scoreDetailsClickHint':
+    'Kliknij skoczka, aby zobaczyć punkty na poszczególnych skoczniach.',
   'draft.noEventPoints': 'Brak zdobytych punktów w wybranym zakresie konkursu.',
   'draft.errCalendar': 'Nie udało się pobrać kalendarza ligi.',
   'draft.errBadCode': 'Podaj poprawny kod zaproszenia (np. 8 znaków alfanumerycznych).',
@@ -1541,7 +1654,8 @@ export const pl = {
   'draft.errRemovePlayer': 'Nie udało się usunąć gracza.',
   'draft.okSavedConfig': 'Zapisano konfigurację ligi.',
   'draft.errSaveConfig': 'Nie udało się zapisać konfiguracji.',
-  'draft.confirmStartDraft': 'Rozpocząć DRAFT? Po starcie nie będzie można zmienić ustawień ani dodać nowych graczy.',
+  'draft.confirmStartDraft':
+    'Rozpocząć DRAFT? Po starcie nie będzie można zmienić ustawień ani dodać nowych graczy.',
   'draft.confirmTitleStartDraft': 'Rozpocząć draft?',
   'draft.confirmTitleStartLeague': 'Uruchomić ligę?',
   'draft.confirmTitleDeleteLeague': 'Usunąć ligę?',
@@ -1551,8 +1665,10 @@ export const pl = {
   'draft.confirmBtnLeave': 'Opuść ligę',
   'draft.okDraftStarted': 'DRAFT ROZPOCZĘTY! Pierwszy gracz otrzymał powiadomienie.',
   'draft.errStartDraft': 'Nie udało się uruchomić drafta.',
-  'draft.confirmStartLeague': 'Rozpocząć ligę i opublikować tabelę klasyfikacji generalnej dla wszystkich uczestników?',
-  'draft.okLeagueStarted': 'Liga rozpoczęta! Tabela klasyfikacji generalnej jest już aktywna dla wszystkich graczy.',
+  'draft.confirmStartLeague':
+    'Rozpocząć ligę i opublikować tabelę klasyfikacji generalnej dla wszystkich uczestników?',
+  'draft.okLeagueStarted':
+    'Liga rozpoczęta! Tabela klasyfikacji generalnej jest już aktywna dla wszystkich graczy.',
   'draft.errStartLeague': 'Nie udało się rozpocząć ligi.',
   'draft.confirmDeleteLeague': 'Czy na pewno usunąć ligę „{name}”?',
   'draft.okDeletedLeague': 'Usunięto ligę drafta.',
@@ -1596,7 +1712,8 @@ export const pl = {
   'admin.statusNone': 'Brak',
   'admin.modeInd': 'Tylko Indywidualne (IND)',
   'admin.modeTeamSoon': 'Drużynówki (Wkrótce)',
-  'admin.onlyMissingTitle': 'Pomija zapytania HTTP do konkursów, które są już kompletne w bazie. Pobiera tylko brakujące lub niepełne sesje.',
+  'admin.onlyMissingTitle':
+    'Pomija zapytania HTTP do konkursów, które są już kompletne w bazie. Pobiera tylko brakujące lub niepełne sesje.',
   'admin.onlyMissingDesc': 'Pomija kompletne konkursy (nie zapycha bazy, chroni przed 429)',
   'admin.statusRunningScrape': 'Scrapowanie w toku',
   'admin.statusReady': 'Gotowy',
@@ -1605,7 +1722,8 @@ export const pl = {
   'admin.doneOk': 'Zakończono pomyślnie',
   'admin.sessionsSuffix': '{done} / {total} sesji ({pct}%)',
   'admin.comboEventProgress': 'Kombinacja {combo}/{totalCombos} • Event {ev}/{totalEv} ({pct}%)',
-  'admin.combosDone': 'Kombinacji: {totalCombos}/{totalCombos} • Eventów: {totalEv}/{totalEv} (100%)',
+  'admin.combosDone':
+    'Kombinacji: {totalCombos}/{totalCombos} • Eventów: {totalEv}/{totalEv} (100%)',
   'admin.combosProgress': '{combo} / {totalCombos} kombinacji ({pct}%)',
   'admin.metricNewUpdated': 'Nowe / Uzupełnione',
   'admin.inBuffer': '({count} w buforze)',
@@ -1620,15 +1738,18 @@ export const pl = {
   'admin.repReview': 'Wysłano do kwarantanny:',
   'admin.repErrors429': 'Błędy 429 (oznaczone w bazie):',
   'admin.aiHintPrefix': 'Wskazówka AI:',
-  'admin.aiHintText': 'Po aktualizacjach wyników w bazie warto przetrenować sieć neuronową na zaktualizowanych danych.',
+  'admin.aiHintText':
+    'Po aktualizacjach wyników w bazie warto przetrenować sieć neuronową na zaktualizowanych danych.',
   'admin.aiHintBtn': 'Przejdź do: Sieć neuronowa →',
-  'admin.dbStateSub': 'Sprawdź, które sezony i zawody są już w bazie danych, albo wznów wyłącznie brakujące lub zablokowane przez limit 429 konkursy.',
+  'admin.dbStateSub':
+    'Sprawdź, które sezony i zawody są już w bazie danych, albo wznów wyłącznie brakujące lub zablokowane przez limit 429 konkursy.',
   'admin.stopTask': 'Zatrzymaj zadanie',
   'admin.stopTaskTitle': 'Bezpiecznie zatrzymaj aktywne zadanie scrapowania',
   'admin.resume429': '🚦 Wznów błędy 429 ({count})',
   'admin.resume429Title': 'Pobierz wyłącznie sesje oznaczone w bazie błędem HTTP 429',
   'admin.fetchMissingAll': '⚡ Dociągnij wszystkie brakujące ({count})',
-  'admin.fetchMissingAllTitle': 'Pobierz wyłącznie brakujące sesje wprost z bazy (bez pełnego skanu kalendarza)',
+  'admin.fetchMissingAllTitle':
+    'Pobierz wyłącznie brakujące sesje wprost z bazy (bez pełnego skanu kalendarza)',
   'admin.loadingSeasons': 'Wczytywanie podsumowania bazy danych...',
   'admin.emptySeasons': 'Baza nie zawiera jeszcze żadnych wgranych sesji.',
   'admin.seasonCompleteness': 'Kompletność sezonu:',
@@ -1638,20 +1759,23 @@ export const pl = {
   'admin.missingCount': '⚠️ {count} do pobrania',
   'admin.playedTitle': 'Liczba rozegranych sesji z wynikami',
   'admin.cancelledTitle': 'Liczba zawodów odwołanych przez jury (np. wiatr)',
-  'admin.err429Title': 'Liczba zawodów przerwanych przez limit FIS 429 — gotowych do szybkiego wznowienia',
+  'admin.err429Title':
+    'Liczba zawodów przerwanych przez limit FIS 429 — gotowych do szybkiego wznowienia',
   'admin.missingTitle': 'Liczba zawodów zaplanowanych, ale brakujących w bazie',
   'admin.hillsPlaces': 'Skocznie / miejsca:',
   'admin.locationsCount': '{count} lokalizacji',
   'admin.competitionsLabel': 'Zawody:',
   'admin.catTooltip': '{code}: {done}/{total} sesji z wynikami',
   'admin.fetchMissingSeason': '⚡ Dociągnij tylko brakujące ({count})',
-  'admin.fetchMissingSeasonTitle': 'Pobierz wyłącznie brakujące / błędne 429 zawody z tego sezonu bez skanowania kompletnych eventów',
+  'admin.fetchMissingSeasonTitle':
+    'Pobierz wyłącznie brakujące / błędne 429 zawody z tego sezonu bez skanowania kompletnych eventów',
   'admin.detailsCount': '🔍 Szczegóły ({count})',
   'admin.detailsTitle': 'Zobacz listę odwołanych lub brakujących zawodów',
   'admin.chooseBtn': 'Wybierz',
   'admin.chooseBtnTitle': 'Ustaw ten sezon w formularzu na górze',
   'admin.modalTitle': '🔍 Zawody w sezonie {season}',
-  'admin.modalSub': 'Szczegółowa weryfikacja statusu konkursów: rozegrane, odwołane przez jury oraz brakujące w bazie.',
+  'admin.modalSub':
+    'Szczegółowa weryfikacja statusu konkursów: rozegrane, odwołane przez jury oraz brakujące w bazie.',
   'admin.modalLoading': 'Pobieranie szczegółowej listy zawodów...',
   'admin.sumPlayed': 'Rozegrane z wynikami:',
   'admin.sumCancelled': 'Odwołane przez jury:',
@@ -1666,16 +1790,20 @@ export const pl = {
   'admin.thHill': 'Skocznia',
   'admin.thStatus': 'Status',
   'admin.secCancelledTitle': '💨 Zawody odwołane przez jury FIS (warunki / wiatr)',
-  'admin.secCancelledDesc': 'Te zawody widnieją w oficjalnym kalendarzu FIS, ale zostały odwołane przez jury (np. zbyt silny wiatr, odwilż). Baza prawidłowo rejestruje je jako odwołane bez pustych rekordów.',
+  'admin.secCancelledDesc':
+    'Te zawody widnieją w oficjalnym kalendarzu FIS, ale zostały odwołane przez jury (np. zbyt silny wiatr, odwilż). Baza prawidłowo rejestruje je jako odwołane bez pustych rekordów.',
   'admin.completeSeasonTitle': 'Kompletny sezon!',
-  'admin.completeSeasonDesc': 'Wszystkie zawody w sezonie {season} zostały rozegrane i posiadają pełne wyniki.',
+  'admin.completeSeasonDesc':
+    'Wszystkie zawody w sezonie {season} zostały rozegrane i posiadają pełne wyniki.',
   'admin.closeBtn': 'Zamknij',
   'admin.nightlyTitle': '🌙 Nocne Przetwarzanie Bazy (Batch Scrape)',
-  'admin.nightlySub': 'Pobieranie wszystkich wyników ze wszystkich sezonów ze sztucznym opóźnieniem chroniącym przed błędem 429 oraz automatycznym dołączaniem danych pogodowych.',
+  'admin.nightlySub':
+    'Pobieranie wszystkich wyników ze wszystkich sezonów ze sztucznym opóźnieniem chroniącym przed błędem 429 oraz automatycznym dołączaniem danych pogodowych.',
   'admin.nightlyRunning': 'W toku (Aktywne)',
   'admin.nightlyIdle': 'Bezczynny (Gotowy)',
   'admin.nightlyWarnTitle': 'Ochrona przed błędem HTTP 429 (Too Many Requests):',
-  'admin.nightlyWarnDesc': 'Proces wysyła żądania do FIS w kontrolowanych odstępach czasowych z losowym szumem (jitter). Dzięki temu możesz bezpiecznie uruchomić pobieranie na noc bez ryzyka tymczasowej blokady IP. Każdy pobrany konkurs otrzymuje od razu historyczne dane pogodowe.',
+  'admin.nightlyWarnDesc':
+    'Proces wysyła żądania do FIS w kontrolowanych odstępach czasowych z losowym szumem (jitter). Dzięki temu możesz bezpiecznie uruchomić pobieranie na noc bez ryzyka tymczasowej blokady IP. Każdy pobrany konkurs otrzymuje od razu historyczne dane pogodowe.',
   'admin.seasonRangeLabel': 'Zakres sezonów (od – do):',
   'admin.yearsSuffix': '({count} lat)',
   'admin.fromSeason': 'Od sezonu:',
@@ -1695,13 +1823,15 @@ export const pl = {
   'admin.nightlyUnchanged': 'Bez zmian',
   'admin.nightlyWeatherAttached': 'Pogoda dołączona',
   'admin.weatherTitle': '🌤️ Wzbogacanie Bazy Danymi Pogodowymi (Open-Meteo Archive)',
-  'admin.weatherSub': 'Pobieranie historycznych warunków pogodowych (wiatr, kierunek, porywy, składowa czołowa, temperatura, ciśnienie) pod kątem predykcji AI.',
+  'admin.weatherSub':
+    'Pobieranie historycznych warunków pogodowych (wiatr, kierunek, porywy, składowa czołowa, temperatura, ciśnienie) pod kątem predykcji AI.',
   'admin.weatherRunning': 'Wzbogacanie w toku',
   'admin.dbDevName': '🗄️ Baza Środowiska DEV (Główna)',
   'admin.dbTestName': '🧪 Baza Środowiska TEST',
   'admin.dbProdName': '🚀 Środowisko PROD',
   'admin.dbSessionsHaveWeather': 'z {total} sesji posiada pogodę',
-  'admin.dbProdNote': 'Na środowisku produkcyjnym dane pogodowe pobierane są i dołączane automatycznie w locie przy każdym scrapowaniu konkursu.',
+  'admin.dbProdNote':
+    'Na środowisku produkcyjnym dane pogodowe pobierane są i dołączane automatycznie w locie przy każdym scrapowaniu konkursu.',
   'admin.weatherTargetLabel': 'Baza docelowa do uzupełnienia:',
   'admin.targetAll': 'Wszystkie bazy (DEV oraz TEST)',
   'admin.targetDev': 'Tylko baza DEV (FIS_DATA_DB_DEV)',
@@ -1713,11 +1843,13 @@ export const pl = {
   'admin.weatherUpdatedSessions': 'Zaktualizowano sesji',
   'admin.weatherApiErrors': 'Błędy API',
   'admin.pdfTitle': 'Pobieranie Wyników Treningów & Serii Próbnych (PDF)',
-  'admin.pdfSub': 'Skrypt przeszukuje załączniki PDF z oficjalnymi treningami lub seriami próbnymi, pobiera je, wyciąga surowy tekst i zasila system niezależnymi sesjami (TRAINING / TRIAL).',
+  'admin.pdfSub':
+    'Skrypt przeszukuje załączniki PDF z oficjalnymi treningami lub seriami próbnymi, pobiera je, wyciąga surowy tekst i zasila system niezależnymi sesjami (TRAINING / TRIAL).',
   'admin.pdfRangeLabel': 'Zakres sezonów do ekstrakcji PDF:',
   'admin.pdfCatTypesLabel': 'Rodzaje zawodów:',
   'admin.pdfForceTitle': '🔄 Przetwórz ponownie istniejące sesje',
-  'admin.pdfForceDesc': 'Ponownie pobiera i parsuje PDF-y nawet dla oznaczonych sesji (uzupełnia fis_code i klasyfikacje)',
+  'admin.pdfForceDesc':
+    'Ponownie pobiera i parsuje PDF-y nawet dla oznaczonych sesji (uzupełnia fis_code i klasyfikacje)',
   'admin.pdfStartBtn': 'Przeprowadź Ekstrakcję Treningów (PDF)',
   'admin.pdfStopBtn': 'Zatrzymaj Ekstrakcję PDF',
   'admin.pdfProgressTitle': 'Postęp ekstrakcji PDF:',
@@ -1730,7 +1862,8 @@ export const pl = {
   'admin.pdfRepErrorsTitle': '⚠️ Zgłoszone błędy podczas pobierania/parsowania ({count}):',
   'admin.pdfDocTypesLabel': 'Wykryte typy dokumentów w paczce:',
   'admin.dbgTitle': '🛠️ Debugger Algorytmu (Test pojedynczego PDF)',
-  'admin.dbgSub': 'Narzędzie testowe pozwalające zrzucić proces analizy parsera dla konkretnego pliku PDF.',
+  'admin.dbgSub':
+    'Narzędzie testowe pozwalające zrzucić proces analizy parsera dla konkretnego pliku PDF.',
   'admin.dbgUrlLabel': 'Pełny URL do pliku PDF:',
   'admin.dbgCodexLabel': 'Codex:',
   'admin.dbgCodexPh': 'np. 3700',
@@ -1742,9 +1875,11 @@ export const pl = {
   'admin.dbgNumbers': 'Liczby:',
   'admin.dbgErrorPrefix': 'BŁĄD:',
   'admin.athletesQuickPrice': 'Szybka aktualizacja cen Fantasy (omija pełne scrapowanie FIS)',
-  'admin.athletesQuickPriceHint': 'Ten checkbox wysyła propozycje zmian cen do kwarantanny athletes_review — w odróżnieniu od automatycznej / bezpośredniej aktualizacji ESM powyżej.',
+  'admin.athletesQuickPriceHint':
+    'Ten checkbox wysyła propozycje zmian cen do kwarantanny athletes_review — w odróżnieniu od automatycznej / bezpośredniej aktualizacji ESM powyżej.',
   'admin.esmSyncTitle': 'Automatyczna aktualizacja cen ESM',
-  'admin.esmSyncSub': 'Status harmonogramu (retry po konkursie + fallback dzienny) oraz szybkie odświeżenie bezpośrednie.',
+  'admin.esmSyncSub':
+    'Status harmonogramu (retry po konkursie + fallback dzienny) oraz szybkie odświeżenie bezpośrednie.',
   'admin.esmSyncRefreshStatus': 'Odśwież status',
   'admin.esmSyncMissingConfigTitle': 'Brakuje wymaganych zmiennych środowiskowych ESM:',
   'admin.esmSyncLastChecked': 'Ostatnie sprawdzenie',
@@ -1766,9 +1901,11 @@ export const pl = {
   'admin.esmSyncExportCsvLoading': 'Eksportowanie CSV...',
   'admin.esmSyncExportCsvErr': 'Nie udało się pobrać historii cen ESM: {msg}',
   'admin.esmSyncConfirmTitle': 'Bezpośrednia aktualizacja cen ESM',
-  'admin.esmSyncConfirmMsg': 'Pobrać aktualne ceny oraz statusy kontuzji/wykluczeń z ESM i zapisać zmiany bezpośrednio w kolekcji athletes (z pominięciem kwarantanny)?',
+  'admin.esmSyncConfirmMsg':
+    'Pobrać aktualne ceny oraz statusy kontuzji/wykluczeń z ESM i zapisać zmiany bezpośrednio w kolekcji athletes (z pominięciem kwarantanny)?',
   'admin.esmSyncConfirmBtn': 'Odśwież teraz',
-  'admin.esmSyncToastOk': 'Ceny ESM odświeżone (zmiany cen: {price}, statusów: {status}, zapisano: {saved}).',
+  'admin.esmSyncToastOk':
+    'Ceny ESM odświeżone (zmiany cen: {price}, statusów: {status}, zapisano: {saved}).',
   'admin.esmSyncToastErr': 'Nie udało się zaktualizować cen ESM: {msg}',
   'admin.esmSyncNever': 'Brak danych',
   'admin.esmStatusSynced': 'Zsynchronizowano',
@@ -1813,22 +1950,28 @@ export const pl = {
   'admin.esmTidPh': 'ESM Team ID...',
   'admin.esmAssignTitle': 'Przypisz i pobierz aktualny skład z ESM',
   'admin.esmUnlinkTitle': 'Odepnij ESM od użytkownika',
-  'admin.emptyUsersFiltered': 'Nie znaleziono użytkowników spełniających podane kryteria wyszukiwania.',
+  'admin.emptyUsersFiltered':
+    'Nie znaleziono użytkowników spełniających podane kryteria wyszukiwania.',
   'admin.resetFiltersBtn': '🔄 Zresetuj filtry',
   'admin.emptyUsersDb': 'Brak zarejestrowanych użytkowników w bazie danych.',
-  'admin.nnSub': 'Zarządzanie modelem predykcyjnym PyTorch ({features} cech: skocznia, forma z time-decay, korytarz wiatru, konwersja presji, profil lotności i doświadczenie PŚ).',
+  'admin.nnSub':
+    'Zarządzanie modelem predykcyjnym PyTorch ({features} cech: skocznia, forma z time-decay, korytarz wiatru, konwersja presji, profil lotności i doświadczenie PŚ).',
   'admin.nnStatusTraining': 'Trening w toku',
   'admin.nnStatusTrained': 'Wytrenowany',
   'admin.nnStatusUntrained': 'Wymaga treningu',
   'admin.nnNeedsRetrain': 'Do wytrenowania (+{count})',
   'admin.nnTipTitle': 'Ważna wskazówka treningowa:',
-  'admin.nnTipDesc': 'Po każdej aktualizacji wyników (ręczny scraper FIS, dociąganie brakujących zawodów, nocne przetwarzanie bazy czy wzbogacenie danych pogodowych) należy przetrenować model na zaktualizowanych danych, aby predykcje uwzględniały aktualną formę zawodników.',
-  'admin.nnWarnTitle': 'Model nie jest jeszcze wytrenowany (lub zmieniła się liczba cech wejściowych):',
-  'admin.nnWarnDesc': 'Uruchom trening przyciskiem „Trenuj model” poniżej, aby aktywować prognozy na podstronie Prognozy.',
+  'admin.nnTipDesc':
+    'Po każdej aktualizacji wyników (ręczny scraper FIS, dociąganie brakujących zawodów, nocne przetwarzanie bazy czy wzbogacenie danych pogodowych) należy przetrenować model na zaktualizowanych danych, aby predykcje uwzględniały aktualną formę zawodników.',
+  'admin.nnWarnTitle':
+    'Model nie jest jeszcze wytrenowany (lub zmieniła się liczba cech wejściowych):',
+  'admin.nnWarnDesc':
+    'Uruchom trening przyciskiem „Trenuj model” poniżej, aby aktywować prognozy na podstronie Prognozy.',
   'admin.nnProgTitle': 'Postęp treningu sieci neuronowej:',
   'admin.nnProgDefaultMsg': 'Trwa przetwarzanie danych i epok...',
   'admin.nnEpochProg': 'Epoka {epoch}/{total} •',
-  'admin.nnProgSubhint': 'Trening przebiega w tle — możesz swobodnie korzystać z pozostałych zakładek panelu.',
+  'admin.nnProgSubhint':
+    'Trening przebiega w tle — możesz swobodnie korzystać z pozostałych zakładek panelu.',
   'admin.nnMetricsTitle': 'Aktualne metryki i stan modelu',
   'admin.nnStatusLabel': 'Status',
   'admin.nnStatusReady': '✅ Wytrenowany i gotowy',
@@ -1844,7 +1987,8 @@ export const pl = {
   'admin.nnBacktestRunning': 'Trwa Walk-Forward Backtest...',
   'admin.nnAutotuneStopBtn': 'Zatrzymaj Auto-Tuning',
   'admin.nnHyperTitle': '🎛️ Aktywne Hiperparametry (MongoDB) & Auto-Tuner',
-  'admin.nnHyperSub': '2-etapowe strojenie wag czasowych i sieci neuronowej z walidacją holdout na najnowszym sezonie i zapisem w MongoDB.',
+  'admin.nnHyperSub':
+    '2-etapowe strojenie wag czasowych i sieci neuronowej z walidacją holdout na najnowszym sezonie i zapisem w MongoDB.',
   'admin.nnResetHyperBtn': 'Przywróć domyślne',
   'admin.nnAutotuneProgTitle': 'Auto-Tuning w toku ({done}/{total}):',
   'admin.nnAutotuneDefaultMsg': 'Strojenie hiperparametrów...',
@@ -1860,7 +2004,8 @@ export const pl = {
   'admin.nnLrDropoutWin': 'LR / Dropout / Okno',
   'admin.nnYearsUnit': 'lat',
   'admin.nnBtTitle': '📈 Walidacja Krocząca (Walk-Forward Backtest)',
-  'admin.nnBtSub': 'Symulacja kolejnych sezonów konkurs po konkursie (nauka na latach < T, predykcja konkursu w sezonie T z treningami/QUA sprzed zawodów).',
+  'admin.nnBtSub':
+    'Symulacja kolejnych sezonów konkurs po konkursie (nauka na latach < T, predykcja konkursu w sezonie T z treningami/QUA sprzed zawodów).',
   'admin.nnBtProgTitle': 'Postęp walidacji kroczącej:',
   'admin.nnBtDefaultMsg': 'Obliczanie prognoz historycznych...',
   'admin.nnBtErrorPrefix': '❌ Błąd backtestu: {error}',
@@ -1884,7 +2029,8 @@ export const pl = {
   'admin.thBtSpearman': 'Spearman',
   'admin.msgRefresh': '🔄 Odśwież',
   'admin.msgSending': 'Wysyłanie...',
-  'admin.diffNoSubstantiveChanges': 'Brak zmian w danych merytorycznych. (Zmieniły się tylko klucze systemowe w tle).',
+  'admin.diffNoSubstantiveChanges':
+    'Brak zmian w danych merytorycznych. (Zmieniły się tylko klucze systemowe w tle).',
   'admin.errFetchUsersStatus': 'Błąd pobierania ({status})',
   'admin.errFetchUsers': 'Nie udało się pobrać listy użytkowników',
   'admin.errEnterEsmTid': 'Podaj ESM Team ID dla użytkownika {email}.',
@@ -1911,8 +2057,10 @@ export const pl = {
   'admin.errWeatherStart': 'Nie udało się uruchomić enrichera',
   'admin.msgWeatherStopSent': 'Wysłano sygnał zatrzymania wzbogacania bazy...',
   'admin.msgNightlyDone': 'Nocne pobieranie bazy zostało zakończone pomyślnie!',
-  'admin.alertNightlyNoCat': 'Wybierz przynajmniej jedną kategorię zawodów do nocnego przetwarzania.',
-  'admin.confirmNightly': 'Czy na pewno chcesz uruchomić nocne przetwarzanie bazy dla sezonów {lo}–{hi} ({years} lat) i kategorii: {cats}?',
+  'admin.alertNightlyNoCat':
+    'Wybierz przynajmniej jedną kategorię zawodów do nocnego przetwarzania.',
+  'admin.confirmNightly':
+    'Czy na pewno chcesz uruchomić nocne przetwarzanie bazy dla sezonów {lo}–{hi} ({years} lat) i kategorii: {cats}?',
   'admin.msgNightlyStarted': 'Nocne pobieranie zostało uruchomione w tle.',
   'admin.errNightlyStart': 'Nie udało się uruchomić nocnego przetwarzania',
   'admin.msgNightlyStopSent': 'Wysłano sygnał bezpiecznego zatrzymania nocnego przetwarzania...',
@@ -1936,21 +2084,26 @@ export const pl = {
   'admin.toastReviewApprovedAll': 'Zaakceptowano wszystkie zmiany.',
   'admin.toastReviewRejectedAll': 'Odrzucono wszystkie zmiany.',
   'admin.toastReviewError': 'Nie udało się wykonać akcji kwarantanny.',
-  'admin.confirmRejectAllSessions': 'UWAGA: Czy na pewno chcesz ODRZUCIĆ I USUNĄĆ wszystkie ({count}) oczekujące sesje z kwarantanny?',
+  'admin.confirmRejectAllSessions':
+    'UWAGA: Czy na pewno chcesz ODRZUCIĆ I USUNĄĆ wszystkie ({count}) oczekujące sesje z kwarantanny?',
   'admin.msgTrainErr': '❌ Błąd treningu modelu: {error}',
   'admin.msgTrainOk': '✅ Trening modelu zakończony pomyślnie!',
   'admin.confirmResetHyper': 'Przywrócić domyślne hiperparametry sieci w MongoDB?',
-  'admin.msgResetHyperOk': '↩️ Przywrócono domyślne hiperparametry w MongoDB. Uruchom „Trenuj model”, aby przebudować wagi.',
-  'admin.confirmAutotune': 'Uruchomić 2-etapowy Auto-Tuning na podstawie Walk-Forward Backtestu? Jeśli znajdzie lepsze parametry, zapisze je w MongoDB i automatycznie przetrenowuje model.',
+  'admin.msgResetHyperOk':
+    '↩️ Przywrócono domyślne hiperparametry w MongoDB. Uruchom „Trenuj model”, aby przebudować wagi.',
+  'admin.confirmAutotune':
+    'Uruchomić 2-etapowy Auto-Tuning na podstawie Walk-Forward Backtestu? Jeśli znajdzie lepsze parametry, zapisze je w MongoDB i automatycznie przetrenowuje model.',
   'admin.errAutotuneStart': 'Nie udało się uruchomić Auto-Tunera',
   'admin.errBacktestStart': 'Nie udało się uruchomić backtestu',
-  'admin.confirmRetrain': 'Czy na pewno chcesz przetrenować sieć neuronową na aktualnych danych z bazy? Operacja może potrwać kilka minut.',
+  'admin.confirmRetrain':
+    'Czy na pewno chcesz przetrenować sieć neuronową na aktualnych danych z bazy? Operacja może potrwać kilka minut.',
   'admin.msgRetrainStarted': 'Trening modelu został uruchomiony w tle.',
   'admin.errRetrainStart': 'Nie udało się uruchomić treningu modelu',
   'admin.errSendReply': 'Nie udało się wysłać odpowiedzi.',
   'app.docTitle': 'FantaSKI • Fantasy & Wyniki Skoków Narciarskich',
   'pred.profGem': '🌟 Perełka PK',
-  'pred.legendGemDesc': 'Wyróżniający się zawodnik zaplecza (Puchar Kontynentalny) z minimalnym stażem w Pucharze Świata.',
+  'pred.legendGemDesc':
+    'Wyróżniający się zawodnik zaplecza (Puchar Kontynentalny) z minimalnym stażem w Pucharze Świata.',
   'draft.optCompleted': '✅ {place} ({date}) — rozegrany',
   'draft.optUpcoming': '⏳ {place} ({dateLabel}) — od {date}',
   'draft.backToHub': '← Wszystkie ligi',
@@ -1965,7 +2118,8 @@ export const pl = {
   'draft.hubCurrentTurn': 'Wybiera:',
   'draft.hubYourRank': 'Twoja pozycja',
   'draft.hubYourPts': 'Twoje punkty',
-  'draft.hubNoLeaguesSub': 'Utwórz własną ligę drafta lub dołącz kodem zaproszenia od znajomych, aby rywalizować w sezonie.',
+  'draft.hubNoLeaguesSub':
+    'Utwórz własną ligę drafta lub dołącz kodem zaproszenia od znajomych, aby rywalizować w sezonie.',
   'draft.switchLeaguePlaceholder': 'Przełącz ligę...',
   'draft.stepLobby': 'Lobby',
   'draft.stepDraft': 'Wybór składów',
@@ -2027,7 +2181,8 @@ export const pl = {
   'draft.chartModePerEvent': 'Punkty w konkursie',
   'draft.chartModeRank': 'Pozycja w tabeli',
   'draft.chartEmptyTitle': 'Brak rozegranych konkursów w zakresie ligi',
-  'draft.chartEmptySub': 'Wykres porównawczy pojawi się automatycznie po zakończeniu pierwszego konkursu.',
+  'draft.chartEmptySub':
+    'Wykres porównawczy pojawi się automatycznie po zakończeniu pierwszego konkursu.',
   'draft.chartShowAllPlayers': 'Pokaż wszystkich',
   'draft.chartHintTap': 'Najedź lub dotknij konkurs na wykresie, aby zobaczyć szczegóły.',
   'draft.chartTooltipPoints': 'Pkt',
@@ -2044,7 +2199,7 @@ export const pl = {
   'draft.athleteChartLegendTop30': 'TOP 30',
   'draft.athleteChartLegendZero': '0 pkt / brak',
   'draft.athleteChartRankLabel': 'Miejsce: {rank}',
-    'draft.subTabCompetitions': 'Konkursy',
+  'draft.subTabCompetitions': 'Konkursy',
   'draft.compsTitle': 'Wyniki konkurs po konkursie',
   'draft.compsSubtitle': 'Rozegrane konkursy: {count} • najnowszy na górze',
   'draft.compsModeEvent': 'Wyniki konkursu',
@@ -2052,7 +2207,8 @@ export const pl = {
   'draft.compsExpandAll': 'Rozwiń wszystkie',
   'draft.compsCollapseAll': 'Zwiń wszystkie',
   'draft.compsEmptyTitle': 'Brak rozegranych konkursów',
-  'draft.compsEmptySub': 'Zestawienie pojawi się po zakończeniu pierwszego konkursu objętego punktacją ligi.',
+  'draft.compsEmptySub':
+    'Zestawienie pojawi się po zakończeniu pierwszego konkursu objętego punktacją ligi.',
   'draft.compsLatestTag': 'Najnowszy',
   'draft.compsWinnerBadge': 'Najlepszy',
   'draft.compsYourScore': 'Ty',
@@ -2096,7 +2252,8 @@ export const pl = {
   'live.adminCodexApply': 'Zastosuj',
   'live.adminCodexReset': 'Auto',
   'live.idleTitle': 'Aktualnie brak aktywnej transmisji',
-  'live.idleSub': 'Gdy rozpoczną się treningi, kwalifikacje lub konkurs, wyniki na żywo pojawią się tutaj automatycznie.',
+  'live.idleSub':
+    'Gdy rozpoczną się treningi, kwalifikacje lub konkurs, wyniki na żywo pojawią się tutaj automatycznie.',
   'live.disabledTitle': 'Moduł na żywo jest obecnie wyłączony',
   'live.disabledSub': 'Aktualne i archiwalne wyniki wszystkich zawodów znajdziesz w Bazie sesji.',
   'live.nextEventLabel': 'Najbliższe zawody w kalendarzu',
@@ -2112,28 +2269,52 @@ export const pl = {
   'live.gate': 'Belka',
   'live.juryMessages': 'Komunikaty jury',
   'live.drawerTitle': '📊 Porównanie składów na żywo ({place})',
-  'live.drawerSub': 'Twój skład ESM, składy znajomych oraz zapisane zestawy aktualizowane na bieżąco.',
+  'live.drawerSub':
+    'Twój skład ESM, składy znajomych oraz zapisane zestawy aktualizowane na bieżąco.',
   'live.resultsHeading': 'Wyniki LIVE',
   'live.waitingResults': 'Lista wyników jest jeszcze pusta — czekamy na pierwsze skoki.',
   'live.floatingCompare': '⚖️ Porównaj',
 
   // === WEEKEND SUMMARY VIEW ===
+  'weekend.specialSortLabel': 'Sortowanie specjalne',
+  'weekend.specialSortDefault': 'Sortuj: domyślnie',
+  'weekend.sortVirtualPtsSum': 'Suma pkt (wirtualne sesje)',
+  'weekend.sortNotesSum': 'Suma not',
+  'weekend.sortVirtualPtsAvg': 'Średnia pkt (wirtualne)',
+  'weekend.sortNotesAvg': 'Średnia not',
+  'weekend.sortDistAvg': 'Średnia odległość',
+  'weekend.sortRankAvg': 'Średnie miejsce (od najniższego)',
+  'weekend.colVirtualPtsSum': 'Wirt. pkt',
+  'weekend.colNotesSum': 'Suma not',
+  'weekend.colVirtualPtsAvg': 'Śr. wirt.',
+  'weekend.colNotesAvg': 'Śr. nota',
+  'weekend.colDistAvg': 'Śr. odl.',
+  'weekend.colRankAvg': 'Śr. msc.',
+  'weekend.colSpecialHint':
+    'Wyliczone wyłącznie z faktycznie oddanych skoków (pod wynikiem liczba serii)',
+  'weekend.topFilterLabel': 'Top w każdej sesji',
+  'weekend.topFilterAll': 'Top w sesjach: wszyscy',
+  'weekend.topFilterN': 'Każda sesja Top {n}',
+
   'weekend.loading': 'Ładowanie tabeli weekendowej...',
   'weekend.loadError': 'Nie udało się pobrać podsumowania weekendu.',
   'weekend.otherSessionsLabel': 'Pozostałe sesje:',
   'weekend.pendingSessionsLabel': 'Oczekujące sesje:',
   'weekend.squadBarTitle': 'Porównywarka składów (cały weekend)',
   'weekend.squadWeekendPts': 'Suma PŚ weekend',
-  'weekend.squadHint': 'Kliknij zawodnika, aby złożyć testowy skład (max 8) i podliczyć cały weekend.',
+  'weekend.squadHint':
+    'Kliknij zawodnika, aby złożyć testowy skład (max 8) i podliczyć cały weekend.',
   'weekend.drawerTitle': '📊 Porównanie składów na weekend ({place})',
-  'weekend.drawerSub': 'Twój skład ESM, składy znajomych oraz zapisane zestawy dla całego weekendu.',
+  'weekend.drawerSub':
+    'Twój skład ESM, składy znajomych oraz zapisane zestawy dla całego weekendu.',
   'weekend.noSquadsYet': 'Brak zapisanych składów lub powiązanej drużyny ESM.',
   'weekend.searchPh': 'Szukaj zawodnika lub kraju...',
   'weekend.allCountries': 'Wszystkie kraje',
   'weekend.onlySelectedToggle': 'Tylko zaznaczeni / skład',
   'weekend.scrollHint': 'Przesuwaj tabelę w poziomie — kolumna zawodnika jest przypięta.',
   'weekend.noResultsYet': 'Żadna sesja w tym weekendzie nie posiada jeszcze wyników.',
-  'weekend.emptySquadFilter': 'Nie zaznaczono jeszcze żadnego zawodnika ani nie masz aktywnego składu ESM.',
+  'weekend.emptySquadFilter':
+    'Nie zaznaczono jeszcze żadnego zawodnika ani nie masz aktywnego składu ESM.',
   'weekend.emptyAfterFilters': 'Brak zawodników spełniających wybrane filtry.',
   'weekend.thAthlete': 'Zawodnik',
   'weekend.thWeekendSum': 'Suma PŚ',
@@ -2169,7 +2350,8 @@ export const pl = {
   'weekend.exportExcel': 'Eksport Excel (.xlsx)',
   'weekend.exporting': 'Eksportowanie...',
   'weekend.exportError': 'Nie udało się wyeksportować pliku Excel.',
-  'weekend.cellClickHint': 'Kliknij dowolną komórkę skoku, aby zobaczyć szczegóły (prędkość, wiatr, belka).',
+  'weekend.cellClickHint':
+    'Kliknij dowolną komórkę skoku, aby zobaczyć szczegóły (prędkość, wiatr, belka).',
   'weekend.modalColSession': 'Sesja',
   'weekend.modalColDist': 'Dystans',
   'weekend.modalColPts': 'Nota',

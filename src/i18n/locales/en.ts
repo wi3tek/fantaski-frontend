@@ -150,7 +150,8 @@ const en: Record<I18nKey, string> = {
   'nav.tab.draft': 'Draft',
   'mySquad.placeholder.title': 'My Squad',
   'mySquad.placeholder.badge': 'Coming soon',
-  'mySquad.placeholder.desc': 'The Fantasy squad management view is currently being built. In the meantime, you can use Draft or your Profile.',
+  'mySquad.placeholder.desc':
+    'The Fantasy squad management view is currently being built. In the meantime, you can use Draft or your Profile.',
   'mySquad.placeholder.toDraft': 'Go to Draft',
   'mySquad.placeholder.toProfile': 'My Profile',
   // === MY SQUAD (FANTASY COMMAND CENTER) ===
@@ -164,10 +165,12 @@ const en: Record<I18nKey, string> = {
   'mySquad.syncingEsm': 'Syncing...',
   'mySquad.lastSynced': 'Updated: {time}',
   'mySquad.connectBannerTitle': 'Connect your ESM account to track your squad live',
-  'mySquad.connectBannerDesc': 'Once your ESM account is linked, you will see your starting four, bench, weekend points, and comparisons with friends here. You can also preview any saved custom squad.',
+  'mySquad.connectBannerDesc':
+    'Once your ESM account is linked, you will see your starting four, bench, weekend points, and comparisons with friends here. You can also preview any saved custom squad.',
   'mySquad.connectEsmBtn': 'Connect in Profile',
   'mySquad.emptySavedTitle': 'No saved squad to preview yet',
-  'mySquad.emptySavedDesc': 'Link your ESM account in Profile or save your own 8 jumpers in the session, weekend, or comparison views.',
+  'mySquad.emptySavedDesc':
+    'Link your ESM account in Profile or save your own 8 jumpers in the session, weekend, or comparison views.',
   'mySquad.goToSessions': 'Go to results',
   'mySquad.goToStats': 'Open comparison',
   'mySquad.kpiSquadValue': 'Squad value',
@@ -188,7 +191,8 @@ const en: Record<I18nKey, string> = {
   'mySquad.ctaWeekendTable': 'Weekend table',
   'mySquad.ctaCompare': 'Comparison',
   'mySquad.rosterTitle': 'Your eight',
-  'mySquad.rosterSub': 'Split into starting four and bench with recent points, form strip, and readiness status.',
+  'mySquad.rosterSub':
+    'Split into starting four and bench with recent points, form strip, and readiness status.',
   'mySquad.viewHill': 'Hill',
   'mySquad.viewList': 'List',
   'mySquad.arenaAria': 'Ski hill squad view',
@@ -211,7 +215,7 @@ const en: Record<I18nKey, string> = {
   'mySquad.badgeValueTitle': 'Strong recent form relative to current price',
   'mySquad.exportPngBtn': 'Share PNG',
   'mySquad.exportPngDownload': 'Download PNG',
-  'mySquad.exportPngTitle': 'Export squad image (e.g. for Messenger)',
+  'mySquad.exportPngTitle': 'Share squad',
   'mySquad.exportingPng': 'Exporting...',
   'mySquad.exportPngSuccess': 'Squad image ready!',
   'mySquad.exportPngError': 'Could not generate squad image.',
@@ -230,7 +234,8 @@ const en: Record<I18nKey, string> = {
   'mySquad.optimalSub': 'Heuristic: last 5 competitions form, excluding injured{hillNote}.',
   'mySquad.optimalHillNote': ' + hill fit ({hill})',
   'mySquad.optimalOkTitle': 'Your starting 4 looks optimal',
-  'mySquad.optimalOkDesc': 'Your current starters carry the strongest readiness and form rating in your eight.',
+  'mySquad.optimalOkDesc':
+    'Your current starters carry the strongest readiness and form rating in your eight.',
   'mySquad.optimalSwapTitle': 'Consider rotating from the bench',
   'mySquad.optimalSwapAction': 'Start {inName} over {outName}',
   'mySquad.optimalSwapReasonInjured': 'excluded due to injury / unavailability',
@@ -258,7 +263,8 @@ const en: Record<I18nKey, string> = {
   'mySquad.transferCompareLink': 'Compare in Comparison',
   'mySquad.historyTitle': 'Squad points history',
   'mySquad.historySub': 'World Cup competition points weekend by weekend in the current season.',
-  'mySquad.historyDisclaimer': 'Note: historical weekends are calculated using your current squad (past transfer windows are not stored).',
+  'mySquad.historyDisclaimer':
+    'Note: historical weekends are calculated using your current squad (past transfer windows are not stored).',
   'mySquad.historyLegendStarters': 'Starting 4',
   'mySquad.historyLegendAll': 'All 8',
   'mySquad.historyNoData': 'No completed World Cup weekends this season yet to plot.',
@@ -276,6 +282,12 @@ const en: Record<I18nKey, string> = {
   'mySquad.tournamentTcs': 'TCS',
   'mySquad.tournamentRawAir': 'Raw Air',
   'mySquad.tournamentPlanica': 'Planica 7',
+  'mySquad.transferSellTitle': 'Sell',
+  'mySquad.transferBuyTitle': 'Buy',
+  'mySquad.transferSellHint': 'Pick a jumper from your squad to match replacements:',
+  'mySquad.transferBuyFor': 'Replacements for: {name}',
+  'mySquad.transferReasonSuspended': 'Red card / suspended',
+  'mySquad.transferNoBuyForTarget': 'No active replacements in a similar price range.',
   'nav.bottomNavAria': 'Main navigation',
   'nav.login': 'Sign in',
   'nav.loginMobile': '🚀 Sign in to account',
@@ -314,8 +326,10 @@ const en: Record<I18nKey, string> = {
   'auth.loggingIn': 'Signing in...',
   'auth.submitBtn': 'Sign in',
   'auth.plansTitle': 'Available FantaSKI plans:',
-  'auth.planFreeDesc': 'FIS databases, standings, Comparison (up to 2 jumpers & 10 jumps) and 1 Draft league.',
-  'auth.planProDesc': 'Unlimited Comparison & ESM squads, unlimited Draft leagues, Fantasy prices and AI Predictions.',
+  'auth.planFreeDesc':
+    'FIS databases, standings, Comparison (up to 2 jumpers & 10 jumps) and 1 Draft league.',
+  'auth.planProDesc':
+    'Unlimited Comparison & ESM squads, unlimited Draft leagues, Fantasy prices and AI Predictions.',
   'auth.freeBadge': 'FREE (signed in)',
   'auth.loginError': 'Test login error',
   'auth.googleError': 'Google Sign-In error',
@@ -323,7 +337,8 @@ const en: Record<I18nKey, string> = {
   'notice.contactAdmin': '✨ Contact Administrator',
   'support.badge': 'CONTACT ADMINISTRATOR',
   'support.title': 'Send a message',
-  'support.desc': 'Your request goes directly to the admin panel. You will receive a notification when the admin replies.',
+  'support.desc':
+    'Your request goes directly to the admin panel. You will receive a notification when the admin replies.',
   'support.sent': '✅ Your message has been sent to the administrator!',
   'support.goMessages': '💬 Go to my messages',
   'support.ph': 'Briefly describe your question or request PRO access...',
@@ -344,32 +359,41 @@ const en: Record<I18nKey, string> = {
   'router.noAccessMsg': 'This admin section is restricted. Contact the site administrator.',
   'router.blockedBadge': 'RESTRICTED',
   'router.loginReqTitle': 'Free sign-in required',
-  'router.loginReqMsg': 'Sign in for free with Google to use the jumper comparison tool and Draft leagues.',
+  'router.loginReqMsg':
+    'Sign in for free with Google to use the jumper comparison tool and Draft leagues.',
   'router.loginReqBadge': 'SIGN IN',
   'router.proLoginTitle': 'Sign-in required',
   'router.proLoginMsg': 'AI predictions require signing in with an active PRO package.',
   'router.proReqTitle': 'FantaSKI PRO required',
-  'router.proReqMsg': 'AI predictions and neural network models are available exclusively with FantaSKI PRO. Contact an administrator to activate PRO.',
+  'router.proReqMsg':
+    'AI predictions and neural network models are available exclusively with FantaSKI PRO. Contact an administrator to activate PRO.',
 
   'login.badge': 'WINTER SEASON 2026/27',
-  'login.subtitle': 'Your ski jumping hub: FIS results, jumper comparison, Draft leagues, and AI race predictions.',
+  'login.subtitle':
+    'Your ski jumping hub: FIS results, jumper comparison, Draft leagues, and AI race predictions.',
   'login.cardTitle': 'Sign in to FantaSKI',
   'login.cardSub': 'Quick access with your Google account — no passwords or extra forms.',
   'login.devTitle': 'Test Login (Dev)',
   'login.devBtn': 'Sign in',
   'login.guestHint': 'Browse as guest:',
   'login.featDraftTitle': 'Draft Leagues',
-  'login.featDraftDesc': 'Create your own league or join with an 8-character invite code and compete across the season (1 league free, unlimited in PRO).',
+  'login.featDraftDesc':
+    'Create your own league or join with an 8-character invite code and compete across the season (1 league free, unlimited in PRO).',
   'login.featStatsTitle': 'Jumper Comparison & ESM',
-  'login.featStatsDesc': 'Compare jump form and series (up to 2 jumpers / 10 jumps free, unlimited + ESM squads in PRO).',
+  'login.featStatsDesc':
+    'Compare jump form and series (up to 2 jumpers / 10 jumps free, unlimited + ESM squads in PRO).',
   'login.featDbTitle': 'FIS Database & Calendar',
-  'login.featDbDesc': 'Full results from training, qualifications, competitions, hill profiles, and FIS standings.',
+  'login.featDbDesc':
+    'Full results from training, qualifications, competitions, hill profiles, and FIS standings.',
   'login.featAiTitle': 'AI Predictions (PRO)',
-  'login.featAiDesc': 'Neural network, 300 Monte Carlo simulations, wind forecasts, and Fantasy valuations before every event.',
+  'login.featAiDesc':
+    'Neural network, 300 Monte Carlo simulations, wind forecasts, and Fantasy valuations before every event.',
   'login.expiredTitle': 'Signed out automatically',
   'login.expiredDesc': 'Your session expired. Sign in again to continue.',
-  'login.freeSmall': '1 Draft league (create or join), Comparison (max 2 jumpers / 10 jumps), FIS Databases & Standings.',
-  'login.proSmall': 'Unlimited Draft leagues, full Comparison + ESM squads, Fantasy prices, and AI Predictions.',
+  'login.freeSmall':
+    '1 Draft league (create or join), Comparison (max 2 jumpers / 10 jumps), FIS Databases & Standings.',
+  'login.proSmall':
+    'Unlimited Draft leagues, full Comparison + ESM squads, Fantasy prices, and AI Predictions.',
 
   'dash.loading': 'Preparing your FantaSKI dashboard...',
   'dash.greeting': 'Hello',
@@ -466,9 +490,12 @@ const en: Record<I18nKey, string> = {
   'profile.resetChanges': '✕ Revert changes',
   'profile.planTitle': '💎 Your Plan & Features',
   'profile.planSub': 'Details of your active FantaSKI account.',
-  'profile.roleAdminDesc': 'Full technical access: FIS scrapers, quarantine review, user roles and neural network training.',
-  'profile.roleProDesc': 'Full analytics plan: unlimited comparison, all ESM friend squads, unlimited Draft leagues and AI predictions.',
-  'profile.roleFreeDesc': 'Free tier: FIS databases & standings, 1 Draft league, jumper comparison (max 2 jumpers / 10 jumps).',
+  'profile.roleAdminDesc':
+    'Full technical access: FIS scrapers, quarantine review, user roles and neural network training.',
+  'profile.roleProDesc':
+    'Full analytics plan: unlimited comparison, all ESM friend squads, unlimited Draft leagues and AI predictions.',
+  'profile.roleFreeDesc':
+    'Free tier: FIS databases & standings, 1 Draft league, jumper comparison (max 2 jumpers / 10 jumps).',
   'profile.modulesTitle': 'Available modules:',
   'profile.modDb': '✓ Jumpers, sessions, hills & FIS standings databases',
   'profile.modStats': 'Jumper Comparison (Analytics Panel)',
@@ -476,12 +503,15 @@ const en: Record<I18nKey, string> = {
   'profile.modPred': 'AI Predictions (Neural Network & Wind Simulator)',
   'profile.modAdmin': '✓ Database Admin Panel & FIS Scrapers',
   'profile.esmTitle': '🏆 esmManager — Squad & Friends',
-  'profile.esmSub': 'Your current squad and accepted friends automatically appear in the Squad Comparison on event pages.',
+  'profile.esmSub':
+    'Your current squad and accepted friends automatically appear in the Squad Comparison on event pages.',
   'profile.esmSyncBtn': '🔄 Refresh squads',
   'profile.esmSyncing': 'Syncing...',
   'profile.esmNotLinked': 'Your account is not linked to an esmManager team yet.',
-  'profile.esmNotLinkedP1': 'For security reasons, linking your FantaSKI account to an esmManager Team ID is done by an Administrator.',
-  'profile.esmNotLinkedP2': 'Once linked, your sync status and lineup will automatically appear here.',
+  'profile.esmNotLinkedP1':
+    'For security reasons, linking your FantaSKI account to an esmManager Team ID is done by an Administrator.',
+  'profile.esmNotLinkedP2':
+    'Once linked, your sync status and lineup will automatically appear here.',
   'profile.esmMyTeam': '⛷️ My Squad',
   'profile.esmTeamId': 'Team ID',
   'profile.esmLastSync': 'Last sync',
@@ -489,7 +519,8 @@ const en: Record<I18nKey, string> = {
   'profile.esmStartersHeading': '⭐ Starters ({count})',
   'profile.esmBenchHeading': '🪑 Bench ({count})',
   'profile.esmFriendsTitle': '👥 esmManager Friends',
-  'profile.esmFriendsSub': 'Invite other FantaSKI players with an ESM squad. Their rosters will appear automatically in event comparisons.',
+  'profile.esmFriendsSub':
+    'Invite other FantaSKI players with an ESM squad. Their rosters will appear automatically in event comparisons.',
   'profile.esmIncoming': '📩 Pending invitations ({count})',
   'profile.esmOutgoing': '📤 Sent invitations ({count})',
   'profile.esmAcceptedFriends': '🤝 Friends ({count})',
@@ -511,9 +542,11 @@ const en: Record<I18nKey, string> = {
   'profile.notifEmpty': 'No saved notifications.',
   'profile.notifOpen': 'Open →',
   'profile.msgTitle': '💬 Messages to Administrator',
-  'profile.msgSub': 'Ask about PRO access, ESM integration or report an issue — replies appear here and in the notification bell.',
+  'profile.msgSub':
+    'Ask about PRO access, ESM integration or report an issue — replies appear here and in the notification bell.',
   'profile.msgLoading': 'Loading conversation...',
-  'profile.msgEmpty': 'You have not sent any messages yet. Write below to start a chat with an administrator.',
+  'profile.msgEmpty':
+    'You have not sent any messages yet. Write below to start a chat with an administrator.',
   'profile.msgSenderAdmin': '🛡️ Administrator',
   'profile.msgSenderYou': '👤 You',
   'profile.msgPh': 'Write a message to administrator...',
@@ -618,7 +651,8 @@ const en: Record<I18nKey, string> = {
   'athleteDetail.priceHistory.loading': 'Loading price history...',
   'athleteDetail.priceHistory.error': 'Could not load price history.',
   'athleteDetail.priceHistory.emptyTitle': 'Price history is still building up',
-  'athleteDetail.priceHistory.emptyDesc': 'Valuations are recorded from the moment price monitoring was enabled (earlier prices were not archived).',
+  'athleteDetail.priceHistory.emptyDesc':
+    'Valuations are recorded from the moment price monitoring was enabled (earlier prices were not archived).',
   'athleteDetail.priceHistory.statStart': 'Start',
   'athleteDetail.priceHistory.statMin': 'Min',
   'athleteDetail.priceHistory.statMax': 'Max',
@@ -656,7 +690,8 @@ const en: Record<I18nKey, string> = {
   'sessions.statusCancelled': '✕ Cancelled',
   'sessions.resultsStatusPending': '⏳ Pending',
   'sessions.resultsStatusProvisional': '🕒 Provisional',
-  'sessions.resultsStatusProvisionalHint': 'Provisional results — official verification in progress.',
+  'sessions.resultsStatusProvisionalHint':
+    'Provisional results — official verification in progress.',
   'sessions.resultsStatusOfficial': '✓ Official',
   'sessions.resultsStatusCancelled': '✕ Cancelled',
   'sessions.lastCheckedAt': 'Checked: {date}',
@@ -715,7 +750,8 @@ const en: Record<I18nKey, string> = {
   'sessionDetail.refreshSession': 'Refresh session',
   'sessionDetail.refreshSessionOk': 'Session updated from FIS.',
   'sessionDetail.refreshSessionErr': 'Failed to refresh session from FIS.',
-  'sessionDetail.awaitingBanner': '⏳ Awaiting results for this session. Once finished or published, click "Refresh session".',
+  'sessionDetail.awaitingBanner':
+    '⏳ Awaiting results for this session. Once finished or published, click "Refresh session".',
   'sessionDetail.showInTable': 'Highlight in table',
   'sessionDetail.showInTableTitle': 'Select these athletes in the table below',
   'sessionDetail.delSquadTitle': 'Delete saved squad',
@@ -726,18 +762,21 @@ const en: Record<I18nKey, string> = {
   'sessionDetail.tableTip': '💡 Click any row or 📦 box to add a jumper to your test lineup',
   'sessionDetail.modeCards': '🪪 Cards',
   'sessionDetail.modeTable': '📊 Table',
-  'sessionDetail.cancelledBanner': '⚠️ Notice: This session was officially cancelled or interrupted.',
+  'sessionDetail.cancelledBanner':
+    '⚠️ Notice: This session was officially cancelled or interrupted.',
   'sessionDetail.thPkgTitle': 'Add to lineup',
   'sessionDetail.thName': 'Jumper',
   'sessionDetail.max8Alert': 'You can select up to 8 athletes in one lineup!',
   'sessionDetail.selectOneAlert': 'Select at least one athlete!',
 
-  'hills.desc': 'Grouped by Venue, Hill Type, and Version History (K/HS upgrades & official hill records).',
+  'hills.desc':
+    'Grouped by Venue, Hill Type, and Version History (K/HS upgrades & official hill records).',
   'hills.addBtn': '+ Add new hill / version',
   'hills.statComplexes': 'Venues / Complexes',
   'hills.statTypes': 'Hill sizes',
   'hills.statVersions': 'Historical versions',
-  'hills.searchPh': 'Search by venue, country code or record holder (e.g. Zakopane, POL, Planica)...',
+  'hills.searchPh':
+    'Search by venue, country code or record holder (e.g. Zakopane, POL, Planica)...',
   'hills.filterAll': 'All',
   'hills.filterFlying': '🦅 Flying',
   'hills.filterLarge': '🏔️ Large',
@@ -805,13 +844,15 @@ const en: Record<I18nKey, string> = {
   'standings.emptyHint': 'Make sure sessions for {cat} in season {season} have been scraped.',
 
   'search.freePlanLabel': 'Standard access',
-  'search.freeBanner': 'ℹ️ You can compare up to 2 jumpers and up to 10 most recent jumps. See your account details in Profile.',
+  'search.freeBanner':
+    'ℹ️ You can compare up to 2 jumpers and up to 10 most recent jumps. See your account details in Profile.',
   'search.pricesUpdatedAt': 'Prices updated: {date}',
   'search.tabRanking': '📊 Value Ranking',
   'search.tabChart': '📈 Price vs Rank Chart',
   'search.tabDetails': '📋 Jump Details',
   'search.emptyTitle': 'No results for selected criteria',
-  'search.emptyDesc': 'No jumps matched these filters. Selected athletes may not have competed in these events or criteria are too narrow.',
+  'search.emptyDesc':
+    'No jumps matched these filters. Selected athletes may not have competed in these events or criteria are too narrow.',
   'search.resetWc': '🏆 Show full World Cup',
   'search.resetCriteria': '🔄 Reset search criteria',
   'searchForm.title': 'Comparison & Statistics',
@@ -830,9 +871,11 @@ const en: Record<I18nKey, string> = {
   'searchForm.priceMode': 'Price analysis',
   'searchForm.priceModeLocked': 'Price analysis',
   'searchForm.priceModeTitle': 'Filter by Fantasy price and load all jumpers within the range.',
-  'searchForm.priceModeLockedTitle': 'This feature requires extended access — see details in Profile.',
+  'searchForm.priceModeLockedTitle':
+    'This feature requires extended access — see details in Profile.',
   'searchForm.priceLockedNoticeTitle': 'Price analysis unavailable',
-  'searchForm.priceLockedNoticeMsg': 'This feature requires extended access to pricing data. Check your account details in Profile.',
+  'searchForm.priceLockedNoticeMsg':
+    'This feature requires extended access to pricing data. Check your account details in Profile.',
   'searchForm.priceLockedNoticeBadge': 'EXTENDED ACCESS',
   'searchForm.pricePresetsLabel': 'Price tiers:',
   'searchForm.pricePresetBudget': 'Budget',
@@ -888,10 +931,12 @@ const en: Record<I18nKey, string> = {
   'results.mobileNoJump': 'Did not compete in this round',
   'results.fullScreenTitle': 'Full screen',
   'results.emptyAfterFilter1': 'No events matched the active view filters.',
-  'results.emptyAfterFilter2': 'Selected jumpers may not have competed together or "Only common events" is enabled.',
+  'results.emptyAfterFilter2':
+    'Selected jumpers may not have competed together or "Only common events" is enabled.',
   'results.disableOnlyCommon': '✕ Disable "Only common events"',
   'analytics.title': '📊 Statistical Analytics Panel',
-  'analytics.sub': 'Objective metrics for the selected events: averages, medians, scoring hit rates, distance consistency, and hill breakdown.',
+  'analytics.sub':
+    'Objective metrics for the selected events: averages, medians, scoring hit rates, distance consistency, and hill breakdown.',
   'analytics.leadEff': '💎 HIGHEST EFFICIENCY',
   'analytics.leadEffHint': 'Best Fantasy points-to-price ratio (min 1 pt & 2 jumps).',
   'analytics.leadReg': '🎯 TOP 30 CONSISTENCY',
@@ -936,7 +981,8 @@ const en: Record<I18nKey, string> = {
 
   'pred.loadingInit': 'Loading upcoming event and start list...',
   'pred.heroBadge': 'AI EVENT PREDICTIONS',
-  'pred.heroDesc': 'AI evaluates current jumper form, hill history, weather conditions, and repeatability to project upcoming competition results.',
+  'pred.heroDesc':
+    'AI evaluates current jumper form, hill history, weather conditions, and repeatability to project upcoming competition results.',
   'pred.howItWorksShow': 'ℹ️ How do AI predictions work?',
   'pred.howItWorksHide': '▲ Hide AI model details',
   'pred.metaHistory': 'AI training history:',
@@ -988,7 +1034,8 @@ const en: Record<I18nKey, string> = {
   'pred.mobileTotal': 'Total score',
   'pred.mobileStab': 'Consistency:',
 
-  'draft.subtitle': 'Create Draft leagues (3–8 jumpers per team), invite friends by name, and compete for overall season points.',
+  'draft.subtitle':
+    'Create Draft leagues (3–8 jumpers per team), invite friends by name, and compete for overall season points.',
   'draft.proPill': '👑 PRO: Unlimited leagues',
   'draft.freePill': '🆓 Free: {count}/1 league',
   'draft.joinBtn': '🔑 Join league',
@@ -996,7 +1043,8 @@ const en: Record<I18nKey, string> = {
   'draft.createBtn': '+ New Draft league',
   'draft.closeCreateBtn': '✕ Close creator',
   'draft.joinTitle': '🔑 Join league via invite code',
-  'draft.joinSub': 'Enter the 8-character invite code shared by the league host (league must be in Lobby).',
+  'draft.joinSub':
+    'Enter the 8-character invite code shared by the league host (league must be in Lobby).',
   'draft.joinConfirm': '✅ Join league',
   'draft.createTitle': '➕ Create new Draft league',
   'draft.createSub': 'Configure the series, roster size (3–8), and starting competition date.',
@@ -1111,13 +1159,16 @@ const en: Record<I18nKey, string> = {
   'sessions.unknown': 'Unknown',
   'hills.hierarchyBadge': '3-level hierarchy',
   'hills.errFetchHierarchy': 'Failed to load ski hill hierarchy from server.',
-  'hills.mergeCompatibilityErr': 'You can only merge hills of the same profile (e.g. Large/Flying) and same HS size!',
+  'hills.mergeCompatibilityErr':
+    'You can only merge hills of the same profile (e.g. Large/Flying) and same HS size!',
   'hills.mergeConfirmTitle': 'Merge {count} hills',
-  'hills.mergeConfirmText': 'Are you sure you want to merge ({others}) into canonical hill "{targetId}"? All related sessions, results, and quarantine items will be synchronized automatically.',
+  'hills.mergeConfirmText':
+    'Are you sure you want to merge ({others}) into canonical hill "{targetId}"? All related sessions, results, and quarantine items will be synchronized automatically.',
   'hills.mergeSuccess': 'Selected hills merged successfully.',
   'hills.mergeError': 'Error while merging hills.',
   'hills.setCurrentTitleConfirm': 'Mark version as current',
-  'hills.setCurrentTextConfirm': 'Set {hillId} ({unit} {size}, K-{kPoint}) as the current version for {place}? The previous version will become historical.',
+  'hills.setCurrentTextConfirm':
+    'Set {hillId} ({unit} {size}, K-{kPoint}) as the current version for {place}? The previous version will become historical.',
   'hills.setCurrentSuccess': 'Version {hillId} marked as current.',
   'hills.setCurrentError': 'Error changing current version.',
   'hills.errRequiredFields': 'Fill in required fields: place and hill size.',
@@ -1126,7 +1177,8 @@ const en: Record<I18nKey, string> = {
   'hills.editVersionSuccess': 'Updated parameters of version {hillId}.',
   'hills.editVersionError': 'Error updating hill version.',
   'hills.delConfirmTitle': 'Confirm hill version deletion',
-  'hills.delConfirmText': 'Are you sure you want to permanently delete hill version: {hillId}? If it is current, the newest historical version will automatically become current.',
+  'hills.delConfirmText':
+    'Are you sure you want to permanently delete hill version: {hillId}? If it is current, the newest historical version will automatically become current.',
   'hills.delSuccess': 'Deleted version {hillId}.',
   'hills.delError': 'Error deleting hill version.',
   'hills.versionsOne': 'version',
@@ -1168,7 +1220,8 @@ const en: Record<I18nKey, string> = {
   'sessionDetail.leader': '👑 Leader',
   'sessionDetail.pickAria': 'Select {name}',
   'search.freeLimitTitle': 'Free account limit',
-  'search.freeLimitSearchMsg': 'A free account lets you compare up to 2 athletes and 10 jumps at once. Upgrade to PRO for unlimited athletes and full history.',
+  'search.freeLimitSearchMsg':
+    'A free account lets you compare up to 2 athletes and 10 jumps at once. Upgrade to PRO for unlimited athletes and full history.',
   'search.freeBadgeMax2': 'FREE: MAX 2',
   'search.fetchErrTitle': 'Data loading error',
   'search.fetchErrBadge': 'ERROR',
@@ -1187,7 +1240,8 @@ const en: Record<I18nKey, string> = {
   'searchForm.errPickTitle': 'Select athletes',
   'searchForm.errPickMsg': 'Add at least one jumper to the list to load and compare statistics.',
   'searchForm.errPickBadge': 'ATHLETE REQUIRED',
-  'searchForm.errFreeMsg': 'A free account lets you compare up to 2 athletes simultaneously. Upgrade to PRO to analyze unlimited jumpers.',
+  'searchForm.errFreeMsg':
+    'A free account lets you compare up to 2 athletes simultaneously. Upgrade to PRO to analyze unlimited jumpers.',
   'searchForm.saveBtnTitle': 'Save current athlete list',
   'searchForm.placePh': 'e.g. Zakopane',
   'results.hideEmptyInline': 'hide empty',
@@ -1325,7 +1379,8 @@ const en: Record<I18nKey, string> = {
   'pred.scaleTail': '-2.5 (Tailwind)',
   'pred.scaleCalm': '0.0 (Calm)',
   'pred.scaleHead': '+3.0 (Headwind)',
-  'pred.predictingLoader': 'Computing predictions for {count} jumpers from form, hill history, and weather...',
+  'pred.predictingLoader':
+    'Computing predictions for {count} jumpers from form, hill history, and weather...',
   'pred.weekendTitle': 'Detected sessions from the current weekend (included in model):',
   'pred.podiumTitle': '🏆 Predicted Podium',
   'pred.winLabel': 'Win:',
@@ -1336,7 +1391,8 @@ const en: Record<I18nKey, string> = {
   'pred.gustiness': 'Gustiness:',
   'pred.windowTrend': 'Window trend:',
   'pred.tempDrift': 'Temp drift:',
-  'pred.corridorNote': 'The model assigned dynamic gate-window conditions per jumper based on start order (regardless of bib).',
+  'pred.corridorNote':
+    'The model assigned dynamic gate-window conditions per jumper based on start order (regardless of bib).',
   'pred.pillAll': 'All',
   'pred.pillTop30': 'TOP 30 (Final)',
   'pred.pillPol': '🇵🇱 Polish only',
@@ -1360,20 +1416,34 @@ const en: Record<I18nKey, string> = {
   'pred.profVolatile': '🎲 Volatile',
   'pred.profFlying': '🦅 Ski Flyer',
   'pred.profBalanced': '⚖️ Consistent',
-  'pred.legendDebDesc': 'World Cup Debutant: Shown only when an athlete has 0 starts in a World Cup main competition (Round 1). Qualification or training jumps do not remove this tag.',
-  'pred.legendScoredDesc': 'The jumper finished in the Top 30 in at least one World Cup competition during the current winter season.',
-  'pred.legendActiveDesc': 'Verification of real winter starts on snow this season. Returning or sidelined athletes (0 winter starts) get an uncertainty adjustment.',
-  'pred.legendEsmDesc': 'Athlete price in Ekstra Skoki Menadżer. Purely informational for managers — price has zero influence on AI predictions.',
-  'pred.legendTop30Desc': 'Probability of reaching Round 2 (places 1–30) computed via Monte Carlo simulation (300 runs) with wind and form variance.',
-  'pred.legendPodiumDesc': 'Probability of finishing in the Top 3 (places 1–3) derived from multi-scenario simulations.',
-  'pred.legendFormDesc': 'Last 4 weeks performance relative to multi-week baseline. ▲ indicates upward form and rising scoring trend.',
-  'pred.legendVenueDesc': 'Evaluates historical results at this exact hill and venue (e.g. Ruka HS142) plus hill-size profile affinity.',
-  'pred.legendClutchDesc': 'Gains ≥ 2.5 positions in competition vs training/qualification rounds. Handles event pressure very well.',
-  'pred.legendChokerDesc': 'Scores better in trial/training rounds than main competitions (avg drop ≥ 3 positions under pressure).',
-  'pred.legendMetronomeDesc': 'High jump repeatability (> 80%). Minimal distance variance between practice and competition rounds.',
-  'pred.legendVolatileDesc': 'Wide distance spread and high point amplitude. Sensitive to momentary form and wind gusts.',
-  'pred.legendFlyingDesc': 'Ski flying specialist (HS 200+). Achieves significantly better results on flying hills than standard hills.',
-  'pred.legendBalancedDesc': 'Performs evenly across trial, qualification, and competition rounds without pressure swings.',
+  'pred.legendDebDesc':
+    'World Cup Debutant: Shown only when an athlete has 0 starts in a World Cup main competition (Round 1). Qualification or training jumps do not remove this tag.',
+  'pred.legendScoredDesc':
+    'The jumper finished in the Top 30 in at least one World Cup competition during the current winter season.',
+  'pred.legendActiveDesc':
+    'Verification of real winter starts on snow this season. Returning or sidelined athletes (0 winter starts) get an uncertainty adjustment.',
+  'pred.legendEsmDesc':
+    'Athlete price in Ekstra Skoki Menadżer. Purely informational for managers — price has zero influence on AI predictions.',
+  'pred.legendTop30Desc':
+    'Probability of reaching Round 2 (places 1–30) computed via Monte Carlo simulation (300 runs) with wind and form variance.',
+  'pred.legendPodiumDesc':
+    'Probability of finishing in the Top 3 (places 1–3) derived from multi-scenario simulations.',
+  'pred.legendFormDesc':
+    'Last 4 weeks performance relative to multi-week baseline. ▲ indicates upward form and rising scoring trend.',
+  'pred.legendVenueDesc':
+    'Evaluates historical results at this exact hill and venue (e.g. Ruka HS142) plus hill-size profile affinity.',
+  'pred.legendClutchDesc':
+    'Gains ≥ 2.5 positions in competition vs training/qualification rounds. Handles event pressure very well.',
+  'pred.legendChokerDesc':
+    'Scores better in trial/training rounds than main competitions (avg drop ≥ 3 positions under pressure).',
+  'pred.legendMetronomeDesc':
+    'High jump repeatability (> 80%). Minimal distance variance between practice and competition rounds.',
+  'pred.legendVolatileDesc':
+    'Wide distance spread and high point amplitude. Sensitive to momentary form and wind gusts.',
+  'pred.legendFlyingDesc':
+    'Ski flying specialist (HS 200+). Achieves significantly better results on flying hills than standard hills.',
+  'pred.legendBalancedDesc':
+    'Performs evenly across trial, qualification, and competition rounds without pressure swings.',
   'pred.thPos': 'Pos',
   'pred.thJumper': 'Jumper',
   'pred.thDist': 'Distance',
@@ -1453,7 +1523,8 @@ const en: Record<I18nKey, string> = {
   'draft.hostDecides': 'Set by host',
   'draft.randomOnStart': 'Random at START',
   'draft.scoringStartLabel': 'Scoring start:',
-  'draft.snakeRule': '🔄 Alternating order: odd rounds go 1 → N, even rounds go N → 1 (the last picker chooses twice on the turn!).',
+  'draft.snakeRule':
+    '🔄 Alternating order: odd rounds go 1 → N, even rounds go N → 1 (the last picker chooses twice on the turn!).',
   'draft.excludedPre': '🚫 Excluded earlier competitions ({count}):',
   'draft.startDraftCount': '🚀 START DRAFT ({count} players)',
   'draft.minPlayersHint': 'At least 2 players must accept to start the draft.',
@@ -1480,8 +1551,10 @@ const en: Record<I18nKey, string> = {
   'draft.noPicksYet': 'No picks yet',
   'draft.esmPriceLabel': 'ESM Price:',
   'draft.finishedBannerTitle': '🏁 Draft finished! All squads ({count} jumpers) are locked.',
-  'draft.finishedCreatorHint': 'As host, click "Start League" to publish the official season standings for {season}.',
-  'draft.finishedGuestHint': 'Waiting for host ({host}) to click "Start League" and open the standings.',
+  'draft.finishedCreatorHint':
+    'As host, click "Start League" to publish the official season standings for {season}.',
+  'draft.finishedGuestHint':
+    'Waiting for host ({host}) to click "Start League" and open the standings.',
   'draft.finalRosters': '📋 Finalized Draft Squads',
   'draft.standingsEyebrow': '🏆 DRAFT OVERALL STANDINGS',
   'draft.standingsSubStart': 'Points counted from',
@@ -1490,7 +1563,8 @@ const en: Record<I18nKey, string> = {
   'draft.picksCountTag': '{count} jumpers',
   'draft.thAthlete': 'Athlete',
   'draft.countedTitle': '✅ Counted competitions ({count})',
-  'draft.noCountedYet': 'No finished events since {date}. Points will update automatically after the next {cat} {season} competition.',
+  'draft.noCountedYet':
+    'No finished events since {date}. Points will update automatically after the next {cat} {season} competition.',
   'draft.excludedBoxTitle': '📅 Calendar & exclusions ({count})',
   'draft.fullCalLink': 'Full calendar (upcoming & past) →',
   'draft.excludedPrefix': 'Excluded:',
@@ -1577,7 +1651,8 @@ const en: Record<I18nKey, string> = {
   'admin.statusNone': 'None',
   'admin.modeInd': 'Individual Only (IND)',
   'admin.modeTeamSoon': 'Team Events (Soon)',
-  'admin.onlyMissingTitle': 'Skips HTTP requests for competitions already complete in the database. Fetches only missing or incomplete sessions.',
+  'admin.onlyMissingTitle':
+    'Skips HTTP requests for competitions already complete in the database. Fetches only missing or incomplete sessions.',
   'admin.onlyMissingDesc': 'Skips complete events (avoids bloat and 429 rate limits)',
   'admin.statusRunningScrape': 'Scraping in progress',
   'admin.statusReady': 'Ready',
@@ -1586,7 +1661,8 @@ const en: Record<I18nKey, string> = {
   'admin.doneOk': 'Completed successfully',
   'admin.sessionsSuffix': '{done} / {total} sessions ({pct}%)',
   'admin.comboEventProgress': 'Combination {combo}/{totalCombos} • Event {ev}/{totalEv} ({pct}%)',
-  'admin.combosDone': 'Combinations: {totalCombos}/{totalCombos} • Events: {totalEv}/{totalEv} (100%)',
+  'admin.combosDone':
+    'Combinations: {totalCombos}/{totalCombos} • Events: {totalEv}/{totalEv} (100%)',
   'admin.combosProgress': '{combo} / {totalCombos} combinations ({pct}%)',
   'admin.metricNewUpdated': 'New / Recovered',
   'admin.inBuffer': '({count} buffered)',
@@ -1601,15 +1677,18 @@ const en: Record<I18nKey, string> = {
   'admin.repReview': 'Sent to quarantine:',
   'admin.repErrors429': '429 errors (flagged in DB):',
   'admin.aiHintPrefix': 'AI Tip:',
-  'admin.aiHintText': 'After updating results in the database, retrain the neural network on the fresh data.',
+  'admin.aiHintText':
+    'After updating results in the database, retrain the neural network on the fresh data.',
   'admin.aiHintBtn': 'Go to: Neural Network →',
-  'admin.dbStateSub': 'Check which seasons and competitions are already in the database, or resume only missing or 429 rate-limited sessions.',
+  'admin.dbStateSub':
+    'Check which seasons and competitions are already in the database, or resume only missing or 429 rate-limited sessions.',
   'admin.stopTask': 'Stop task',
   'admin.stopTaskTitle': 'Safely stop the active scrape job',
   'admin.resume429': '🚦 Retry 429 errors ({count})',
   'admin.resume429Title': 'Fetch only sessions marked with HTTP 429 in the database',
   'admin.fetchMissingAll': '⚡ Fetch all missing ({count})',
-  'admin.fetchMissingAllTitle': 'Fetch only missing sessions directly from DB without full calendar scan',
+  'admin.fetchMissingAllTitle':
+    'Fetch only missing sessions directly from DB without full calendar scan',
   'admin.loadingSeasons': 'Loading database summary...',
   'admin.emptySeasons': 'The database does not contain any loaded sessions yet.',
   'admin.seasonCompleteness': 'Season completeness:',
@@ -1626,13 +1705,15 @@ const en: Record<I18nKey, string> = {
   'admin.competitionsLabel': 'Events:',
   'admin.catTooltip': '{code}: {done}/{total} sessions with results',
   'admin.fetchMissingSeason': '⚡ Fetch missing only ({count})',
-  'admin.fetchMissingSeasonTitle': 'Fetch only missing / 429 sessions for this season without scanning complete events',
+  'admin.fetchMissingSeasonTitle':
+    'Fetch only missing / 429 sessions for this season without scanning complete events',
   'admin.detailsCount': '🔍 Details ({count})',
   'admin.detailsTitle': 'View list of cancelled or missing events',
   'admin.chooseBtn': 'Select',
   'admin.chooseBtnTitle': 'Set this season in the form above',
   'admin.modalTitle': '🔍 Events in Season {season}',
-  'admin.modalSub': 'Detailed verification of competition status: held, cancelled by jury, and missing from database.',
+  'admin.modalSub':
+    'Detailed verification of competition status: held, cancelled by jury, and missing from database.',
   'admin.modalLoading': 'Fetching detailed event list...',
   'admin.sumPlayed': 'Held with results:',
   'admin.sumCancelled': 'Cancelled by jury:',
@@ -1647,16 +1728,19 @@ const en: Record<I18nKey, string> = {
   'admin.thHill': 'Hill',
   'admin.thStatus': 'Status',
   'admin.secCancelledTitle': '💨 Events cancelled by FIS jury (conditions / wind)',
-  'admin.secCancelledDesc': 'These events appear in the official FIS calendar but were cancelled by the jury (e.g. strong wind, thaw). The database records them as cancelled without empty records.',
+  'admin.secCancelledDesc':
+    'These events appear in the official FIS calendar but were cancelled by the jury (e.g. strong wind, thaw). The database records them as cancelled without empty records.',
   'admin.completeSeasonTitle': 'Complete season!',
   'admin.completeSeasonDesc': 'All events in season {season} have been held and have full results.',
   'admin.closeBtn': 'Close',
   'admin.nightlyTitle': '🌙 Nightly Database Batch Scrape',
-  'admin.nightlySub': 'Fetches all results across seasons with rate-limit delay protection against 429 errors and automatic weather enrichment.',
+  'admin.nightlySub':
+    'Fetches all results across seasons with rate-limit delay protection against 429 errors and automatic weather enrichment.',
   'admin.nightlyRunning': 'Running (Active)',
   'admin.nightlyIdle': 'Idle (Ready)',
   'admin.nightlyWarnTitle': 'HTTP 429 (Too Many Requests) Protection:',
-  'admin.nightlyWarnDesc': 'Sends FIS requests at controlled intervals with randomized jitter so you can safely run overnight scrapes without temporary IP blocks. Every fetched competition receives historical weather data immediately.',
+  'admin.nightlyWarnDesc':
+    'Sends FIS requests at controlled intervals with randomized jitter so you can safely run overnight scrapes without temporary IP blocks. Every fetched competition receives historical weather data immediately.',
   'admin.seasonRangeLabel': 'Season range (from – to):',
   'admin.yearsSuffix': '({count} yrs)',
   'admin.fromSeason': 'From season:',
@@ -1676,13 +1760,15 @@ const en: Record<I18nKey, string> = {
   'admin.nightlyUnchanged': 'Unchanged',
   'admin.nightlyWeatherAttached': 'Weather attached',
   'admin.weatherTitle': '🌤️ Weather Data Enrichment (Open-Meteo Archive)',
-  'admin.weatherSub': 'Fetches historical weather conditions (wind, direction, gusts, headwind component, temperature, pressure) for AI predictions.',
+  'admin.weatherSub':
+    'Fetches historical weather conditions (wind, direction, gusts, headwind component, temperature, pressure) for AI predictions.',
   'admin.weatherRunning': 'Enriching in progress',
   'admin.dbDevName': '🗄️ DEV Database (Main)',
   'admin.dbTestName': '🧪 TEST Database',
   'admin.dbProdName': '🚀 PROD Environment',
   'admin.dbSessionsHaveWeather': 'of {total} sessions have weather',
-  'admin.dbProdNote': 'In production, weather data is fetched and attached automatically on the fly with every scraped competition.',
+  'admin.dbProdNote':
+    'In production, weather data is fetched and attached automatically on the fly with every scraped competition.',
   'admin.weatherTargetLabel': 'Target database to enrich:',
   'admin.targetAll': 'All databases (DEV and TEST)',
   'admin.targetDev': 'DEV database only (FIS_DATA_DB_DEV)',
@@ -1694,11 +1780,13 @@ const en: Record<I18nKey, string> = {
   'admin.weatherUpdatedSessions': 'Sessions updated',
   'admin.weatherApiErrors': 'API errors',
   'admin.pdfTitle': 'Training & Trial Round Results Extraction (PDF)',
-  'admin.pdfSub': 'Scans PDF attachments for official trainings and trial rounds, extracts raw text, and populates standalone sessions (TRAINING / TRIAL).',
+  'admin.pdfSub':
+    'Scans PDF attachments for official trainings and trial rounds, extracts raw text, and populates standalone sessions (TRAINING / TRIAL).',
   'admin.pdfRangeLabel': 'Season range for PDF extraction:',
   'admin.pdfCatTypesLabel': 'Event types:',
   'admin.pdfForceTitle': '🔄 Reprocess existing sessions',
-  'admin.pdfForceDesc': 'Re-downloads and re-parses PDFs even for flagged sessions (fills fis_code and standings)',
+  'admin.pdfForceDesc':
+    'Re-downloads and re-parses PDFs even for flagged sessions (fills fis_code and standings)',
   'admin.pdfStartBtn': 'Run Training Extraction (PDF)',
   'admin.pdfStopBtn': 'Stop PDF Extraction',
   'admin.pdfProgressTitle': 'PDF extraction progress:',
@@ -1723,9 +1811,11 @@ const en: Record<I18nKey, string> = {
   'admin.dbgNumbers': 'Numbers:',
   'admin.dbgErrorPrefix': 'ERROR:',
   'admin.athletesQuickPrice': 'Quick Fantasy price update (skips full FIS scrape)',
-  'admin.athletesQuickPriceHint': 'This checkbox sends price change proposals to the athletes_review quarantine, unlike the automatic / direct ESM update above.',
+  'admin.athletesQuickPriceHint':
+    'This checkbox sends price change proposals to the athletes_review quarantine, unlike the automatic / direct ESM update above.',
   'admin.esmSyncTitle': 'Automatic ESM price sync',
-  'admin.esmSyncSub': 'Schedule status (post-competition retry + daily fallback) and quick direct refresh.',
+  'admin.esmSyncSub':
+    'Schedule status (post-competition retry + daily fallback) and quick direct refresh.',
   'admin.esmSyncRefreshStatus': 'Refresh status',
   'admin.esmSyncMissingConfigTitle': 'Missing required ESM environment variables:',
   'admin.esmSyncLastChecked': 'Last checked',
@@ -1747,9 +1837,11 @@ const en: Record<I18nKey, string> = {
   'admin.esmSyncExportCsvLoading': 'Exporting CSV...',
   'admin.esmSyncExportCsvErr': 'Failed to download ESM price history: {msg}',
   'admin.esmSyncConfirmTitle': 'Direct ESM price update',
-  'admin.esmSyncConfirmMsg': 'Fetch current prices and injury/disabled statuses from ESM and save changes directly to athletes (skipping quarantine)?',
+  'admin.esmSyncConfirmMsg':
+    'Fetch current prices and injury/disabled statuses from ESM and save changes directly to athletes (skipping quarantine)?',
   'admin.esmSyncConfirmBtn': 'Refresh now',
-  'admin.esmSyncToastOk': 'ESM prices refreshed (price changes: {price}, status: {status}, saved: {saved}).',
+  'admin.esmSyncToastOk':
+    'ESM prices refreshed (price changes: {price}, status: {status}, saved: {saved}).',
   'admin.esmSyncToastErr': 'Failed to update ESM prices: {msg}',
   'admin.esmSyncNever': 'Never',
   'admin.esmStatusSynced': 'Synced',
@@ -1797,19 +1889,22 @@ const en: Record<I18nKey, string> = {
   'admin.emptyUsersFiltered': 'No users match the current search filters.',
   'admin.resetFiltersBtn': '🔄 Reset filters',
   'admin.emptyUsersDb': 'No registered users in the database.',
-  'admin.nnSub': 'Manage PyTorch prediction model ({features} features: hill size, time-decay form, wind corridor, pressure conversion, flight profile, and WC experience).',
+  'admin.nnSub':
+    'Manage PyTorch prediction model ({features} features: hill size, time-decay form, wind corridor, pressure conversion, flight profile, and WC experience).',
   'admin.nnStatusTraining': 'Training in progress',
   'admin.nnStatusTrained': 'Trained',
   'admin.nnStatusUntrained': 'Needs training',
   'admin.nnNeedsRetrain': 'Needs retraining (+{count})',
   'admin.nnTipTitle': 'Important training tip:',
-  'admin.nnTipDesc': 'After any results update (manual FIS scrape, missing session fetch, nightly batch, or weather enrichment), retrain the model so predictions reflect current athlete form.',
+  'admin.nnTipDesc':
+    'After any results update (manual FIS scrape, missing session fetch, nightly batch, or weather enrichment), retrain the model so predictions reflect current athlete form.',
   'admin.nnWarnTitle': 'Model not trained yet (or input feature count changed):',
   'admin.nnWarnDesc': 'Click "Train model" below to activate predictions on the Predictions page.',
   'admin.nnProgTitle': 'Neural network training progress:',
   'admin.nnProgDefaultMsg': 'Processing data and epochs...',
   'admin.nnEpochProg': 'Epoch {epoch}/{total} •',
-  'admin.nnProgSubhint': 'Training runs in the background — you can freely switch to other admin tabs.',
+  'admin.nnProgSubhint':
+    'Training runs in the background — you can freely switch to other admin tabs.',
   'admin.nnMetricsTitle': 'Current model metrics and status',
   'admin.nnStatusLabel': 'Status',
   'admin.nnStatusReady': '✅ Trained & ready',
@@ -1825,7 +1920,8 @@ const en: Record<I18nKey, string> = {
   'admin.nnBacktestRunning': 'Walk-Forward Backtest running...',
   'admin.nnAutotuneStopBtn': 'Stop Auto-Tuning',
   'admin.nnHyperTitle': '🎛️ Active Hyperparameters (MongoDB) & Auto-Tuner',
-  'admin.nnHyperSub': '2-stage tuning of time-decay weights and neural network parameters with holdout validation on the latest season saved to MongoDB.',
+  'admin.nnHyperSub':
+    '2-stage tuning of time-decay weights and neural network parameters with holdout validation on the latest season saved to MongoDB.',
   'admin.nnResetHyperBtn': 'Restore defaults',
   'admin.nnAutotuneProgTitle': 'Auto-Tuning in progress ({done}/{total}):',
   'admin.nnAutotuneDefaultMsg': 'Tuning hyperparameters...',
@@ -1841,7 +1937,8 @@ const en: Record<I18nKey, string> = {
   'admin.nnLrDropoutWin': 'LR / Dropout / Window',
   'admin.nnYearsUnit': 'yrs',
   'admin.nnBtTitle': '📈 Walk-Forward Backtest Validation',
-  'admin.nnBtSub': 'Competition-by-competition simulation across seasons (trained on years < T, predicting events in season T using prior trainings/QUA).',
+  'admin.nnBtSub':
+    'Competition-by-competition simulation across seasons (trained on years < T, predicting events in season T using prior trainings/QUA).',
   'admin.nnBtProgTitle': 'Walk-forward backtest progress:',
   'admin.nnBtDefaultMsg': 'Computing historical predictions...',
   'admin.nnBtErrorPrefix': '❌ Backtest error: {error}',
@@ -1865,7 +1962,8 @@ const en: Record<I18nKey, string> = {
   'admin.thBtSpearman': 'Spearman',
   'admin.msgRefresh': '🔄 Refresh',
   'admin.msgSending': 'Sending...',
-  'admin.diffNoSubstantiveChanges': 'No substantive data changes. (Only internal system keys changed).',
+  'admin.diffNoSubstantiveChanges':
+    'No substantive data changes. (Only internal system keys changed).',
   'admin.errFetchUsersStatus': 'Fetch error ({status})',
   'admin.errFetchUsers': 'Failed to load user list',
   'admin.errEnterEsmTid': 'Enter ESM Team ID for user {email}.',
@@ -1893,7 +1991,8 @@ const en: Record<I18nKey, string> = {
   'admin.msgWeatherStopSent': 'Stop signal sent to weather enricher...',
   'admin.msgNightlyDone': 'Nightly database scrape completed successfully!',
   'admin.alertNightlyNoCat': 'Select at least one category for nightly batch processing.',
-  'admin.confirmNightly': 'Start nightly batch scrape for seasons {lo}–{hi} ({years} years) and categories: {cats}?',
+  'admin.confirmNightly':
+    'Start nightly batch scrape for seasons {lo}–{hi} ({years} years) and categories: {cats}?',
   'admin.msgNightlyStarted': 'Nightly scrape started in the background.',
   'admin.errNightlyStart': 'Failed to start nightly scrape',
   'admin.msgNightlyStopSent': 'Safe stop signal sent to nightly scrape...',
@@ -1917,21 +2016,26 @@ const en: Record<I18nKey, string> = {
   'admin.toastReviewApprovedAll': 'All changes approved.',
   'admin.toastReviewRejectedAll': 'All changes rejected.',
   'admin.toastReviewError': 'Failed to process quarantine action.',
-  'admin.confirmRejectAllSessions': 'WARNING: REJECT AND DELETE all ({count}) pending sessions from quarantine?',
+  'admin.confirmRejectAllSessions':
+    'WARNING: REJECT AND DELETE all ({count}) pending sessions from quarantine?',
   'admin.msgTrainErr': '❌ Model training error: {error}',
   'admin.msgTrainOk': '✅ Model training completed successfully!',
   'admin.confirmResetHyper': 'Restore default network hyperparameters in MongoDB?',
-  'admin.msgResetHyperOk': '↩️ Default hyperparameters restored in MongoDB. Run "Train model" to rebuild weights.',
-  'admin.confirmAutotune': 'Run 2-stage Auto-Tuning based on Walk-Forward Backtest? If better parameters are found, they will be saved in MongoDB and retrained automatically.',
+  'admin.msgResetHyperOk':
+    '↩️ Default hyperparameters restored in MongoDB. Run "Train model" to rebuild weights.',
+  'admin.confirmAutotune':
+    'Run 2-stage Auto-Tuning based on Walk-Forward Backtest? If better parameters are found, they will be saved in MongoDB and retrained automatically.',
   'admin.errAutotuneStart': 'Failed to start Auto-Tuner',
   'admin.errBacktestStart': 'Failed to start backtest',
-  'admin.confirmRetrain': 'Retrain the neural network on the current database? This may take a few minutes.',
+  'admin.confirmRetrain':
+    'Retrain the neural network on the current database? This may take a few minutes.',
   'admin.msgRetrainStarted': 'Model training started in the background.',
   'admin.errRetrainStart': 'Failed to start model training',
   'admin.errSendReply': 'Failed to send reply.',
   'app.docTitle': 'FantaSKI • Ski Jumping Fantasy & Results',
   'pred.profGem': '🌟 COC Gem',
-  'pred.legendGemDesc': 'Standout Continental Cup performer with very limited World Cup experience.',
+  'pred.legendGemDesc':
+    'Standout Continental Cup performer with very limited World Cup experience.',
   'draft.optCompleted': '✅ {place} ({date}) — completed',
   'draft.optUpcoming': '⏳ {place} ({dateLabel}) — from {date}',
   'draft.backToHub': '← All Leagues',
@@ -1946,7 +2050,8 @@ const en: Record<I18nKey, string> = {
   'draft.hubCurrentTurn': 'Picking now:',
   'draft.hubYourRank': 'Your Rank',
   'draft.hubYourPts': 'Your Points',
-  'draft.hubNoLeaguesSub': 'Create your own draft league or join with an invite code to compete this season.',
+  'draft.hubNoLeaguesSub':
+    'Create your own draft league or join with an invite code to compete this season.',
   'draft.switchLeaguePlaceholder': 'Switch league...',
   'draft.stepLobby': 'Lobby',
   'draft.stepDraft': 'Draft Picks',
@@ -2008,7 +2113,8 @@ const en: Record<I18nKey, string> = {
   'draft.chartModePerEvent': 'Event points',
   'draft.chartModeRank': 'Table rank',
   'draft.chartEmptyTitle': 'No completed events in league window yet',
-  'draft.chartEmptySub': 'The comparison chart will appear automatically after the first competition finishes.',
+  'draft.chartEmptySub':
+    'The comparison chart will appear automatically after the first competition finishes.',
   'draft.chartShowAllPlayers': 'Show all',
   'draft.chartHintTap': 'Hover or tap an event on the chart to inspect details.',
   'draft.chartTooltipPoints': 'Pts',
@@ -2025,7 +2131,7 @@ const en: Record<I18nKey, string> = {
   'draft.athleteChartLegendTop30': 'TOP 30',
   'draft.athleteChartLegendZero': '0 pts / DNS',
   'draft.athleteChartRankLabel': 'Rank: {rank}',
-    'draft.subTabCompetitions': 'Competitions',
+  'draft.subTabCompetitions': 'Competitions',
   'draft.compsTitle': 'Competition-by-competition results',
   'draft.compsSubtitle': 'Completed competitions: {count} • latest on top',
   'draft.compsModeEvent': 'Event points',
@@ -2076,7 +2182,8 @@ const en: Record<I18nKey, string> = {
   'live.adminCodexApply': 'Apply',
   'live.adminCodexReset': 'Auto',
   'live.idleTitle': 'No active live broadcast right now',
-  'live.idleSub': 'When training, qualification, or competition begins, live results will appear here automatically.',
+  'live.idleSub':
+    'When training, qualification, or competition begins, live results will appear here automatically.',
   'live.disabledTitle': 'Live results module is currently disabled',
   'live.disabledSub': 'Browse current and archived competition results in the Sessions database.',
   'live.nextEventLabel': 'Next scheduled event',
@@ -2105,7 +2212,8 @@ const en: Record<I18nKey, string> = {
   'weekend.squadWeekendPts': 'Weekend WC pts',
   'weekend.squadHint': 'Click a jumper to build a test lineup (max 8) and sum the entire weekend.',
   'weekend.drawerTitle': '📊 Weekend squad comparison ({place})',
-  'weekend.drawerSub': 'Your ESM squad, friends’ lineups, and saved presets across the whole weekend.',
+  'weekend.drawerSub':
+    'Your ESM squad, friends’ lineups, and saved presets across the whole weekend.',
   'weekend.noSquadsYet': 'No saved squads or linked ESM team yet.',
   'weekend.searchPh': 'Search jumper or country...',
   'weekend.allCountries': 'All countries',
@@ -2158,6 +2266,24 @@ const en: Record<I18nKey, string> = {
   'weekend.modalWeekendSum': 'WC Points',
   'weekend.modalBestJump': 'Best jump',
   'weekend.modalBestPts': 'Best score',
+  'weekend.specialSortLabel': 'Special sort',
+  'weekend.specialSortDefault': 'Sort: default',
+  'weekend.sortVirtualPtsSum': 'Virtual pts sum (all rounds)',
+  'weekend.sortNotesSum': 'Total jump scores',
+  'weekend.sortVirtualPtsAvg': 'Avg virtual pts',
+  'weekend.sortNotesAvg': 'Avg jump score',
+  'weekend.sortDistAvg': 'Avg distance',
+  'weekend.sortRankAvg': 'Avg rank (lowest first)',
+  'weekend.colVirtualPtsSum': 'Virt. pts',
+  'weekend.colNotesSum': 'Notes sum',
+  'weekend.colVirtualPtsAvg': 'Avg virt.',
+  'weekend.colNotesAvg': 'Avg score',
+  'weekend.colDistAvg': 'Avg dist.',
+  'weekend.colRankAvg': 'Avg rank',
+  'weekend.colSpecialHint': 'Computed from completed jumps only (rounds count shown below)',
+  'weekend.topFilterLabel': 'Top in every round',
+  'weekend.topFilterAll': 'Top in rounds: all',
+  'weekend.topFilterN': 'Every round Top {n}',
 }
 
 export default en

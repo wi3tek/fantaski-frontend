@@ -52,7 +52,8 @@ const de: Record<I18nKey, string> = {
   'common.networkError': 'Verbindungsfehler zum Server.',
   'common.selectAll': 'Alle auswählen',
   'common.selectedCount': 'Ausgewählt ({count})',
-  'common.desktopHint': '💻 Die vollständige mehrspaltige Tabelle sehen Sie auf einem größeren Bildschirm (Desktop).',
+  'common.desktopHint':
+    '💻 Die vollständige mehrspaltige Tabelle sehen Sie auf einem größeren Bildschirm (Desktop).',
   'common.start1': 'Start',
   'common.start2': 'Starts',
   'common.start5': 'Starts',
@@ -150,7 +151,8 @@ const de: Record<I18nKey, string> = {
   'nav.tab.draft': 'Draft',
   'mySquad.placeholder.title': 'Mein Kader',
   'mySquad.placeholder.badge': 'Demnächst',
-  'mySquad.placeholder.desc': 'Die Ansicht zur Verwaltung deines Fantasy-Kaders wird derzeit erstellt. In der Zwischenzeit kannst du Draft oder dein Profil nutzen.',
+  'mySquad.placeholder.desc':
+    'Die Ansicht zur Verwaltung deines Fantasy-Kaders wird derzeit erstellt. In der Zwischenzeit kannst du Draft oder dein Profil nutzen.',
   'mySquad.placeholder.toDraft': 'Zum Draft',
   'mySquad.placeholder.toProfile': 'Mein Profil',
   // === MEIN KADER (FANTASY COMMAND CENTER) ===
@@ -164,10 +166,12 @@ const de: Record<I18nKey, string> = {
   'mySquad.syncingEsm': 'Synchronisiere...',
   'mySquad.lastSynced': 'Aktualisiert: {time}',
   'mySquad.connectBannerTitle': 'Verbinde dein ESM-Konto, um dein Team live zu verfolgen',
-  'mySquad.connectBannerDesc': 'Nach der Verknüpfung siehst du hier deine ersten Vier, die Bank, Wochenendpunkte und den Vergleich mit Freunden. Du kannst auch jeden gespeicherten eigenen Kader ansehen.',
+  'mySquad.connectBannerDesc':
+    'Nach der Verknüpfung siehst du hier deine ersten Vier, die Bank, Wochenendpunkte und den Vergleich mit Freunden. Du kannst auch jeden gespeicherten eigenen Kader ansehen.',
   'mySquad.connectEsmBtn': 'Im Profil verbinden',
   'mySquad.emptySavedTitle': 'Noch kein gespeicherter Kader vorhanden',
-  'mySquad.emptySavedDesc': 'Verknüpfe dein ESM-Konto im Profil oder speichere eigene 8 Springer in den Sitzungs-, Wochenend- oder Vergleichsansichten.',
+  'mySquad.emptySavedDesc':
+    'Verknüpfe dein ESM-Konto im Profil oder speichere eigene 8 Springer in den Sitzungs-, Wochenend- oder Vergleichsansichten.',
   'mySquad.goToSessions': 'Zu den Ergebnissen',
   'mySquad.goToStats': 'Vergleich öffnen',
   'mySquad.kpiSquadValue': 'Kaderwert',
@@ -188,7 +192,8 @@ const de: Record<I18nKey, string> = {
   'mySquad.ctaWeekendTable': 'Wochenendtabelle',
   'mySquad.ctaCompare': 'Vergleich',
   'mySquad.rosterTitle': 'Deine Acht',
-  'mySquad.rosterSub': 'Aufgeteilt in Start-4 und Bank mit Punkten, Formverlauf und Einsatzbereitschaft.',
+  'mySquad.rosterSub':
+    'Aufgeteilt in Start-4 und Bank mit Punkten, Formverlauf und Einsatzbereitschaft.',
   'mySquad.viewHill': 'Schanze',
   'mySquad.viewList': 'Liste',
   'mySquad.arenaAria': 'Kader auf der Schanze',
@@ -211,7 +216,7 @@ const de: Record<I18nKey, string> = {
   'mySquad.badgeValueTitle': 'Starke aktuelle Form im Verhältnis zum Preis',
   'mySquad.exportPngBtn': 'PNG teilen',
   'mySquad.exportPngDownload': 'PNG herunterladen',
-  'mySquad.exportPngTitle': 'Kader-Grafik exportieren (z. B. für Messenger)',
+  'mySquad.exportPngTitle': 'Kader teilen',
   'mySquad.exportingPng': 'Erstelle...',
   'mySquad.exportPngSuccess': 'Kader-Grafik erstellt!',
   'mySquad.exportPngError': 'Kader-Grafik konnte nicht erstellt werden.',
@@ -227,10 +232,12 @@ const de: Record<I18nKey, string> = {
   'mySquad.toggleCollapse': 'Einklappen',
   'mySquad.toggleExpand': 'Ausklappen',
   'mySquad.optimalTitle': 'Empfohlene optimale 4',
-  'mySquad.optimalSub': 'Heuristik: Form der letzten 5 Wettkämpfe, Verletzte ausgeschlossen{hillNote}.',
+  'mySquad.optimalSub':
+    'Heuristik: Form der letzten 5 Wettkämpfe, Verletzte ausgeschlossen{hillNote}.',
   'mySquad.optimalHillNote': ' + Schanzenprofil ({hill})',
   'mySquad.optimalOkTitle': 'Deine Start-4 sieht optimal aus',
-  'mySquad.optimalOkDesc': 'Deine aktuellen Starter haben die beste Form- und Bereitschaftswertung in deinem Kader.',
+  'mySquad.optimalOkDesc':
+    'Deine aktuellen Starter haben die beste Form- und Bereitschaftswertung in deinem Kader.',
   'mySquad.optimalSwapTitle': 'Rotation von der Bank erwägen',
   'mySquad.optimalSwapAction': '{inName} für {outName} einsetzen',
   'mySquad.optimalSwapReasonInjured': 'wegen Verletzung / Ausfall ausgeschlossen',
@@ -257,11 +264,14 @@ const de: Record<I18nKey, string> = {
   'mySquad.transferPriceDiffSame': 'gleicher Preis',
   'mySquad.transferCompareLink': 'Im Vergleich öffnen',
   'mySquad.historyTitle': 'Kader-Verlauf pro Wochenende',
-  'mySquad.historySub': 'Weltcup-Punkte aus den Hauptwettkämpfen Wochenende für Wochenende in dieser Saison.',
-  'mySquad.historyDisclaimer': 'Hinweis: Vergangene Wochenenden werden mit deinem aktuellen Kader berechnet (frühere Transferfenster werden nicht gespeichert).',
+  'mySquad.historySub':
+    'Weltcup-Punkte aus den Hauptwettkämpfen Wochenende für Wochenende in dieser Saison.',
+  'mySquad.historyDisclaimer':
+    'Hinweis: Vergangene Wochenenden werden mit deinem aktuellen Kader berechnet (frühere Transferfenster werden nicht gespeichert).',
   'mySquad.historyLegendStarters': 'Start-4',
   'mySquad.historyLegendAll': 'Alle 8',
-  'mySquad.historyNoData': 'Noch keine abgeschlossenen Weltcup-Wochenenden in dieser Saison vorhanden.',
+  'mySquad.historyNoData':
+    'Noch keine abgeschlossenen Weltcup-Wochenenden in dieser Saison vorhanden.',
   'mySquad.historyAvgLabel': 'Ø / Wochenende',
   'mySquad.historyBestLabel': 'Bestes Wochenende',
   'mySquad.historyTotalLabel': 'Saison gesamt',
@@ -276,6 +286,12 @@ const de: Record<I18nKey, string> = {
   'mySquad.tournamentTcs': 'VST',
   'mySquad.tournamentRawAir': 'Raw Air',
   'mySquad.tournamentPlanica': 'Planica 7',
+  'mySquad.transferSellTitle': 'Verkaufen',
+  'mySquad.transferBuyTitle': 'Kaufen',
+  'mySquad.transferSellHint': 'Wähle einen Springer aus deinem Kader für passende Alternativen:',
+  'mySquad.transferBuyFor': 'Alternativen für: {name}',
+  'mySquad.transferReasonSuspended': 'Rote Karte / gesperrt',
+  'mySquad.transferNoBuyForTarget': 'Keine aktiven Alternativen in dieser Preisklasse.',
   'nav.bottomNavAria': 'Hauptnavigation',
   'nav.login': 'Anmelden',
   'nav.loginMobile': '🚀 Konto anmelden',
@@ -314,8 +330,10 @@ const de: Record<I18nKey, string> = {
   'auth.loggingIn': 'Anmeldung...',
   'auth.submitBtn': 'Anmelden',
   'auth.plansTitle': 'Verfügbare FantaSKI-Tarife:',
-  'auth.planFreeDesc': 'FIS-Datenbanken, Wertungen, Vergleich (max. 2 Springer / 10 Sprünge) und 1 Draft-Liga.',
-  'auth.planProDesc': 'Unbegrenzter Vergleich & ESM-Teams, unbegrenzte Draft-Ligen, Fantasy-Preise und KI-Prognosen.',
+  'auth.planFreeDesc':
+    'FIS-Datenbanken, Wertungen, Vergleich (max. 2 Springer / 10 Sprünge) und 1 Draft-Liga.',
+  'auth.planProDesc':
+    'Unbegrenzter Vergleich & ESM-Teams, unbegrenzte Draft-Ligen, Fantasy-Preise und KI-Prognosen.',
   'auth.freeBadge': 'FREE (angemeldet)',
   'auth.loginError': 'Fehler bei der Test-Anmeldung',
   'auth.googleError': 'Google-Anmeldefehler',
@@ -323,7 +341,8 @@ const de: Record<I18nKey, string> = {
   'notice.contactAdmin': '✨ Administrator kontaktieren',
   'support.badge': 'ADMIN-KONTAKT',
   'support.title': 'Nachricht senden',
-  'support.desc': 'Ihre Anfrage geht direkt an das Admin-Panel. Sie erhalten hier eine Benachrichtigung bei Antwort.',
+  'support.desc':
+    'Ihre Anfrage geht direkt an das Admin-Panel. Sie erhalten hier eine Benachrichtigung bei Antwort.',
   'support.sent': '✅ Nachricht wurde an den Administrator gesendet!',
   'support.goMessages': '💬 Zu meinen Nachrichten',
   'support.ph': 'Beschreiben Sie kurz Ihr Anliegen oder bitten Sie um PRO-Freischaltung...',
@@ -336,7 +355,8 @@ const de: Record<I18nKey, string> = {
   'pwa.iosIntro': 'In Safari (iPhone / iPad) in 2 Schritten hinzufügen:',
   'pwa.iosStep1': 'Tippen Sie unten auf das Teilen-Symbol (Quadrat mit Pfeil nach oben).',
   'pwa.iosStep2': 'Wählen Sie „Zum Home-Bildschirm“ und bestätigen Sie mit Hinzufügen.',
-  'pwa.otherIntro': 'Fügen Sie das FantaSKI-Symbol direkt ohne App-Store zum Startbildschirm hinzu:',
+  'pwa.otherIntro':
+    'Fügen Sie das FantaSKI-Symbol direkt ohne App-Store zum Startbildschirm hinzu:',
   'pwa.otherStep1': 'Öffnen Sie das Browser-Menü (⋮ oben rechts).',
   'pwa.otherStep2': 'Wählen Sie „App installieren“ oder „Zum Startbildschirm hinzufügen“.',
   'pwa.gotIt': 'Verstanden',
@@ -344,32 +364,41 @@ const de: Record<I18nKey, string> = {
   'router.noAccessMsg': 'Dieser Adminbereich ist geschützt. Kontaktieren Sie den Administrator.',
   'router.blockedBadge': 'GESPERRT',
   'router.loginReqTitle': 'Kostenlose Anmeldung erforderlich',
-  'router.loginReqMsg': 'Melden Sie sich kostenlos mit Google an, um den Vergleich und Draft-Ligen zu nutzen.',
+  'router.loginReqMsg':
+    'Melden Sie sich kostenlos mit Google an, um den Vergleich und Draft-Ligen zu nutzen.',
   'router.loginReqBadge': 'ANMELDEN',
   'router.proLoginTitle': 'Anmeldung erforderlich',
   'router.proLoginMsg': 'KI-Prognosen erfordern eine Anmeldung und ein aktives PRO-Paket.',
   'router.proReqTitle': 'FantaSKI PRO erforderlich',
-  'router.proReqMsg': 'KI-Prognosen und neuronale Modelle sind exklusiv im Tarif FantaSKI PRO verfügbar.',
+  'router.proReqMsg':
+    'KI-Prognosen und neuronale Modelle sind exklusiv im Tarif FantaSKI PRO verfügbar.',
 
   'login.badge': 'WINTERSAISON 2026/27',
-  'login.subtitle': 'Ihre Skisprung-Zentrale: FIS-Ergebnisse, Springervergleich, Draft-Ligen & KI-Prognosen.',
+  'login.subtitle':
+    'Ihre Skisprung-Zentrale: FIS-Ergebnisse, Springervergleich, Draft-Ligen & KI-Prognosen.',
   'login.cardTitle': 'Bei FantaSKI anmelden',
   'login.cardSub': 'Schneller Zugang per Google-Konto — ohne Passwörter.',
   'login.devTitle': 'Test-Anmeldung (Dev)',
   'login.devBtn': 'Anmelden',
   'login.guestHint': 'Als Gast ansehen:',
   'login.featDraftTitle': 'Draft-Ligen',
-  'login.featDraftDesc': 'Erstellen Sie Ihre eigene Liga oder treten Sie per 8-stelligem Code bei (1 Liga kostenlos, unbegrenzt in PRO).',
+  'login.featDraftDesc':
+    'Erstellen Sie Ihre eigene Liga oder treten Sie per 8-stelligem Code bei (1 Liga kostenlos, unbegrenzt in PRO).',
   'login.featStatsTitle': 'Springervergleich & ESM',
-  'login.featStatsDesc': 'Vergleichen Sie Form und Sprungserien (bis 2 Springer / 10 Sprünge gratis, unbegrenzt + ESM in PRO).',
+  'login.featStatsDesc':
+    'Vergleichen Sie Form und Sprungserien (bis 2 Springer / 10 Sprünge gratis, unbegrenzt + ESM in PRO).',
   'login.featDbTitle': 'FIS-Datenbank & Kalender',
-  'login.featDbDesc': 'Alle Ergebnisse aus Training, Qualifikation, Wettkampf, Schanzenprofile und Gesamtwertungen.',
+  'login.featDbDesc':
+    'Alle Ergebnisse aus Training, Qualifikation, Wettkampf, Schanzenprofile und Gesamtwertungen.',
   'login.featAiTitle': 'KI-Prognosen (PRO)',
-  'login.featAiDesc': 'Neuronales Netz, 300 Monte-Carlo-Simulationen, Windprognose und Fantasy-Preise vor jedem Springen.',
+  'login.featAiDesc':
+    'Neuronales Netz, 300 Monte-Carlo-Simulationen, Windprognose und Fantasy-Preise vor jedem Springen.',
   'login.expiredTitle': 'Automatisch abgemeldet',
   'login.expiredDesc': 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
-  'login.freeSmall': '1 Draft-Liga, Vergleich (max. 2 Springer / 10 Sprünge), FIS-Datenbanken & Wertungen.',
-  'login.proSmall': 'Unbegrenzte Draft-Ligen, voller Vergleich + ESM-Teams, Preise und KI-Prognosen.',
+  'login.freeSmall':
+    '1 Draft-Liga, Vergleich (max. 2 Springer / 10 Sprünge), FIS-Datenbanken & Wertungen.',
+  'login.proSmall':
+    'Unbegrenzte Draft-Ligen, voller Vergleich + ESM-Teams, Preise und KI-Prognosen.',
 
   'dash.loading': 'Ihr FantaSKI-Dashboard wird geladen...',
   'dash.greeting': 'Hallo',
@@ -455,7 +484,8 @@ const de: Record<I18nKey, string> = {
   'profile.avatarPreviewAlt': 'Avatar-Vorschau',
   'profile.avatarRandom': '🎲 Zufälliger Avatar',
   'profile.avatarDefault': '🔄 Standard',
-  'profile.avatarHintGen': 'Generierte Avatare sind eindeutig und direkt in Ihrem Profil gespeichert.',
+  'profile.avatarHintGen':
+    'Generierte Avatare sind eindeutig und direkt in Ihrem Profil gespeichert.',
   'profile.uploadClick': 'Hier klicken, um ein Bild auszuwählen',
   'profile.uploadTypes': 'Formate: PNG, JPG, WebP (automatisch komprimiert)',
   'profile.urlLabel': 'Bild-URL:',
@@ -466,9 +496,12 @@ const de: Record<I18nKey, string> = {
   'profile.resetChanges': '✕ Zurücksetzen',
   'profile.planTitle': '💎 Ihr Tarif & Funktionen',
   'profile.planSub': 'Details zu Ihrem aktiven FantaSKI-Konto.',
-  'profile.roleAdminDesc': 'Vollzugriff: FIS-Scraper, Quarantäne, Benutzerrollen und Training neuronaler Netze.',
-  'profile.roleProDesc': 'Voller Analyse-Tarif: unbegrenzter Vergleich, alle ESM-Freundesteams, unbegrenzte Draft-Ligen & KI-Prognosen.',
-  'profile.roleFreeDesc': 'Kostenloser Zugang: FIS-Datenbanken & Wertungen, 1 Draft-Liga, Vergleich (max. 2 Springer / 10 Sprünge).',
+  'profile.roleAdminDesc':
+    'Vollzugriff: FIS-Scraper, Quarantäne, Benutzerrollen und Training neuronaler Netze.',
+  'profile.roleProDesc':
+    'Voller Analyse-Tarif: unbegrenzter Vergleich, alle ESM-Freundesteams, unbegrenzte Draft-Ligen & KI-Prognosen.',
+  'profile.roleFreeDesc':
+    'Kostenloser Zugang: FIS-Datenbanken & Wertungen, 1 Draft-Liga, Vergleich (max. 2 Springer / 10 Sprünge).',
   'profile.modulesTitle': 'Verfügbare Module:',
   'profile.modDb': '✓ Springer-, Einheiten-, Schanzen- & FIS-Wertungsdatenbank',
   'profile.modStats': 'Springervergleich (Analyse-Panel)',
@@ -476,12 +509,15 @@ const de: Record<I18nKey, string> = {
   'profile.modPred': 'KI-Prognosen (Neuronales Netz & Windsimulation)',
   'profile.modAdmin': '✓ Datenbankverwaltung & FIS-Scraper',
   'profile.esmTitle': '🏆 esmManager — Team & Freunde',
-  'profile.esmSub': 'Ihr aktueller Kader und bestätigte Freunde erscheinen automatisch im Teamvergleich der Wettbewerbe.',
+  'profile.esmSub':
+    'Ihr aktueller Kader und bestätigte Freunde erscheinen automatisch im Teamvergleich der Wettbewerbe.',
   'profile.esmSyncBtn': '🔄 Teams aktualisieren',
   'profile.esmSyncing': 'Synchronisiert...',
   'profile.esmNotLinked': 'Ihr Konto ist noch keinem esmManager-Team zugeordnet.',
-  'profile.esmNotLinkedP1': 'Aus Sicherheitsgründen verknüpft ein Administrator Ihre Team-ID im Admin-Panel.',
-  'profile.esmNotLinkedP2': 'Sobald verknüpft, erscheinen Synchronisationsstatus und Kader hier automatisch.',
+  'profile.esmNotLinkedP1':
+    'Aus Sicherheitsgründen verknüpft ein Administrator Ihre Team-ID im Admin-Panel.',
+  'profile.esmNotLinkedP2':
+    'Sobald verknüpft, erscheinen Synchronisationsstatus und Kader hier automatisch.',
   'profile.esmMyTeam': '⛷️ Mein Team',
   'profile.esmTeamId': 'Team-ID',
   'profile.esmLastSync': 'Letzte Synchronisation',
@@ -489,7 +525,8 @@ const de: Record<I18nKey, string> = {
   'profile.esmStartersHeading': '⭐ Stammteam ({count})',
   'profile.esmBenchHeading': '🪑 Ersatzbank ({count})',
   'profile.esmFriendsTitle': '👥 esmManager-Freunde',
-  'profile.esmFriendsSub': 'Laden Sie andere FantaSKI-Spieler mit ESM-Team ein, um Aufstellungen direkt zu vergleichen.',
+  'profile.esmFriendsSub':
+    'Laden Sie andere FantaSKI-Spieler mit ESM-Team ein, um Aufstellungen direkt zu vergleichen.',
   'profile.esmIncoming': '📩 Ausstehende Einladungen ({count})',
   'profile.esmOutgoing': '📤 Gesendete Einladungen ({count})',
   'profile.esmAcceptedFriends': '🤝 Freunde ({count})',
@@ -511,7 +548,8 @@ const de: Record<I18nKey, string> = {
   'profile.notifEmpty': 'Keine gespeicherten Benachrichtigungen.',
   'profile.notifOpen': 'Öffnen →',
   'profile.msgTitle': '💬 Nachrichten an den Administrator',
-  'profile.msgSub': 'Fragen zum PRO-Tarif, ESM oder Probleme — Antworten erscheinen hier und in der Glocke.',
+  'profile.msgSub':
+    'Fragen zum PRO-Tarif, ESM oder Probleme — Antworten erscheinen hier und in der Glocke.',
   'profile.msgLoading': 'Unterhaltung wird geladen...',
   'profile.msgEmpty': 'Noch keine Nachrichten gesendet. Schreiben Sie unten an den Administrator.',
   'profile.msgSenderAdmin': '🛡️ Administrator',
@@ -618,7 +656,8 @@ const de: Record<I18nKey, string> = {
   'athleteDetail.priceHistory.loading': 'Preishistorie wird geladen...',
   'athleteDetail.priceHistory.error': 'Preishistorie konnte nicht geladen werden.',
   'athleteDetail.priceHistory.emptyTitle': 'Die Preishistorie wird erst aufgebaut',
-  'athleteDetail.priceHistory.emptyDesc': 'Bewertungen werden seit Aktivierung der Preisüberwachung gespeichert (ältere Werte wurden nicht archiviert).',
+  'athleteDetail.priceHistory.emptyDesc':
+    'Bewertungen werden seit Aktivierung der Preisüberwachung gespeichert (ältere Werte wurden nicht archiviert).',
   'athleteDetail.priceHistory.statStart': 'Start',
   'athleteDetail.priceHistory.statMin': 'Min',
   'athleteDetail.priceHistory.statMax': 'Max',
@@ -715,7 +754,8 @@ const de: Record<I18nKey, string> = {
   'sessionDetail.refreshSession': 'Session aktualisieren',
   'sessionDetail.refreshSessionOk': 'Session wurde von FIS aktualisiert.',
   'sessionDetail.refreshSessionErr': 'Session konnte nicht von FIS aktualisiert werden.',
-  'sessionDetail.awaitingBanner': '⏳ Ergebnisse für diese Session stehen noch aus. Nach Ende oder Veröffentlichung auf „Session aktualisieren“ klicken.',
+  'sessionDetail.awaitingBanner':
+    '⏳ Ergebnisse für diese Session stehen noch aus. Nach Ende oder Veröffentlichung auf „Session aktualisieren“ klicken.',
   'sessionDetail.showInTable': 'In Tabelle markieren',
   'sessionDetail.showInTableTitle': 'Diese Springer in der Tabelle auswählen',
   'sessionDetail.delSquadTitle': 'Gespeichertes Team löschen',
@@ -726,13 +766,15 @@ const de: Record<I18nKey, string> = {
   'sessionDetail.tableTip': '💡 Zeile oder 📦 anklicken, um Springer dem Testteam hinzuzufügen',
   'sessionDetail.modeCards': '🪪 Karten',
   'sessionDetail.modeTable': '📊 Tabelle',
-  'sessionDetail.cancelledBanner': '⚠️ Hinweis: Diese Einheit wurde offiziell abgesagt oder abgebrochen.',
+  'sessionDetail.cancelledBanner':
+    '⚠️ Hinweis: Diese Einheit wurde offiziell abgesagt oder abgebrochen.',
   'sessionDetail.thPkgTitle': 'Zum Team',
   'sessionDetail.thName': 'Springer',
   'sessionDetail.max8Alert': 'Maximal 8 Springer pro Team möglich!',
   'sessionDetail.selectOneAlert': 'Wähle mindestens einen Springer aus!',
 
-  'hills.desc': 'Gruppiert nach Ort, Schanzengröße und Versionshistorie (K-/HS-Umbauten & offizielle Rekorde).',
+  'hills.desc':
+    'Gruppiert nach Ort, Schanzengröße und Versionshistorie (K-/HS-Umbauten & offizielle Rekorde).',
   'hills.addBtn': '+ Neue Schanze / Version',
   'hills.statComplexes': 'Orte / Anlagen',
   'hills.statTypes': 'Schanzentypen',
@@ -802,16 +844,19 @@ const de: Record<I18nKey, string> = {
   'standings.filterPh': 'Name oder Land eingeben...',
   'standings.thStarts': 'Starts',
   'standings.emptyTitle': 'Keine Wertungsdaten für diese Saison und Kategorie.',
-  'standings.emptyHint': 'Bitte prüfen Sie, ob Ergebnisse für {cat} in Saison {season} importiert wurden.',
+  'standings.emptyHint':
+    'Bitte prüfen Sie, ob Ergebnisse für {cat} in Saison {season} importiert wurden.',
 
   'search.freePlanLabel': 'Standardzugang',
-  'search.freeBanner': 'ℹ️ Du kannst bis zu 2 Springer und maximal 10 letzte Sprünge vergleichen. Details zu deinem Konto findest du im Profil.',
+  'search.freeBanner':
+    'ℹ️ Du kannst bis zu 2 Springer und maximal 10 letzte Sprünge vergleichen. Details zu deinem Konto findest du im Profil.',
   'search.pricesUpdatedAt': 'Preise aktualisiert: {date}',
   'search.tabRanking': '📊 Effizienz-Ranking',
   'search.tabChart': '📈 Preis vs. Platz',
   'search.tabDetails': '📋 Sprungdetails',
   'search.emptyTitle': 'Keine Ergebnisse für diese Auswahl',
-  'search.emptyDesc': 'Keine Sprünge für die gewählten Filter gefunden. Eventuell sind die Filter zu eng gewählt.',
+  'search.emptyDesc':
+    'Keine Sprünge für die gewählten Filter gefunden. Eventuell sind die Filter zu eng gewählt.',
   'search.resetWc': '🏆 Gesamten Weltcup zeigen',
   'search.resetCriteria': '🔄 Suchkriterien zurücksetzen',
   'searchForm.title': 'Vergleich & Statistiken',
@@ -830,9 +875,11 @@ const de: Record<I18nKey, string> = {
   'searchForm.priceMode': 'Preisanalyse',
   'searchForm.priceModeLocked': 'Preisanalyse',
   'searchForm.priceModeTitle': 'Nach Fantasy-Preis filtern und alle Springer im Bereich laden.',
-  'searchForm.priceModeLockedTitle': 'Diese Funktion erfordert erweiterten Zugriff — Details im Profil.',
+  'searchForm.priceModeLockedTitle':
+    'Diese Funktion erfordert erweiterten Zugriff — Details im Profil.',
   'searchForm.priceLockedNoticeTitle': 'Preisanalyse nicht verfügbar',
-  'searchForm.priceLockedNoticeMsg': 'Diese Funktion erfordert erweiterten Zugriff auf Preisdaten. Details zu deinem Konto findest du im Profil.',
+  'searchForm.priceLockedNoticeMsg':
+    'Diese Funktion erfordert erweiterten Zugriff auf Preisdaten. Details zu deinem Konto findest du im Profil.',
   'searchForm.priceLockedNoticeBadge': 'ERWEITERTER ZUGRIFF',
   'searchForm.pricePresetsLabel': 'Preisklassen:',
   'searchForm.pricePresetBudget': 'Budget',
@@ -872,7 +919,8 @@ const de: Record<I18nKey, string> = {
   'results.hideEmpty': 'Springer ohne Sprünge ausblenden',
   'results.hideEmptyTitle': 'Blendet Spalten von Springern ohne Daten aus.',
   'results.onlyCommon': 'Nur gemeinsame Springen',
-  'results.onlyCommonTitle': 'Zeigt nur Durchgänge, in denen alle gewählten Springer gestartet sind',
+  'results.onlyCommonTitle':
+    'Zeigt nur Durchgänge, in denen alle gewählten Springer gestartet sind',
   'results.desktopHint': '💻 Die vollständige Vergleichsmatrix sehen Sie auf dem Desktop.',
   'results.rowsLabel': 'Zeilen (Springen):',
   'results.colsLabel': 'Spalten (Springer):',
@@ -888,12 +936,15 @@ const de: Record<I18nKey, string> = {
   'results.mobileNoJump': 'Kein Start in diesem Durchgang',
   'results.fullScreenTitle': 'Vollbild',
   'results.emptyAfterFilter1': 'Keine Wettbewerbe entsprechen den Ansichtsfiltern.',
-  'results.emptyAfterFilter2': 'Die Springer sind evtl. nicht zusammen gestartet oder „Nur gemeinsame Springen“ ist aktiv.',
+  'results.emptyAfterFilter2':
+    'Die Springer sind evtl. nicht zusammen gestartet oder „Nur gemeinsame Springen“ ist aktiv.',
   'results.disableOnlyCommon': '✕ Filter „Nur gemeinsame Springen“ deaktivieren',
   'analytics.title': '📊 Statistisches Analyse-Panel',
-  'analytics.sub': 'Objektive Kennzahlen für die Auswahl: Durchschnitt, Median, Trefferquoten, Konstanz und Schanzenprofile.',
+  'analytics.sub':
+    'Objektive Kennzahlen für die Auswahl: Durchschnitt, Median, Trefferquoten, Konstanz und Schanzenprofile.',
   'analytics.leadEff': '💎 HÖCHSTE EFFIZIENZ',
-  'analytics.leadEffHint': 'Bestes Verhältnis aus Punkten und Fantasy-Preis (min. 1 Pkt. & 2 Sprünge).',
+  'analytics.leadEffHint':
+    'Bestes Verhältnis aus Punkten und Fantasy-Preis (min. 1 Pkt. & 2 Sprünge).',
   'analytics.leadReg': '🎯 TOP-30-KONSTANZ',
   'analytics.leadRegVal': '% Top 30',
   'analytics.leadRegHint': 'Höchster Anteil an Finalteilnahmen (Top 30).',
@@ -936,7 +987,8 @@ const de: Record<I18nKey, string> = {
 
   'pred.loadingInit': 'Nächstes Springen und Startliste werden geladen...',
   'pred.heroBadge': 'KI-WETTKAMPFPROGNOSEN',
-  'pred.heroDesc': 'Die KI bewertet aktuelle Form, Schanzenhistorie, Wetterdaten und Konstanz zur Berechnung der Siegeschancen.',
+  'pred.heroDesc':
+    'Die KI bewertet aktuelle Form, Schanzenhistorie, Wetterdaten und Konstanz zur Berechnung der Siegeschancen.',
   'pred.howItWorksShow': 'ℹ️ Wie funktionieren KI-Prognosen?',
   'pred.howItWorksHide': '▲ KI-Modelldetails ausblenden',
   'pred.metaHistory': 'KI-Trainingshistorie:',
@@ -988,7 +1040,8 @@ const de: Record<I18nKey, string> = {
   'pred.mobileTotal': 'Gesamtpunkte',
   'pred.mobileStab': 'Konstanz:',
 
-  'draft.subtitle': 'Erstellen Sie Draft-Ligen (3–8 Springer pro Team), laden Sie Freunde ein und kämpfen Sie um Gesamtweltcup-Punkte.',
+  'draft.subtitle':
+    'Erstellen Sie Draft-Ligen (3–8 Springer pro Team), laden Sie Freunde ein und kämpfen Sie um Gesamtweltcup-Punkte.',
   'draft.proPill': '👑 PRO: Unbegrenzte Ligen',
   'draft.freePill': '🆓 Gratis: {count}/1 Liga',
   'draft.joinBtn': '🔑 Liga beitreten',
@@ -1111,13 +1164,16 @@ const de: Record<I18nKey, string> = {
   'sessions.unknown': 'Unbekannt',
   'hills.hierarchyBadge': '3-stufige Hierarchie',
   'hills.errFetchHierarchy': 'Schanzenhierarchie konnte nicht geladen werden.',
-  'hills.mergeCompatibilityErr': 'Nur Schanzen mit gleichem Profil (z. B. Groß/Flug) und gleicher HS-Größe können zusammengeführt werden!',
+  'hills.mergeCompatibilityErr':
+    'Nur Schanzen mit gleichem Profil (z. B. Groß/Flug) und gleicher HS-Größe können zusammengeführt werden!',
   'hills.mergeConfirmTitle': '{count} Schanzen zusammenführen',
-  'hills.mergeConfirmText': 'Möchten Sie ({others}) wirklich zur kanonischen Schanze „{targetId}“ zusammenführen? Alle verknüpften Sessions, Ergebnisse und Quarantäneeinträge werden automatisch synchronisiert.',
+  'hills.mergeConfirmText':
+    'Möchten Sie ({others}) wirklich zur kanonischen Schanze „{targetId}“ zusammenführen? Alle verknüpften Sessions, Ergebnisse und Quarantäneeinträge werden automatisch synchronisiert.',
   'hills.mergeSuccess': 'Ausgewählte Schanzen erfolgreich zusammengeführt.',
   'hills.mergeError': 'Fehler beim Zusammenführen der Schanzen.',
   'hills.setCurrentTitleConfirm': 'Version als aktuell festlegen',
-  'hills.setCurrentTextConfirm': '{hillId} ({unit} {size}, K-{kPoint}) als aktuelle Version für {place} festlegen? Die vorherige Version wird archiviert.',
+  'hills.setCurrentTextConfirm':
+    '{hillId} ({unit} {size}, K-{kPoint}) als aktuelle Version für {place} festlegen? Die vorherige Version wird archiviert.',
   'hills.setCurrentSuccess': 'Version {hillId} wurde als aktuell markiert.',
   'hills.setCurrentError': 'Fehler beim Ändern der aktuellen Version.',
   'hills.errRequiredFields': 'Pflichtfelder ausfüllen: Ort und Schanzengröße.',
@@ -1126,7 +1182,8 @@ const de: Record<I18nKey, string> = {
   'hills.editVersionSuccess': 'Parameter von Version {hillId} aktualisiert.',
   'hills.editVersionError': 'Fehler beim Aktualisieren der Schanzenversion.',
   'hills.delConfirmTitle': 'Löschen der Schanzenversion bestätigen',
-  'hills.delConfirmText': 'Möchten Sie die Schanzenversion {hillId} unwiderruflich löschen? Falls sie aktuell ist, wird automatisch die neueste historische Version aktiviert.',
+  'hills.delConfirmText':
+    'Möchten Sie die Schanzenversion {hillId} unwiderruflich löschen? Falls sie aktuell ist, wird automatisch die neueste historische Version aktiviert.',
   'hills.delSuccess': 'Version {hillId} gelöscht.',
   'hills.delError': 'Fehler beim Löschen der Schanzenversion.',
   'hills.versionsOne': 'Version',
@@ -1168,7 +1225,8 @@ const de: Record<I18nKey, string> = {
   'sessionDetail.leader': '👑 Führender',
   'sessionDetail.pickAria': '{name} auswählen',
   'search.freeLimitTitle': 'Limit des kostenlosen Kontos',
-  'search.freeLimitSearchMsg': 'Im kostenlosen Konto können maximal 2 Springer und 10 Sprünge gleichzeitig verglichen werden. Upgraden Sie auf PRO für unbegrenzte Analysen.',
+  'search.freeLimitSearchMsg':
+    'Im kostenlosen Konto können maximal 2 Springer und 10 Sprünge gleichzeitig verglichen werden. Upgraden Sie auf PRO für unbegrenzte Analysen.',
   'search.freeBadgeMax2': 'FREE: MAX 2',
   'search.fetchErrTitle': 'Fehler beim Laden der Daten',
   'search.fetchErrBadge': 'FEHLER',
@@ -1182,12 +1240,15 @@ const de: Record<I18nKey, string> = {
   'searchForm.chipDates': 'Zeitraum: {from} bis {to}',
   'searchForm.chipLimit': 'Sprunglimit: {limit}',
   'searchForm.errPriceTitle': 'Keine Preistreffer',
-  'searchForm.errPriceMsg': 'Kein Springer liegt im gewählten Preisbereich. Erweitern Sie den Reglerbereich.',
+  'searchForm.errPriceMsg':
+    'Kein Springer liegt im gewählten Preisbereich. Erweitern Sie den Reglerbereich.',
   'searchForm.errPriceBadge': 'PREISFILTER',
   'searchForm.errPickTitle': 'Springer wählen',
-  'searchForm.errPickMsg': 'Fügen Sie mindestens einen Springer zur Liste hinzu, um Statistiken abzurufen.',
+  'searchForm.errPickMsg':
+    'Fügen Sie mindestens einen Springer zur Liste hinzu, um Statistiken abzurufen.',
   'searchForm.errPickBadge': 'SPRINGER ERFORDERLICH',
-  'searchForm.errFreeMsg': 'Im kostenlosen Konto können bis zu 2 Springer verglichen werden. Wechseln Sie auf PRO für unbegrenzte Springer.',
+  'searchForm.errFreeMsg':
+    'Im kostenlosen Konto können bis zu 2 Springer verglichen werden. Wechseln Sie auf PRO für unbegrenzte Springer.',
   'searchForm.saveBtnTitle': 'Aktuelle Liste speichern',
   'searchForm.placePh': 'z. B. Zakopane',
   'results.hideEmptyInline': 'leere ausblenden',
@@ -1267,7 +1328,8 @@ const de: Record<I18nKey, string> = {
   'analytics.chartAxisPrice': 'Fantasy-Preis →',
   'analytics.chartAxisRank': 'Ø Platz ↑',
   'analytics.chartSplitHint': 'Quadrantenteilung: Medianpreis ({price}) & Platz ({rank})',
-  'analytics.chartPinHint': 'Punkt antippen oder überfahren, um Label zu fixieren & Details zu sehen',
+  'analytics.chartPinHint':
+    'Punkt antippen oder überfahren, um Label zu fixieren & Details zu sehen',
   'analytics.chartTopValueList': 'TOP Preis-Leistung (Pkt / Preis)',
   'analytics.chartShowAllList': 'Alle anzeigen ({count})',
   'analytics.chartPinned': 'Fixiert',
@@ -1336,7 +1398,8 @@ const de: Record<I18nKey, string> = {
   'pred.gustiness': 'Böigkeit:',
   'pred.windowTrend': 'Fenstertrend:',
   'pred.tempDrift': 'Temp.-Drift:',
-  'pred.corridorNote': 'Das Modell weist jedem Springer je nach Startreihenfolge dynamische Windbedingungen am Balken zu.',
+  'pred.corridorNote':
+    'Das Modell weist jedem Springer je nach Startreihenfolge dynamische Windbedingungen am Balken zu.',
   'pred.pillAll': 'Alle',
   'pred.pillTop30': 'TOP 30 (Finale)',
   'pred.pillPol': '🇵🇱 Nur Polen',
@@ -1360,18 +1423,29 @@ const de: Record<I18nKey, string> = {
   'pred.profVolatile': '🎲 Wankelmütig',
   'pred.profFlying': '🦅 Flieger',
   'pred.profBalanced': '⚖️ Ausgeglichen',
-  'pred.legendDebDesc': 'Weltcup-Debütant: Wird nur angezeigt, wenn ein Springer 0 Starts im Weltcup-Hauptwettkampf (1. Durchgang) hat. Qualifikation oder Training heben dies nicht auf.',
-  'pred.legendScoredDesc': 'Mindestens eine Top-30-Platzierung in einem Weltcup der aktuellen Wintersaison.',
-  'pred.legendActiveDesc': 'Prüfung echter Schneestarts in dieser Saison. Rückkehrer ohne Winterstarts erhalten einen Unsicherheitsabschlag.',
-  'pred.legendEsmDesc': 'Bewertung in Ekstra Skoki Menadżer. Reine Managerinfo — ohne Einfluss auf die KI-Berechnung.',
-  'pred.legendTop30Desc': 'Wahrscheinlichkeit für den 2. Durchgang (Plätze 1–30) per Monte-Carlo-Simulation (300 Durchläufe).',
-  'pred.legendPodiumDesc': 'Wahrscheinlichkeit für einen Podestplatz (1–3) aus mehrvariantiger Simulation.',
-  'pred.legendFormDesc': 'Form der letzten 4 Wochen im Vergleich zur Basislinie. ▲ bedeutet Formanstieg.',
-  'pred.legendVenueDesc': 'Analysiert historische Ergebnisse auf genau dieser Schanze (z. B. Ruka HS142) sowie das Profil.',
-  'pred.legendClutchDesc': 'Gewinnt im Wettkampf statistisch ≥ 2,5 Plätze gegenüber Training und Qualifikation.',
-  'pred.legendChokerDesc': 'Springt in Probeserien stärker als im Hauptwettkampf (Durchschnittsverlust ≥ 3 Plätze).',
+  'pred.legendDebDesc':
+    'Weltcup-Debütant: Wird nur angezeigt, wenn ein Springer 0 Starts im Weltcup-Hauptwettkampf (1. Durchgang) hat. Qualifikation oder Training heben dies nicht auf.',
+  'pred.legendScoredDesc':
+    'Mindestens eine Top-30-Platzierung in einem Weltcup der aktuellen Wintersaison.',
+  'pred.legendActiveDesc':
+    'Prüfung echter Schneestarts in dieser Saison. Rückkehrer ohne Winterstarts erhalten einen Unsicherheitsabschlag.',
+  'pred.legendEsmDesc':
+    'Bewertung in Ekstra Skoki Menadżer. Reine Managerinfo — ohne Einfluss auf die KI-Berechnung.',
+  'pred.legendTop30Desc':
+    'Wahrscheinlichkeit für den 2. Durchgang (Plätze 1–30) per Monte-Carlo-Simulation (300 Durchläufe).',
+  'pred.legendPodiumDesc':
+    'Wahrscheinlichkeit für einen Podestplatz (1–3) aus mehrvariantiger Simulation.',
+  'pred.legendFormDesc':
+    'Form der letzten 4 Wochen im Vergleich zur Basislinie. ▲ bedeutet Formanstieg.',
+  'pred.legendVenueDesc':
+    'Analysiert historische Ergebnisse auf genau dieser Schanze (z. B. Ruka HS142) sowie das Profil.',
+  'pred.legendClutchDesc':
+    'Gewinnt im Wettkampf statistisch ≥ 2,5 Plätze gegenüber Training und Qualifikation.',
+  'pred.legendChokerDesc':
+    'Springt in Probeserien stärker als im Hauptwettkampf (Durchschnittsverlust ≥ 3 Plätze).',
   'pred.legendMetronomeDesc': 'Hohe Konstanz (> 80%) zwischen Training und Wettkampf.',
-  'pred.legendVolatileDesc': 'Große Streuung der Weiten und hohe Abhängigkeit von Tagesform und Böen.',
+  'pred.legendVolatileDesc':
+    'Große Streuung der Weiten und hohe Abhängigkeit von Tagesform und Böen.',
   'pred.legendFlyingDesc': 'Skiflug-Spezialist (HS 200+). Deutlich stärker auf Flugschanzen.',
   'pred.legendBalancedDesc': 'Stabile Leistung über Training, Qualifikation und Wettkampf hinweg.',
   'pred.thPos': 'Pl.',
@@ -1453,7 +1527,8 @@ const de: Record<I18nKey, string> = {
   'draft.hostDecides': 'Vom Host festgelegt',
   'draft.randomOnStart': 'Zufällig bei START',
   'draft.scoringStartLabel': 'Wertungsstart:',
-  'draft.snakeRule': '🔄 Wechselnde Reihenfolge: Ungerade Runden laufen 1 → N, gerade Runden N → 1 (der Letzte wählt am Wendepunkt zweimal nacheinander!).',
+  'draft.snakeRule':
+    '🔄 Wechselnde Reihenfolge: Ungerade Runden laufen 1 → N, gerade Runden N → 1 (der Letzte wählt am Wendepunkt zweimal nacheinander!).',
   'draft.excludedPre': '🚫 Ausgeschlossene frühere Wettkämpfe ({count}):',
   'draft.startDraftCount': '🚀 DRAFT STARTEN ({count} Spieler)',
   'draft.minPlayersHint': 'Mindestens 2 Spieler müssen zusagen, um zu starten.',
@@ -1480,17 +1555,20 @@ const de: Record<I18nKey, string> = {
   'draft.noPicksYet': 'Noch keine Picks',
   'draft.esmPriceLabel': 'ESM-Preis:',
   'draft.finishedBannerTitle': '🏁 Draft beendet! Alle Kader ({count} Springer) sind bereit.',
-  'draft.finishedCreatorHint': 'Klicke als Host auf „Liga starten“, um die offizielle Gesamtwertung {season} freizuschalten.',
+  'draft.finishedCreatorHint':
+    'Klicke als Host auf „Liga starten“, um die offizielle Gesamtwertung {season} freizuschalten.',
   'draft.finishedGuestHint': 'Warten auf Host ({host}), der die Liga und Gesamtwertung startet.',
   'draft.finalRosters': '📋 Finale Draft-Kader',
   'draft.standingsEyebrow': '🏆 DRAFT-GESAMTWERTUNG',
   'draft.standingsSubStart': 'Punkte ab',
-  'draft.standingsTieHint': 'Spieler anklicken für Kaderdetails (Gleichstand entscheidet Draft-Reihenfolge).',
+  'draft.standingsTieHint':
+    'Spieler anklicken für Kaderdetails (Gleichstand entscheidet Draft-Reihenfolge).',
   'draft.youTag': 'Du',
   'draft.picksCountTag': '{count} Springer',
   'draft.thAthlete': 'Springer',
   'draft.countedTitle': '✅ Gewertete Wettkämpfe ({count})',
-  'draft.noCountedYet': 'Noch keine abgeschlossenen Wettkämpfe ab {date}. Punkte folgen automatisch nach dem nächsten {cat} {season}.',
+  'draft.noCountedYet':
+    'Noch keine abgeschlossenen Wettkämpfe ab {date}. Punkte folgen automatisch nach dem nächsten {cat} {season}.',
   'draft.excludedBoxTitle': '📅 Kalender & Ausschlüsse ({count})',
   'draft.fullCalLink': 'Kompletter Kalender (kommend & beendet) →',
   'draft.excludedPrefix': 'Ausgeschlossen:',
@@ -1522,7 +1600,8 @@ const de: Record<I18nKey, string> = {
   'draft.errRemovePlayer': 'Spieler konnte nicht entfernt werden.',
   'draft.okSavedConfig': 'Ligakonfiguration gespeichert.',
   'draft.errSaveConfig': 'Konfiguration konnte nicht gespeichert werden.',
-  'draft.confirmStartDraft': 'DRAFT starten? Nach dem Start sind keine Änderungen oder neue Spieler mehr möglich.',
+  'draft.confirmStartDraft':
+    'DRAFT starten? Nach dem Start sind keine Änderungen oder neue Spieler mehr möglich.',
   'draft.confirmTitleStartDraft': 'Draft starten?',
   'draft.confirmTitleStartLeague': 'Liga starten?',
   'draft.confirmTitleDeleteLeague': 'Liga löschen?',
@@ -1577,7 +1656,8 @@ const de: Record<I18nKey, string> = {
   'admin.statusNone': 'Keine',
   'admin.modeInd': 'Nur Einzel (IND)',
   'admin.modeTeamSoon': 'Teamwettbewerbe (Bald)',
-  'admin.onlyMissingTitle': 'Überspringt HTTP-Anfragen für bereits vollständige Wettbewerbe und lädt nur fehlende oder unvollständige Sessions.',
+  'admin.onlyMissingTitle':
+    'Überspringt HTTP-Anfragen für bereits vollständige Wettbewerbe und lädt nur fehlende oder unvollständige Sessions.',
   'admin.onlyMissingDesc': 'Überspringt vollständige Wettbewerbe (schützt vor 429-Limits)',
   'admin.statusRunningScrape': 'Scrape läuft',
   'admin.statusReady': 'Bereit',
@@ -1586,7 +1666,8 @@ const de: Record<I18nKey, string> = {
   'admin.doneOk': 'Erfolgreich abgeschlossen',
   'admin.sessionsSuffix': '{done} / {total} Sessions ({pct}%)',
   'admin.comboEventProgress': 'Kombination {combo}/{totalCombos} • Event {ev}/{totalEv} ({pct}%)',
-  'admin.combosDone': 'Kombinationen: {totalCombos}/{totalCombos} • Events: {totalEv}/{totalEv} (100%)',
+  'admin.combosDone':
+    'Kombinationen: {totalCombos}/{totalCombos} • Events: {totalEv}/{totalEv} (100%)',
   'admin.combosProgress': '{combo} / {totalCombos} Kombinationen ({pct}%)',
   'admin.metricNewUpdated': 'Neu / Ergänzt',
   'admin.inBuffer': '({count} gepuffert)',
@@ -1601,15 +1682,18 @@ const de: Record<I18nKey, string> = {
   'admin.repReview': 'In Quarantäne gesendet:',
   'admin.repErrors429': '429-Fehler (in DB markiert):',
   'admin.aiHintPrefix': 'KI-Tipp:',
-  'admin.aiHintText': 'Nach Ergebnis-Updates empfiehlt es sich, das neuronale Netz mit den neuen Daten neu zu trainieren.',
+  'admin.aiHintText':
+    'Nach Ergebnis-Updates empfiehlt es sich, das neuronale Netz mit den neuen Daten neu zu trainieren.',
   'admin.aiHintBtn': 'Zu: Neuronales Netz →',
-  'admin.dbStateSub': 'Prüfe, welche Saisons und Wettbewerbe bereits in der Datenbank sind, oder lade nur fehlende bzw. durch 429 blockierte Wettbewerbe nach.',
+  'admin.dbStateSub':
+    'Prüfe, welche Saisons und Wettbewerbe bereits in der Datenbank sind, oder lade nur fehlende bzw. durch 429 blockierte Wettbewerbe nach.',
   'admin.stopTask': 'Aufgabe stoppen',
   'admin.stopTaskTitle': 'Aktiven Scrape-Job sicher stoppen',
   'admin.resume429': '🚦 429-Fehler fortsetzen ({count})',
   'admin.resume429Title': 'Nur Sessions laden, die in der DB mit HTTP 429 markiert sind',
   'admin.fetchMissingAll': '⚡ Alle fehlenden nachladen ({count})',
-  'admin.fetchMissingAllTitle': 'Nur fehlende Sessions direkt aus der DB laden (ohne vollständigen Kalenderscan)',
+  'admin.fetchMissingAllTitle':
+    'Nur fehlende Sessions direkt aus der DB laden (ohne vollständigen Kalenderscan)',
   'admin.loadingSeasons': 'Datenbank-Zusammenfassung wird geladen...',
   'admin.emptySeasons': 'Die Datenbank enthält noch keine geladenen Sessions.',
   'admin.seasonCompleteness': 'Saisonvollständigkeit:',
@@ -1619,7 +1703,8 @@ const de: Record<I18nKey, string> = {
   'admin.missingCount': '⚠️ {count} fehlend',
   'admin.playedTitle': 'Anzahl ausgetragener Sessions mit Ergebnissen',
   'admin.cancelledTitle': 'Anzahl von der Jury abgesagter Wettbewerbe (z. B. Wind)',
-  'admin.err429Title': 'Anzahl durch FIS-429-Limit unterbrochener Wettbewerbe — bereit zur schnellen Fortsetzung',
+  'admin.err429Title':
+    'Anzahl durch FIS-429-Limit unterbrochener Wettbewerbe — bereit zur schnellen Fortsetzung',
   'admin.missingTitle': 'Anzahl geplanter, aber in der Datenbank fehlender Wettbewerbe',
   'admin.hillsPlaces': 'Schanzen / Orte:',
   'admin.locationsCount': '{count} Standorte',
@@ -1632,7 +1717,8 @@ const de: Record<I18nKey, string> = {
   'admin.chooseBtn': 'Auswählen',
   'admin.chooseBtnTitle': 'Diese Saison oben im Formular setzen',
   'admin.modalTitle': '🔍 Wettbewerbe in Saison {season}',
-  'admin.modalSub': 'Detaillierte Statusprüfung: ausgetragen, von der Jury abgesagt und fehlend in der Datenbank.',
+  'admin.modalSub':
+    'Detaillierte Statusprüfung: ausgetragen, von der Jury abgesagt und fehlend in der Datenbank.',
   'admin.modalLoading': 'Wettbewerbsliste wird geladen...',
   'admin.sumPlayed': 'Mit Ergebnissen:',
   'admin.sumCancelled': 'Abgesagt (Jury):',
@@ -1647,16 +1733,20 @@ const de: Record<I18nKey, string> = {
   'admin.thHill': 'Schanze',
   'admin.thStatus': 'Status',
   'admin.secCancelledTitle': '💨 Von der FIS-Jury abgesagte Wettbewerbe (Wetter / Wind)',
-  'admin.secCancelledDesc': 'Diese Wettbewerbe stehen im offiziellen FIS-Kalender, wurden aber von der Jury abgesagt. Die Datenbank führt sie korrekt als abgesagt ohne Leereinträge.',
+  'admin.secCancelledDesc':
+    'Diese Wettbewerbe stehen im offiziellen FIS-Kalender, wurden aber von der Jury abgesagt. Die Datenbank führt sie korrekt als abgesagt ohne Leereinträge.',
   'admin.completeSeasonTitle': 'Vollständige Saison!',
-  'admin.completeSeasonDesc': 'Alle Wettbewerbe in Saison {season} wurden ausgetragen und haben vollständige Ergebnisse.',
+  'admin.completeSeasonDesc':
+    'Alle Wettbewerbe in Saison {season} wurden ausgetragen und haben vollständige Ergebnisse.',
   'admin.closeBtn': 'Schließen',
   'admin.nightlyTitle': '🌙 Nächtliche Datenbank-Aktualisierung (Batch Scrape)',
-  'admin.nightlySub': 'Lädt alle Ergebnisse aller Saisons mit Verzögerung gegen 429-Fehler und automatischer Wetteranreicherung.',
+  'admin.nightlySub':
+    'Lädt alle Ergebnisse aller Saisons mit Verzögerung gegen 429-Fehler und automatischer Wetteranreicherung.',
   'admin.nightlyRunning': 'Läuft (Aktiv)',
   'admin.nightlyIdle': 'Bereit (Inaktiv)',
   'admin.nightlyWarnTitle': 'Schutz vor HTTP 429 (Too Many Requests):',
-  'admin.nightlyWarnDesc': 'Sendet Anfragen an die FIS in kontrollierten Abständen mit zufälligem Jitter, um temporäre IP-Sperren zu vermeiden. Jeder geladene Wettbewerb erhält sofort historische Wetterdaten.',
+  'admin.nightlyWarnDesc':
+    'Sendet Anfragen an die FIS in kontrollierten Abständen mit zufälligem Jitter, um temporäre IP-Sperren zu vermeiden. Jeder geladene Wettbewerb erhält sofort historische Wetterdaten.',
   'admin.seasonRangeLabel': 'Saisonbereich (von – bis):',
   'admin.yearsSuffix': '({count} Jahre)',
   'admin.fromSeason': 'Ab Saison:',
@@ -1676,13 +1766,15 @@ const de: Record<I18nKey, string> = {
   'admin.nightlyUnchanged': 'Unverändert',
   'admin.nightlyWeatherAttached': 'Wetter angehängt',
   'admin.weatherTitle': '🌤️ Wetterdaten-Anreicherung (Open-Meteo Archive)',
-  'admin.weatherSub': 'Lädt historische Wetterdaten (Wind, Richtung, Böen, Aufwindkomponente, Temperatur, Luftdruck) für KI-Prognosen.',
+  'admin.weatherSub':
+    'Lädt historische Wetterdaten (Wind, Richtung, Böen, Aufwindkomponente, Temperatur, Luftdruck) für KI-Prognosen.',
   'admin.weatherRunning': 'Anreicherung läuft',
   'admin.dbDevName': '🗄️ DEV-Datenbank (Haupt)',
   'admin.dbTestName': '🧪 TEST-Datenbank',
   'admin.dbProdName': '🚀 PROD-Umgebung',
   'admin.dbSessionsHaveWeather': 'von {total} Sessions mit Wetterdaten',
-  'admin.dbProdNote': 'In der Produktion werden Wetterdaten bei jedem Scrape automatisch live abgerufen und verknüpft.',
+  'admin.dbProdNote':
+    'In der Produktion werden Wetterdaten bei jedem Scrape automatisch live abgerufen und verknüpft.',
   'admin.weatherTargetLabel': 'Zieldatenbank für Anreicherung:',
   'admin.targetAll': 'Alle Datenbanken (DEV & TEST)',
   'admin.targetDev': 'Nur DEV-Datenbank (FIS_DATA_DB_DEV)',
@@ -1694,11 +1786,13 @@ const de: Record<I18nKey, string> = {
   'admin.weatherUpdatedSessions': 'Aktualisierte Sessions',
   'admin.weatherApiErrors': 'API-Fehler',
   'admin.pdfTitle': 'Trainings- & Probedurchgang-Extraktion (PDF)',
-  'admin.pdfSub': 'Durchsucht PDF-Anhänge nach offiziellen Trainings und Probedurchgängen, extrahiert Rohtext und legt eigenständige Sessions an (TRAINING / TRIAL).',
+  'admin.pdfSub':
+    'Durchsucht PDF-Anhänge nach offiziellen Trainings und Probedurchgängen, extrahiert Rohtext und legt eigenständige Sessions an (TRAINING / TRIAL).',
   'admin.pdfRangeLabel': 'Saisonbereich für PDF-Extraktion:',
   'admin.pdfCatTypesLabel': 'Wettkampfarten:',
   'admin.pdfForceTitle': '🔄 Bestehende Sessions neu verarbeiten',
-  'admin.pdfForceDesc': 'Lädt und parst PDFs auch für markierte Sessions erneut (ergänzt fis_code & Wertungen)',
+  'admin.pdfForceDesc':
+    'Lädt und parst PDFs auch für markierte Sessions erneut (ergänzt fis_code & Wertungen)',
   'admin.pdfStartBtn': 'Trainings-Extraktion starten (PDF)',
   'admin.pdfStopBtn': 'PDF-Extraktion stoppen',
   'admin.pdfProgressTitle': 'PDF-Extraktionsfortschritt:',
@@ -1722,10 +1816,13 @@ const de: Record<I18nKey, string> = {
   'admin.dbgFoundAthletes': 'Erkannte Athleten: {count}',
   'admin.dbgNumbers': 'Zahlen:',
   'admin.dbgErrorPrefix': 'FEHLER:',
-  'admin.athletesQuickPrice': 'Schnelles Fantasy-Preisupdate (überspringt vollständigen FIS-Scrape)',
-  'admin.athletesQuickPriceHint': 'Diese Checkbox sendet Preisänderungsvorschläge an die Quarantäne athletes_review – im Gegensatz zum automatischen / direkten ESM-Update oben.',
+  'admin.athletesQuickPrice':
+    'Schnelles Fantasy-Preisupdate (überspringt vollständigen FIS-Scrape)',
+  'admin.athletesQuickPriceHint':
+    'Diese Checkbox sendet Preisänderungsvorschläge an die Quarantäne athletes_review – im Gegensatz zum automatischen / direkten ESM-Update oben.',
   'admin.esmSyncTitle': 'Automatische ESM-Preisaktualisierung',
-  'admin.esmSyncSub': 'Status des Zeitplans (Retry nach Wettkampf + täglicher Fallback) und schnelles Direkt-Update.',
+  'admin.esmSyncSub':
+    'Status des Zeitplans (Retry nach Wettkampf + täglicher Fallback) und schnelles Direkt-Update.',
   'admin.esmSyncRefreshStatus': 'Status aktualisieren',
   'admin.esmSyncMissingConfigTitle': 'Fehlende erforderliche ESM-Umgebungsvariablen:',
   'admin.esmSyncLastChecked': 'Zuletzt geprüft',
@@ -1747,9 +1844,11 @@ const de: Record<I18nKey, string> = {
   'admin.esmSyncExportCsvLoading': 'CSV wird exportiert...',
   'admin.esmSyncExportCsvErr': 'ESM-Preisverlauf konnte nicht heruntergeladen werden: {msg}',
   'admin.esmSyncConfirmTitle': 'Direkte ESM-Preisaktualisierung',
-  'admin.esmSyncConfirmMsg': 'Aktuelle Preise sowie Verletzungs-/Sperrstatus aus ESM abrufen und direkt in athletes speichern (ohne Quarantäne)?',
+  'admin.esmSyncConfirmMsg':
+    'Aktuelle Preise sowie Verletzungs-/Sperrstatus aus ESM abrufen und direkt in athletes speichern (ohne Quarantäne)?',
   'admin.esmSyncConfirmBtn': 'Jetzt aktualisieren',
-  'admin.esmSyncToastOk': 'ESM-Preise aktualisiert (Preisänderungen: {price}, Status: {status}, gespeichert: {saved}).',
+  'admin.esmSyncToastOk':
+    'ESM-Preise aktualisiert (Preisänderungen: {price}, Status: {status}, gespeichert: {saved}).',
   'admin.esmSyncToastErr': 'ESM-Preise konnten nicht aktualisiert werden: {msg}',
   'admin.esmSyncNever': 'Keine Daten',
   'admin.esmStatusSynced': 'Synchronisiert',
@@ -1797,15 +1896,18 @@ const de: Record<I18nKey, string> = {
   'admin.emptyUsersFiltered': 'Keine Benutzer entsprechen den aktuellen Suchkriterien.',
   'admin.resetFiltersBtn': '🔄 Filter zurücksetzen',
   'admin.emptyUsersDb': 'Keine registrierten Benutzer in der Datenbank.',
-  'admin.nnSub': 'Verwaltung des PyTorch-Prognosemodells ({features} Merkmale: Schanze, Time-Decay-Form, Windkorridor, Druckumwandlung, Flugprofil & WC-Erfahrung).',
+  'admin.nnSub':
+    'Verwaltung des PyTorch-Prognosemodells ({features} Merkmale: Schanze, Time-Decay-Form, Windkorridor, Druckumwandlung, Flugprofil & WC-Erfahrung).',
   'admin.nnStatusTraining': 'Training läuft',
   'admin.nnStatusTrained': 'Trainiert',
   'admin.nnStatusUntrained': 'Training erforderlich',
   'admin.nnNeedsRetrain': 'Nachtraining nötig (+{count})',
   'admin.nnTipTitle': 'Wichtiger Trainingshinweis:',
-  'admin.nnTipDesc': 'Nach jedem Ergebnis-Update sollte das neuronale Netz neu trainiert werden, damit Prognosen die aktuelle Form berücksichtigen.',
+  'admin.nnTipDesc':
+    'Nach jedem Ergebnis-Update sollte das neuronale Netz neu trainiert werden, damit Prognosen die aktuelle Form berücksichtigen.',
   'admin.nnWarnTitle': 'Modell noch nicht trainiert (oder Merkmalsanzahl geändert):',
-  'admin.nnWarnDesc': 'Klicke unten auf „Modell trainieren“, um Prognosen auf der Seite Prognosen zu aktivieren.',
+  'admin.nnWarnDesc':
+    'Klicke unten auf „Modell trainieren“, um Prognosen auf der Seite Prognosen zu aktivieren.',
   'admin.nnProgTitle': 'Fortschritt des Trainings:',
   'admin.nnProgDefaultMsg': 'Daten und Epochen werden verarbeitet...',
   'admin.nnEpochProg': 'Epoche {epoch}/{total} •',
@@ -1825,7 +1927,8 @@ const de: Record<I18nKey, string> = {
   'admin.nnBacktestRunning': 'Walk-Forward-Backtest läuft...',
   'admin.nnAutotuneStopBtn': 'Auto-Tuning stoppen',
   'admin.nnHyperTitle': '🎛️ Aktive Hyperparameter (MongoDB) & Auto-Tuner',
-  'admin.nnHyperSub': '2-stufiges Tuning der Zeitgewichte und des neuronalen Netzes mit Holdout-Validierung in MongoDB.',
+  'admin.nnHyperSub':
+    '2-stufiges Tuning der Zeitgewichte und des neuronalen Netzes mit Holdout-Validierung in MongoDB.',
   'admin.nnResetHyperBtn': 'Standard wiederherstellen',
   'admin.nnAutotuneProgTitle': 'Auto-Tuning läuft ({done}/{total}):',
   'admin.nnAutotuneDefaultMsg': 'Hyperparameter werden optimiert...',
@@ -1841,7 +1944,8 @@ const de: Record<I18nKey, string> = {
   'admin.nnLrDropoutWin': 'LR / Dropout / Fenster',
   'admin.nnYearsUnit': 'Jahre',
   'admin.nnBtTitle': '📈 Walk-Forward-Backtest-Validierung',
-  'admin.nnBtSub': 'Simulation Saison für Saison (Training auf Jahren < T, Prognose in Saison T mit Trainings/QUA vor dem Wettkampf).',
+  'admin.nnBtSub':
+    'Simulation Saison für Saison (Training auf Jahren < T, Prognose in Saison T mit Trainings/QUA vor dem Wettkampf).',
   'admin.nnBtProgTitle': 'Fortschritt Walk-Forward-Backtest:',
   'admin.nnBtDefaultMsg': 'Historische Prognosen werden berechnet...',
   'admin.nnBtErrorPrefix': '❌ Backtest-Fehler: {error}',
@@ -1865,7 +1969,8 @@ const de: Record<I18nKey, string> = {
   'admin.thBtSpearman': 'Spearman',
   'admin.msgRefresh': '🔄 Aktualisieren',
   'admin.msgSending': 'Wird gesendet...',
-  'admin.diffNoSubstantiveChanges': 'Keine inhaltlichen Änderungen. (Nur interne Systemschlüssel wurden geändert).',
+  'admin.diffNoSubstantiveChanges':
+    'Keine inhaltlichen Änderungen. (Nur interne Systemschlüssel wurden geändert).',
   'admin.errFetchUsersStatus': 'Abruffehler ({status})',
   'admin.errFetchUsers': 'Benutzerliste konnte nicht geladen werden',
   'admin.errEnterEsmTid': 'Bitte ESM Team ID für {email} eingeben.',
@@ -1893,7 +1998,8 @@ const de: Record<I18nKey, string> = {
   'admin.msgWeatherStopSent': 'Stoppsignal an Wetter-Enricher gesendet...',
   'admin.msgNightlyDone': 'Nächtlicher Scrape erfolgreich abgeschlossen!',
   'admin.alertNightlyNoCat': 'Bitte mindestens eine Kategorie für den Nachtlauf wählen.',
-  'admin.confirmNightly': 'Nächtlichen Scrape für Saisons {lo}–{hi} ({years} Jahre) und Kategorien {cats} starten?',
+  'admin.confirmNightly':
+    'Nächtlichen Scrape für Saisons {lo}–{hi} ({years} Jahre) und Kategorien {cats} starten?',
   'admin.msgNightlyStarted': 'Nächtlicher Scrape im Hintergrund gestartet.',
   'admin.errNightlyStart': 'Nächtlicher Scrape konnte nicht gestartet werden',
   'admin.msgNightlyStopSent': 'Sicheres Stoppsignal an Nachtlauf gesendet...',
@@ -1917,21 +2023,26 @@ const de: Record<I18nKey, string> = {
   'admin.toastReviewApprovedAll': 'Alle Änderungen akzeptiert.',
   'admin.toastReviewRejectedAll': 'Alle Änderungen abgelehnt.',
   'admin.toastReviewError': 'Quarantäne-Aktion fehlgeschlagen.',
-  'admin.confirmRejectAllSessions': 'ACHTUNG: Alle ({count}) wartenden Sessions aus der Quarantäne ABLEHNEN UND LÖSCHEN?',
+  'admin.confirmRejectAllSessions':
+    'ACHTUNG: Alle ({count}) wartenden Sessions aus der Quarantäne ABLEHNEN UND LÖSCHEN?',
   'admin.msgTrainErr': '❌ Modelltrainingsfehler: {error}',
   'admin.msgTrainOk': '✅ Modelltraining erfolgreich abgeschlossen!',
   'admin.confirmResetHyper': 'Standard-Hyperparameter in MongoDB wiederherstellen?',
-  'admin.msgResetHyperOk': '↩️ Standard-Hyperparameter in MongoDB wiederhergestellt. Starte „Modell trainieren“, um Gewichte neu zu bauen.',
-  'admin.confirmAutotune': '2-stufiges Auto-Tuning per Walk-Forward-Backtest starten? Bessere Parameter werden in MongoDB gespeichert und automatisch neu trainiert.',
+  'admin.msgResetHyperOk':
+    '↩️ Standard-Hyperparameter in MongoDB wiederhergestellt. Starte „Modell trainieren“, um Gewichte neu zu bauen.',
+  'admin.confirmAutotune':
+    '2-stufiges Auto-Tuning per Walk-Forward-Backtest starten? Bessere Parameter werden in MongoDB gespeichert und automatisch neu trainiert.',
   'admin.errAutotuneStart': 'Auto-Tuner konnte nicht gestartet werden',
   'admin.errBacktestStart': 'Backtest konnte nicht gestartet werden',
-  'admin.confirmRetrain': 'Neuronales Netz auf aktueller Datenbank neu trainieren? Dies kann einige Minuten dauern.',
+  'admin.confirmRetrain':
+    'Neuronales Netz auf aktueller Datenbank neu trainieren? Dies kann einige Minuten dauern.',
   'admin.msgRetrainStarted': 'Modelltraining im Hintergrund gestartet.',
   'admin.errRetrainStart': 'Modelltraining konnte nicht gestartet werden',
   'admin.errSendReply': 'Antwort konnte nicht gesendet werden.',
   'app.docTitle': 'FantaSKI • Skisprung-Fantasy & Ergebnisse',
   'pred.profGem': '🌟 COC-Juwel',
-  'pred.legendGemDesc': 'Herausragender Athlet aus dem Continental Cup mit bisher wenigen Weltcup-Einsätzen.',
+  'pred.legendGemDesc':
+    'Herausragender Athlet aus dem Continental Cup mit bisher wenigen Weltcup-Einsätzen.',
   'draft.optCompleted': '✅ {place} ({date}) — ausgetragen',
   'draft.optUpcoming': '⏳ {place} ({dateLabel}) — ab {date}',
   'draft.backToHub': '← Alle Ligen',
@@ -1946,7 +2057,8 @@ const de: Record<I18nKey, string> = {
   'draft.hubCurrentTurn': 'Wählt gerade:',
   'draft.hubYourRank': 'Dein Rang',
   'draft.hubYourPts': 'Deine Punkte',
-  'draft.hubNoLeaguesSub': 'Erstelle eine eigene Draft-Liga oder tritt per Einladungscode bei, um anzutreten.',
+  'draft.hubNoLeaguesSub':
+    'Erstelle eine eigene Draft-Liga oder tritt per Einladungscode bei, um anzutreten.',
   'draft.switchLeaguePlaceholder': 'Liga wechseln...',
   'draft.stepLobby': 'Lobby',
   'draft.stepDraft': 'Kader-Draft',
@@ -2008,7 +2120,8 @@ const de: Record<I18nKey, string> = {
   'draft.chartModePerEvent': 'Wettkampfpunkte',
   'draft.chartModeRank': 'Tabellenplatz',
   'draft.chartEmptyTitle': 'Noch keine beendeten Wettkämpfe im Ligazeitraum',
-  'draft.chartEmptySub': 'Das Vergleichsdiagramm erscheint automatisch nach dem ersten abgeschlossenen Wettkampf.',
+  'draft.chartEmptySub':
+    'Das Vergleichsdiagramm erscheint automatisch nach dem ersten abgeschlossenen Wettkampf.',
   'draft.chartShowAllPlayers': 'Alle anzeigen',
   'draft.chartHintTap': 'Für Details über einen Wettkampf fahren oder tippen.',
   'draft.chartTooltipPoints': 'Pkt',
@@ -2048,7 +2161,8 @@ const de: Record<I18nKey, string> = {
   'live.adminCodexApply': 'Übernehmen',
   'live.adminCodexReset': 'Auto',
   'live.idleTitle': 'Derzeit keine aktive Live-Übertragung',
-  'live.idleSub': 'Sobald Training, Qualifikation oder Wettkampf beginnt, erscheinen die Live-Ergebnisse automatisch hier.',
+  'live.idleSub':
+    'Sobald Training, Qualifikation oder Wettkampf beginnt, erscheinen die Live-Ergebnisse automatisch hier.',
   'live.disabledTitle': 'Live-Modul ist derzeit deaktiviert',
   'live.disabledSub': 'Aktuelle und archivierte Ergebnisse findest du in der Wettkampf-Datenbank.',
   'live.nextEventLabel': 'Nächster Termin im Kalender',
@@ -2064,7 +2178,8 @@ const de: Record<I18nKey, string> = {
   'live.gate': 'Luke',
   'live.juryMessages': 'Jury-Meldungen',
   'live.drawerTitle': '📊 Live-Teamvergleich ({place})',
-  'live.drawerSub': 'Dein ESM-Team, Freundesteams und gespeicherte Aufstellungen live aktualisiert.',
+  'live.drawerSub':
+    'Dein ESM-Team, Freundesteams und gespeicherte Aufstellungen live aktualisiert.',
   'live.resultsHeading': 'LIVE-Ergebnisse',
   'live.waitingResults': 'Die Ergebnisliste ist noch leer — warte auf die ersten Sprünge.',
   'live.floatingCompare': '⚖️ Vergleichen',
@@ -2075,9 +2190,11 @@ const de: Record<I18nKey, string> = {
   'weekend.pendingSessionsLabel': 'Ausstehende Einheiten:',
   'weekend.squadBarTitle': 'Teamvergleich (gesamtes Wochenende)',
   'weekend.squadWeekendPts': 'WC-Pkt. Wochenende',
-  'weekend.squadHint': 'Klicke auf einen Springer, um ein Testteam (max. 8) für das ganze Wochenende zusammenzustellen.',
+  'weekend.squadHint':
+    'Klicke auf einen Springer, um ein Testteam (max. 8) für das ganze Wochenende zusammenzustellen.',
   'weekend.drawerTitle': '📊 Teamvergleich am Wochenende ({place})',
-  'weekend.drawerSub': 'Dein ESM-Team, Freundesteams und gespeicherte Aufstellungen für das gesamte Wochenende.',
+  'weekend.drawerSub':
+    'Dein ESM-Team, Freundesteams und gespeicherte Aufstellungen für das gesamte Wochenende.',
   'weekend.noSquadsYet': 'Keine gespeicherten Teams oder verknüpftes ESM-Team.',
   'weekend.searchPh': 'Springer oder Land suchen...',
   'weekend.allCountries': 'Alle Länder',
@@ -2130,7 +2247,25 @@ const de: Record<I18nKey, string> = {
   'weekend.modalWeekendSum': 'WC-Summe',
   'weekend.modalBestJump': 'Bester Sprung',
   'weekend.modalBestPts': 'Beste Note',
-    'draft.subTabCompetitions': 'Wettkämpfe',
+  'weekend.specialSortLabel': 'Spezialsortierung',
+  'weekend.specialSortDefault': 'Sortierung: Standard',
+  'weekend.sortVirtualPtsSum': 'Virt. Punkte-Summe (alle Durchgänge)',
+  'weekend.sortNotesSum': 'Noten-Summe',
+  'weekend.sortVirtualPtsAvg': 'Ø virt. Punkte',
+  'weekend.sortNotesAvg': 'Ø Note',
+  'weekend.sortDistAvg': 'Ø Weite',
+  'weekend.sortRankAvg': 'Ø Platz (niedrigster zuerst)',
+  'weekend.colVirtualPtsSum': 'Virt. Pkt',
+  'weekend.colNotesSum': 'Noten Σ',
+  'weekend.colVirtualPtsAvg': 'Ø virt.',
+  'weekend.colNotesAvg': 'Ø Note',
+  'weekend.colDistAvg': 'Ø Weite',
+  'weekend.colRankAvg': 'Ø Pl.',
+  'weekend.colSpecialHint': 'Nur aus absolvierten Sprüngen berechnet (Durchgangszahl darunter)',
+  'weekend.topFilterLabel': 'Top in jedem Durchgang',
+  'weekend.topFilterAll': 'Top-Filter: alle',
+  'weekend.topFilterN': 'Jeder Durchgang Top {n}',
+  'draft.subTabCompetitions': 'Wettkämpfe',
   'draft.compsTitle': 'Ergebnisse Wettkampf für Wettkampf',
   'draft.compsSubtitle': 'Absolvierte Wettkämpfe: {count} • neuester oben',
   'draft.compsModeEvent': 'Wettkampfpunkte',

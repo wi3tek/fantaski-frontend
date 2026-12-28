@@ -256,6 +256,9 @@ const isExportingPng = ref(false)
 const pngExportMsg = ref('')
 let pngMsgTimer: ReturnType<typeof setTimeout> | null = null
 
+// Selected candidate key in "Sprzedaż" to drive "Kupno" replacements
+const selectedSellKey = ref<string>('')
+
 interface CountrySuitTheme {
   suit: string
   stripe1: string
@@ -362,6 +365,13 @@ const liveSessionLabel = computed(() => {
   const s = liveSnapshot.value
   if (!s) return ''
   return [s.event_place, s.status_label || s.round_code].filter(Boolean).join(' · ')
+})
+
+const heroActionsCount = computed(() => {
+  let count = 1
+  if (liveStatus.value.enabled) count += 1
+  if (weekendSummary.value?.event_key) count += 1
+  return count
 })
 
 // ---- Helpers: scoring & lookup ----
@@ -522,7 +532,6 @@ const extractLatestStatus = (row: WeekendAthleteRow | null, liveRow: LiveEntry |
       .filter(([, c]) => c?.type === 'wc_pts' || c?.type === 'total')
       .map(([, c]) => c?.status)
       .filter(Boolean) as string[]
-    // inspect last competition column first
     if (wcCols.length > 0) {
       candidates.push(wcCols[wcCols.length - 1]!)
     }
@@ -610,11 +619,11 @@ const buildResolvedPlayer = (
 
   let disciplineCard: DisciplineCardInfo | null = cat?.discipline_card
     ? {
-        card: cat.discipline_card.card,
-        dsq_count: Number(cat.discipline_card.dsq_count) || 0,
-        nps_count: Number(cat.discipline_card.nps_count) || 0,
-        events: [...(cat.discipline_card.events || [])],
-      }
+      card: cat.discipline_card.card,
+      dsq_count: Number(cat.discipline_card.dsq_count) || 0,
+      nps_count: Number(cat.discipline_card.nps_count) || 0,
+      events: [...(cat.discipline_card.events || [])],
+    }
     : null
 
   // Uwzględnij też świeże DSQ/NPS z bieżącego weekendu lub LIVE, jeśli jeszcze nie trafiły do agregacji
@@ -648,7 +657,7 @@ const buildResolvedPlayer = (
 
   const isSuspendedRedCard = disciplineCard?.card === 'red'
 
-  // Max 1 badge per card: W formie takes priority over Value
+  // Max 1 badge per card (shown in List & Modal, hidden on Ski Hill Arena & PNG)
   let badge: 'hot' | 'value' | null = null
   if (isHotForm(recentRanks)) {
     badge = 'hot'
@@ -671,7 +680,6 @@ const buildResolvedPlayer = (
     const hStat = stats?.[upcomingHillType.value]
     if (hStat && hStat.starts >= 3) {
       if (hStat.avgPoints != null && hStat.avgPoints > 0) {
-        // Normalize avg competition score (approx 150-300 pts on large/normal, 300-450 on flying)
         const baseRef = upcomingHillType.value === 'FLYING' ? 320 : 210
         hillFitBonus = Math.round(Math.max(-4, Math.min(8, (hStat.avgPoints - baseRef) * 0.08)) * 10) / 10
       } else if (hStat.bestRank != null && hStat.bestRank > 0) {
@@ -879,13 +887,13 @@ const optimalRecommendation = computed(() => {
     const outPlayer = toOut[idx]
     return outPlayer
       ? {
-          inPlayer,
-          outPlayer,
-          reason:
-            outPlayer.isInjured || outPlayer.isDisabled
-              ? t('mySquad.optimalSwapReasonInjured')
-              : t('mySquad.optimalSwapReasonForm'),
-        }
+        inPlayer,
+        outPlayer,
+        reason:
+          outPlayer.isInjured || outPlayer.isDisabled
+            ? t('mySquad.optimalSwapReasonInjured')
+            : t('mySquad.optimalSwapReasonForm'),
+      }
       : null
   }).filter((s): s is NonNullable<typeof s> => Boolean(s))
 
@@ -964,28 +972,55 @@ const friendsComparisonRows = computed(() => {
   return rows
 })
 
-// ---- Module 3: Transfer suggestions ----
+// ---- Module 3: Transfer suggestions (Split: Sprzedaż / Kupno) ----
+const getSellCandidateKey = (p: ResolvedSquadPlayer) =>
+  `${p.slotIndex}_${p.fis_code ?? normalizeAthName(p.name)}`
+
 const transferSuggestions = computed(() => {
   if (allEight.value.length === 0 || catalogList.value.length === 0) return null
   const squadCodes = new Set(allEight.value.map((p) => (p.fis_code != null ? String(p.fis_code) : '')).filter(Boolean))
   const squadNames = new Set(allEight.value.map((p) => normalizeAthName(p.name)).filter(Boolean))
 
-  // Choose weakest or injured candidate from the 8
-  const candidates = [...allEight.value].sort((a, b) => {
-    const aInj = a.isInjured || a.isDisabled ? 0 : 1
-    const bInj = b.isInjured || b.isDisabled ? 0 : 1
-    if (aInj !== bInj) return aInj - bInj
-    if (a.formScore !== b.formScore) return a.formScore - b.formScore
-    return a.displayPts - b.displayPts
-  })
-  const target = candidates[0]
-  if (!target) return null
+  const getSellPriority = (p: ResolvedSquadPlayer) => {
+    if (p.isInjured || p.isDisabled) return 0
+    if (p.disciplineCard?.card === 'red') return 1
+    return 2
+  }
+
+  const getSellReason = (p: ResolvedSquadPlayer) => {
+    if (p.isInjured || p.isDisabled) return t('mySquad.transferReasonInjured')
+    if (p.disciplineCard?.card === 'red') return t('mySquad.transferReasonSuspended')
+    return t('mySquad.transferReasonForm')
+  }
+
+  const rankedSell = [...allEight.value]
+    .sort((a, b) => {
+      const pa = getSellPriority(a)
+      const pb = getSellPriority(b)
+      if (pa !== pb) return pa - pb
+      if (a.formScore !== b.formScore) return a.formScore - b.formScore
+      return a.displayPts - b.displayPts
+    })
+    .slice(0, 3)
+    .map((player) => ({
+      key: getSellCandidateKey(player),
+      player,
+      reason: getSellReason(player),
+      isUrgent: player.isInjured || player.isDisabled || player.disciplineCard?.card === 'red',
+    }))
+
+  if (rankedSell.length === 0) return null
+
+  const activeSellItem =
+    rankedSell.find((item) => item.key === selectedSellKey.value) || rankedSell[0]!
+  const target = activeSellItem.player
 
   const maxPrice = target.price != null && target.price > 0 ? target.price * 1.05 : null
 
   const pool = catalogList.value
     .filter((a) => {
       if (a.isInjured || a.isDisabled) return false
+      if (a.discipline_card?.card === 'red') return false
       if (a.fis_code != null && squadCodes.has(String(a.fis_code))) return false
       if (squadNames.has(normalizeAthName(a.full_name))) return false
       if (a.price == null || a.price <= 0) return false
@@ -999,10 +1034,12 @@ const transferSuggestions = computed(() => {
 
   let eligible = maxPrice != null ? pool.filter((a) => (a.price ?? 0) <= maxPrice) : pool
   if (eligible.length < 3 && maxPrice != null) {
-    eligible = [...pool].sort((a, b) => Math.abs((a.price ?? 0) - (target.price ?? 0)) - Math.abs((b.price ?? 0) - (target.price ?? 0))).slice(0, 12)
+    eligible = [...pool]
+      .sort((a, b) => Math.abs((a.price ?? 0) - (target.price ?? 0)) - Math.abs((b.price ?? 0) - (target.price ?? 0)))
+      .slice(0, 12)
   }
 
-  const ranked = [...eligible]
+  const replacements = [...eligible]
     .sort((a, b) => {
       if (b.formScore !== a.formScore) return b.formScore - a.formScore
       return (a.price ?? 0) - (b.price ?? 0)
@@ -1010,12 +1047,10 @@ const transferSuggestions = computed(() => {
     .slice(0, 3)
 
   return {
+    sellCandidates: rankedSell,
+    activeSell: activeSellItem,
     target,
-    reason:
-      target.isInjured || target.isDisabled
-        ? t('mySquad.transferReasonInjured')
-        : t('mySquad.transferReasonForm'),
-    replacements: ranked,
+    replacements,
   }
 })
 
@@ -1160,7 +1195,6 @@ const indexCatalog = (items: AthleteCatalogItem[]) => {
 const fetchCatalogAndPrices = async () => {
   const collected: AthleteCatalogItem[] = []
   try {
-    // Public catalog sorted by price descending (covers active priced WC jumpers + injuries + deltas + form)
     const page1 = await api.post<AthleteCatalogItem[]>(
       '/athletes/list',
       { status: 'ACTIVE', sort_by: 'price', sort_order: -1, limit: 100, skip: 0 },
@@ -1179,7 +1213,6 @@ const fetchCatalogAndPrices = async () => {
     // ignore catalog fetch errors gracefully
   }
 
-  // Also reuse /stats/athletes/with-prices when user has access (no noisy 403 otherwise)
   if (auth.isPro.value) {
     try {
       const withPrices = await api.get<Array<{
@@ -1310,7 +1343,6 @@ const fetchSquadHistory = async () => {
   isLoadingHistory.value = true
   try {
     const collected: SquadHistoryPoint[] = []
-    // Fetch in small parallel batches of 4
     for (let i = 0; i < completed.length; i += 4) {
       const batch = completed.slice(i, i + 4)
       const responses = await Promise.allSettled(
@@ -1374,7 +1406,6 @@ const loadAllData = async () => {
       }),
     ])
 
-    // Default squad source: ESM if connected, else first saved squad
     if (hasEsmMyTeam.value) {
       selectedSquadSource.value = 'esm'
     } else if (customSquads.value.length > 0) {
@@ -1432,7 +1463,6 @@ const loadAllData = async () => {
     isLoading.value = false
   }
 
-  // Secondary non-blocking enrichment (history chart & hill profile)
   if (hasAnySquad.value) {
     fetchSquadHistory()
     fetchHillStatsForSquad()
@@ -1449,6 +1479,7 @@ const handleSyncEsm = async () => {
 }
 
 watch(selectedSquadSource, async () => {
+  selectedSellKey.value = ''
   if (!isLoading.value) {
     await fetchMissingSquadAthletes()
     await fetchSquadHistory()
@@ -1613,7 +1644,7 @@ const exportArenaPng = async () => {
         ctx.stroke()
       }
 
-      // Top-right badge (Captain or W formie / Value)
+      // Top-right badge: Captain only (W formie / VAL intentionally omitted on squad formation & PNG)
       if (p.isCaptain) {
         ctx.beginPath()
         ctx.arc(x + w - 20, y + 21, 11, 0, Math.PI * 2)
@@ -1624,15 +1655,6 @@ const exportArenaPng = async () => {
         ctx.textAlign = 'center'
         ctx.fillText(t('mySquad.captainShort'), x + w - 20, y + 14)
         ctx.textAlign = 'left'
-      } else if (p.badge) {
-        const bLbl = p.badge === 'hot' ? t('mySquad.badgeHot').toUpperCase() : 'VAL'
-        ctx.font = '800 10px Inter, Segoe UI, Arial, sans-serif'
-        const bw = ctx.measureText(bLbl).width + 12
-        rRect(x + w - 10 - bw, y + 11, bw, 20, 5)
-        ctx.fillStyle = p.badge === 'hot' ? 'rgba(234, 88, 12, 0.35)' : 'rgba(14, 165, 233, 0.28)'
-        ctx.fill()
-        ctx.fillStyle = p.badge === 'hot' ? '#fdba74' : '#7dd3fc'
-        ctx.fillText(bLbl, x + w - 10 - bw + 6, y + 15)
       }
 
       // Ski Jumping Suit Top with national stripes + bib
@@ -1914,7 +1936,7 @@ onUnmounted(() => {
 
       <!-- MAIN COMMAND CENTER -->
       <template v-else>
-        <!-- 1. DARK HERO: „TWÓJ WEEKEND” -->
+        <!-- 1. SLIM & SYMMETRIC DARK HERO: „TWÓJ WEEKEND” -->
         <header class="squad-hero">
           <div class="hero-top-row">
             <div class="hero-eyebrow-wrap">
@@ -1931,7 +1953,6 @@ onUnmounted(() => {
             </div>
 
             <div class="hero-top-controls">
-              <!-- Squad selector if user has both ESM and custom saved squads (or multiple saved) -->
               <select
                 v-if="(hasEsmMyTeam && customSquads.length > 0) || (!hasEsmMyTeam && customSquads.length > 1)"
                 v-model="selectedSquadSource"
@@ -1951,9 +1972,10 @@ onUnmounted(() => {
                 type="button"
                 class="hero-sync-btn"
                 :disabled="isSyncingEsmInline"
+                :title="t('mySquad.syncEsm')"
                 @click="handleSyncEsm"
               >
-                <AppIcon name="refresh" :size="14" :class="{ spinning: isSyncingEsmInline }" />
+                <AppIcon name="refresh" :size="13" :class="{ spinning: isSyncingEsmInline }" />
                 <span>{{ isSyncingEsmInline ? t('mySquad.syncingEsm') : t('mySquad.syncEsm') }}</span>
               </button>
             </div>
@@ -1977,11 +1999,10 @@ onUnmounted(() => {
               <p v-if="esmActionMessage" class="hero-sync-msg">{{ esmActionMessage }}</p>
             </div>
 
-            <!-- Countdown box -->
+            <!-- Slim horizontal countdown bar -->
             <div v-if="nextTargetInfo && nextTargetInfo.countdown" class="hero-countdown-box">
               <div class="cd-top">
                 <span class="cd-label">
-                  {{ t('mySquad.countdownLabel') }} ·
                   {{ nextTargetInfo.kind === 'qual' ? t('mySquad.countdownQual') : t('mySquad.countdownComp') }}
                 </span>
                 <span class="cd-place">
@@ -2006,8 +2027,8 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- KPI Strip -->
-          <div class="hero-kpi-grid">
+          <!-- Symmetric KPI Strip -->
+          <div class="hero-kpi-grid" :class="{ 'kpi-cols-3': esmSeasonTotalPts == null }">
             <div class="hero-kpi-card">
               <span class="hk-eyebrow">{{ t('mySquad.kpiSquadValue') }}</span>
               <div class="hk-value-row">
@@ -2050,14 +2071,14 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Hero quick actions -->
-          <div class="hero-actions">
+          <!-- Symmetric Hero Quick Actions -->
+          <div class="hero-actions" :class="`actions-count-${heroActionsCount}`">
             <RouterLink
               v-if="liveStatus.enabled"
               to="/live"
               class="hero-cta hero-cta-live"
             >
-              <AppIcon name="radio" :size="15" />
+              <AppIcon name="radio" :size="14" />
               <span>{{ t('mySquad.ctaWatchLive') }}</span>
             </RouterLink>
             <RouterLink
@@ -2065,34 +2086,25 @@ onUnmounted(() => {
               :to="`/sessions/weekend/${encodeURIComponent(weekendSummary.event_key)}`"
               class="hero-cta hero-cta-primary"
             >
-              <AppIcon name="table" :size="15" />
+              <AppIcon name="table" :size="14" />
               <span>{{ t('mySquad.ctaWeekendTable') }}</span>
             </RouterLink>
             <RouterLink to="/stats" class="hero-cta hero-cta-ghost">
-              <AppIcon name="bar-chart" :size="15" />
+              <AppIcon name="bar-chart" :size="14" />
               <span>{{ t('mySquad.ctaCompare') }}</span>
             </RouterLink>
           </div>
         </header>
 
-        <!-- 2. SECTION: „TWOJA ÓSEMKA” (STARTERS 4 vs BENCH 4) -->
+        <!-- 2. SECTION: „TWOJA ÓSEMKA” (FULL-WIDTH, SHARE ICON IN TOP-RIGHT) -->
         <section class="squad-section-card">
           <div class="section-head">
-            <div>
+            <div class="section-head-title">
               <h2>{{ t('mySquad.rosterTitle') }}</h2>
               <p class="section-sub">{{ t('mySquad.rosterSub') }}</p>
             </div>
+
             <div class="roster-head-controls">
-              <button
-                type="button"
-                class="rv-export-btn"
-                :disabled="isExportingPng || allEight.length === 0"
-                :title="t('mySquad.exportPngTitle')"
-                @click="exportArenaPng"
-              >
-                <AppIcon :name="isExportingPng ? 'clock' : 'download'" :size="14" />
-                <span>{{ isExportingPng ? t('mySquad.exportingPng') : t('mySquad.exportPngBtn') }}</span>
-              </button>
               <div class="roster-view-toggle" role="tablist" :aria-label="t('mySquad.rosterTitle')">
                 <button
                   type="button"
@@ -2117,6 +2129,17 @@ onUnmounted(() => {
                   <span>{{ t('mySquad.viewList') }}</span>
                 </button>
               </div>
+
+              <button
+                type="button"
+                class="rv-share-icon-btn"
+                :disabled="isExportingPng || allEight.length === 0"
+                :title="t('mySquad.exportPngTitle')"
+                :aria-label="t('mySquad.exportPngTitle')"
+                @click="exportArenaPng"
+              >
+                <AppIcon :name="isExportingPng ? 'clock' : 'share'" :size="16" :class="{ spinning: isExportingPng }" />
+              </button>
             </div>
           </div>
 
@@ -2151,15 +2174,12 @@ onUnmounted(() => {
               </defs>
               <rect x="0" y="0" width="400" height="320" fill="url(#floodlightLeft)" />
               <rect x="0" y="0" width="400" height="320" fill="url(#floodlightRight)" />
-              <!-- Stylized inrun & takeoff perspective tracks -->
               <polygon points="150,0 250,0 325,186 75,186" fill="url(#inrunGlow)" />
               <line x1="150" y1="0" x2="75" y2="186" stroke="#38bdf8" stroke-opacity="0.2" stroke-width="1" />
               <line x1="250" y1="0" x2="325" y2="186" stroke="#38bdf8" stroke-opacity="0.2" stroke-width="1" />
               <line x1="200" y1="0" x2="200" y2="186" stroke="#7dd3fc" stroke-opacity="0.14" stroke-dasharray="4 6" stroke-width="1" />
-              <!-- K-point and HS hill distance arcs -->
               <path d="M 18 112 Q 200 138 382 112" fill="none" stroke="#94a3b8" stroke-opacity="0.2" stroke-dasharray="3 5" stroke-width="1" />
               <path d="M 10 176 Q 200 206 390 176" fill="none" stroke="#38bdf8" stroke-opacity="0.34" stroke-dasharray="6 4" stroke-width="1.3" />
-              <!-- Outrun / coaching zone boundary -->
               <line x1="14" y1="196" x2="386" y2="196" stroke="#94a3b8" stroke-opacity="0.18" stroke-width="1" />
             </svg>
 
@@ -2199,9 +2219,9 @@ onUnmounted(() => {
                         :title="getDisciplineCardTitle(player.disciplineCard)"
                       ></span>
                     </div>
-                    <span v-if="player.isCaptain" class="at-cap-pill">{{ t('mySquad.captainShort') }}</span>
-                    <span v-else-if="player.badge === 'hot'" class="at-mini-badge mb-hot">{{ t('mySquad.badgeHot') }}</span>
-                    <span v-else-if="player.badge === 'value'" class="at-mini-badge mb-val">VAL</span>
+                    <span v-if="player.isCaptain" class="at-cap-pill" :title="t('mySquad.captainTitle')">
+                      {{ t('mySquad.captainShort') }}
+                    </span>
                   </div>
 
                   <div class="at-bib-wrap" aria-hidden="true">
@@ -2276,8 +2296,6 @@ onUnmounted(() => {
                         :title="getDisciplineCardTitle(player.disciplineCard)"
                       ></span>
                     </div>
-                    <span v-if="player.badge === 'hot'" class="at-mini-badge mb-hot">{{ t('mySquad.badgeHot') }}</span>
-                    <span v-else-if="player.badge === 'value'" class="at-mini-badge mb-val">VAL</span>
                   </div>
 
                   <div class="at-bib-wrap" aria-hidden="true">
@@ -2324,202 +2342,186 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- DETAILED LIST VIEW (EXISTING 4+4 CARDS) -->
+          <!-- SLIM 2-LINE LIST VIEW (OPTION 5A) -->
           <template v-else>
-            <!-- Pitch-style Starters block -->
             <div class="roster-block starters-block">
-            <div class="roster-block-head">
-              <span class="rb-title">
-                <span class="rb-dot dot-starter" aria-hidden="true"></span>
-                {{ t('mySquad.startersTitle') }}
-              </span>
-              <span class="rb-sum tabular-nums">
-                {{ fmtPts(startersPointsSum) }} {{ t('common.ptsWc') }}
-              </span>
-            </div>
+              <div class="roster-block-head">
+                <span class="rb-title">
+                  <span class="rb-dot dot-starter" aria-hidden="true"></span>
+                  {{ t('mySquad.startersTitle') }}
+                </span>
+                <span class="rb-sum tabular-nums">
+                  {{ fmtPts(startersPointsSum) }} {{ t('common.ptsWc') }}
+                </span>
+              </div>
 
-            <div class="players-grid">
-              <article
-                v-for="player in resolvedStarters"
-                :key="`s-${player.slotIndex}-${player.name}`"
-                class="player-card starter-card"
-                :class="{ 'card-injured': player.readinessStatus === 'injured' }"
-              >
-                <div class="pc-top">
-                  <div class="pc-identity">
-                    <CountryFlag v-if="player.country" :code="player.country" size="sm" />
-                    <RouterLink
-                      v-if="player.fis_code != null"
-                      :to="`/athletes/${player.fis_code}`"
-                      class="pc-name-link"
-                    >
-                      {{ player.name }}
-                    </RouterLink>
-                    <span v-else class="pc-name-text">{{ player.name }}</span>
-                    <span v-if="player.isCaptain" class="captain-badge" :title="t('mySquad.captainTitle')">
-                      {{ t('mySquad.captainShort') }}
-                    </span>
-                  </div>
-                  <div class="pc-pts-box">
-                    <span class="pc-pts-label">
-                      {{ isLiveSessionActive && player.livePts != null ? t('mySquad.colLivePts') : t('mySquad.colWeekendPts') }}
-                    </span>
-                    <strong class="pc-pts-val tabular-nums">{{ fmtPts(player.displayPts) }}</strong>
-                  </div>
-                </div>
-
-                <div class="pc-meta-row">
-                  <span class="status-pill" :class="`st-${player.readinessStatus}`">
-                    {{ getStatusLabel(player.readinessStatus) }}
-                  </span>
-                  <span
-                    v-if="player.disciplineCard?.card"
-                    class="card-pill"
-                    :class="`cp-${player.disciplineCard.card}`"
-                    :title="getDisciplineCardTitle(player.disciplineCard)"
-                  >
-                    <span class="at-card-icon" :class="`card-${player.disciplineCard.card}`"></span>
-                    {{ player.disciplineCard.card === 'red' ? t('form.cardRed') : t('form.cardYellow') }}
-                  </span>
-                  <span
-                    v-if="player.badge === 'hot'"
-                    class="signal-badge badge-hot"
-                    :title="t('mySquad.badgeHotTitle')"
-                  >
-                    {{ t('mySquad.badgeHot') }}
-                  </span>
-                  <span
-                    v-else-if="player.badge === 'value'"
-                    class="signal-badge badge-value"
-                    :title="t('mySquad.badgeValueTitle')"
-                  >
-                    {{ t('mySquad.badgeValue') }}
-                  </span>
-                </div>
-
-                <div class="pc-bottom">
-                  <div class="pc-price-col">
-                    <span class="pc-mini-label">{{ t('mySquad.colPrice') }}</span>
-                    <div class="pc-price-line tabular-nums">
-                      <span class="pc-price-val">{{ fmtPrice(player.price) }}</span>
-                      <span
-                        v-if="player.priceDelta != null && player.priceDelta !== 0"
-                        class="pc-delta"
-                        :class="player.priceDelta > 0 ? 'delta-up' : 'delta-down'"
+              <div class="slim-players-grid">
+                <article
+                  v-for="player in resolvedStarters"
+                  :key="`s-${player.slotIndex}-${player.name}`"
+                  class="slim-player-row starter-row"
+                  :class="{ 'row-injured': player.readinessStatus === 'injured' || player.disciplineCard?.card === 'red' }"
+                >
+                  <div class="spr-line-top">
+                    <div class="spr-identity">
+                      <CountryFlag v-if="player.country" :code="player.country" size="sm" />
+                      <RouterLink
+                        v-if="player.fis_code != null"
+                        :to="`/athletes/${player.fis_code}`"
+                        class="spr-name-link"
                       >
-                        {{ fmtDelta(player.priceDelta) }}
+                        {{ player.name }}
+                      </RouterLink>
+                      <span v-else class="spr-name-text">{{ player.name }}</span>
+                      <span v-if="player.isCaptain" class="captain-badge" :title="t('mySquad.captainTitle')">
+                        {{ t('mySquad.captainShort') }}
                       </span>
+                      <span
+                        v-if="player.disciplineCard?.card"
+                        class="at-card-icon"
+                        :class="`card-${player.disciplineCard.card}`"
+                        :title="getDisciplineCardTitle(player.disciplineCard)"
+                      ></span>
+                    </div>
+
+                    <div class="spr-numbers tabular-nums">
+                      <span class="spr-price-chip">
+                        {{ fmtPrice(player.price) }}
+                        <span
+                          v-if="player.priceDelta != null && player.priceDelta !== 0"
+                          class="spr-delta"
+                          :class="player.priceDelta > 0 ? 'delta-up' : 'delta-down'"
+                        >
+                          {{ fmtDelta(player.priceDelta) }}
+                        </span>
+                      </span>
+                      <strong class="spr-pts" :class="{ 'is-live': isLiveSessionActive && player.livePts != null }">
+                        {{ fmtPts(player.displayPts) }}
+                        <small>{{ isLiveSessionActive && player.livePts != null ? t('mySquad.colLivePts') : t('common.pts') }}</small>
+                      </strong>
                     </div>
                   </div>
-                  <div class="pc-form-col">
-                    <span class="pc-mini-label">{{ t('mySquad.colForm5') }}</span>
-                    <FormStrip
-                      v-if="buildFormStripItems(player.recentForm, player.recentRanks).length > 0"
-                      :items="buildFormStripItems(player.recentForm, player.recentRanks)"
-                      :max="5"
-                    />
-                    <span v-else class="pc-no-form">–</span>
-                  </div>
-                </div>
-              </article>
-            </div>
-          </div>
 
-          <!-- Bench block -->
-          <div v-if="resolvedBench.length > 0" class="roster-block bench-block">
-            <div class="roster-block-head">
-              <span class="rb-title">
-                <span class="rb-dot dot-bench" aria-hidden="true"></span>
-                {{ t('mySquad.benchTitle') }}
-              </span>
-              <span class="rb-sum tabular-nums">
-                {{ fmtPts(benchPointsSum) }} {{ t('common.ptsWc') }}
-              </span>
-            </div>
-
-            <div class="players-grid">
-              <article
-                v-for="player in resolvedBench"
-                :key="`b-${player.slotIndex}-${player.name}`"
-                class="player-card bench-card"
-                :class="{ 'card-injured': player.readinessStatus === 'injured' }"
-              >
-                <div class="pc-top">
-                  <div class="pc-identity">
-                    <CountryFlag v-if="player.country" :code="player.country" size="sm" />
-                    <RouterLink
-                      v-if="player.fis_code != null"
-                      :to="`/athletes/${player.fis_code}`"
-                      class="pc-name-link"
-                    >
-                      {{ player.name }}
-                    </RouterLink>
-                    <span v-else class="pc-name-text">{{ player.name }}</span>
-                  </div>
-                  <div class="pc-pts-box">
-                    <span class="pc-pts-label">
-                      {{ isLiveSessionActive && player.livePts != null ? t('mySquad.colLivePts') : t('mySquad.colWeekendPts') }}
-                    </span>
-                    <strong class="pc-pts-val tabular-nums">{{ fmtPts(player.displayPts) }}</strong>
-                  </div>
-                </div>
-
-                <div class="pc-meta-row">
-                  <span class="status-pill" :class="`st-${player.readinessStatus}`">
-                    {{ getStatusLabel(player.readinessStatus) }}
-                  </span>
-                  <span
-                    v-if="player.disciplineCard?.card"
-                    class="card-pill"
-                    :class="`cp-${player.disciplineCard.card}`"
-                    :title="getDisciplineCardTitle(player.disciplineCard)"
-                  >
-                    <span class="at-card-icon" :class="`card-${player.disciplineCard.card}`"></span>
-                    {{ player.disciplineCard.card === 'red' ? t('form.cardRed') : t('form.cardYellow') }}
-                  </span>
-                  <span
-                    v-if="player.badge === 'hot'"
-                    class="signal-badge badge-hot"
-                    :title="t('mySquad.badgeHotTitle')"
-                  >
-                    {{ t('mySquad.badgeHot') }}
-                  </span>
-                  <span
-                    v-else-if="player.badge === 'value'"
-                    class="signal-badge badge-value"
-                    :title="t('mySquad.badgeValueTitle')"
-                  >
-                    {{ t('mySquad.badgeValue') }}
-                  </span>
-                </div>
-
-                <div class="pc-bottom">
-                  <div class="pc-price-col">
-                    <span class="pc-mini-label">{{ t('mySquad.colPrice') }}</span>
-                    <div class="pc-price-line tabular-nums">
-                      <span class="pc-price-val">{{ fmtPrice(player.price) }}</span>
+                  <div class="spr-line-bottom">
+                    <div class="spr-tags">
+                      <span class="status-pill" :class="`st-${player.readinessStatus}`">
+                        {{ getStatusLabel(player.readinessStatus) }}
+                      </span>
                       <span
-                        v-if="player.priceDelta != null && player.priceDelta !== 0"
-                        class="pc-delta"
-                        :class="player.priceDelta > 0 ? 'delta-up' : 'delta-down'"
+                        v-if="player.badge === 'hot'"
+                        class="signal-badge badge-hot"
+                        :title="t('mySquad.badgeHotTitle')"
                       >
-                        {{ fmtDelta(player.priceDelta) }}
+                        {{ t('mySquad.badgeHot') }}
+                      </span>
+                      <span
+                        v-else-if="player.badge === 'value'"
+                        class="signal-badge badge-value"
+                        :title="t('mySquad.badgeValueTitle')"
+                      >
+                        {{ t('mySquad.badgeValue') }}
                       </span>
                     </div>
+                    <div class="spr-form">
+                      <FormStrip
+                        v-if="buildFormStripItems(player.recentForm, player.recentRanks).length > 0"
+                        :items="buildFormStripItems(player.recentForm, player.recentRanks)"
+                        :max="5"
+                      />
+                      <span v-else class="pc-no-form">–</span>
+                    </div>
                   </div>
-                  <div class="pc-form-col">
-                    <span class="pc-mini-label">{{ t('mySquad.colForm5') }}</span>
-                    <FormStrip
-                      v-if="buildFormStripItems(player.recentForm, player.recentRanks).length > 0"
-                      :items="buildFormStripItems(player.recentForm, player.recentRanks)"
-                      :max="5"
-                    />
-                    <span v-else class="pc-no-form">–</span>
-                  </div>
-                </div>
-              </article>
+                </article>
+              </div>
             </div>
-          </div>
+
+            <div v-if="resolvedBench.length > 0" class="roster-block bench-block">
+              <div class="roster-block-head">
+                <span class="rb-title">
+                  <span class="rb-dot dot-bench" aria-hidden="true"></span>
+                  {{ t('mySquad.benchTitle') }}
+                </span>
+                <span class="rb-sum tabular-nums">
+                  {{ fmtPts(benchPointsSum) }} {{ t('common.ptsWc') }}
+                </span>
+              </div>
+
+              <div class="slim-players-grid">
+                <article
+                  v-for="player in resolvedBench"
+                  :key="`b-${player.slotIndex}-${player.name}`"
+                  class="slim-player-row bench-row"
+                  :class="{ 'row-injured': player.readinessStatus === 'injured' || player.disciplineCard?.card === 'red' }"
+                >
+                  <div class="spr-line-top">
+                    <div class="spr-identity">
+                      <CountryFlag v-if="player.country" :code="player.country" size="sm" />
+                      <RouterLink
+                        v-if="player.fis_code != null"
+                        :to="`/athletes/${player.fis_code}`"
+                        class="spr-name-link"
+                      >
+                        {{ player.name }}
+                      </RouterLink>
+                      <span v-else class="spr-name-text">{{ player.name }}</span>
+                      <span
+                        v-if="player.disciplineCard?.card"
+                        class="at-card-icon"
+                        :class="`card-${player.disciplineCard.card}`"
+                        :title="getDisciplineCardTitle(player.disciplineCard)"
+                      ></span>
+                    </div>
+
+                    <div class="spr-numbers tabular-nums">
+                      <span class="spr-price-chip">
+                        {{ fmtPrice(player.price) }}
+                        <span
+                          v-if="player.priceDelta != null && player.priceDelta !== 0"
+                          class="spr-delta"
+                          :class="player.priceDelta > 0 ? 'delta-up' : 'delta-down'"
+                        >
+                          {{ fmtDelta(player.priceDelta) }}
+                        </span>
+                      </span>
+                      <strong class="spr-pts" :class="{ 'is-live': isLiveSessionActive && player.livePts != null }">
+                        {{ fmtPts(player.displayPts) }}
+                        <small>{{ isLiveSessionActive && player.livePts != null ? t('mySquad.colLivePts') : t('common.pts') }}</small>
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div class="spr-line-bottom">
+                    <div class="spr-tags">
+                      <span class="status-pill" :class="`st-${player.readinessStatus}`">
+                        {{ getStatusLabel(player.readinessStatus) }}
+                      </span>
+                      <span
+                        v-if="player.badge === 'hot'"
+                        class="signal-badge badge-hot"
+                        :title="t('mySquad.badgeHotTitle')"
+                      >
+                        {{ t('mySquad.badgeHot') }}
+                      </span>
+                      <span
+                        v-else-if="player.badge === 'value'"
+                        class="signal-badge badge-value"
+                        :title="t('mySquad.badgeValueTitle')"
+                      >
+                        {{ t('mySquad.badgeValue') }}
+                      </span>
+                    </div>
+                    <div class="spr-form">
+                      <FormStrip
+                        v-if="buildFormStripItems(player.recentForm, player.recentRanks).length > 0"
+                        :items="buildFormStripItems(player.recentForm, player.recentRanks)"
+                        :max="5"
+                      />
+                      <span v-else class="pc-no-form">–</span>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </div>
           </template>
         </section>
 
@@ -2587,7 +2589,7 @@ onUnmounted(() => {
             </div>
           </section>
 
-          <!-- B. Podpowiedzi transferowe (Top 3 zamienniki) -->
+          <!-- B. Podpowiedzi transferowe (Rozdzielone: Sprzedaż / Kupno) -->
           <section class="module-card">
             <button type="button" class="module-header-btn" @click="toggleModule('transfers')">
               <div class="mh-copy">
@@ -2598,45 +2600,79 @@ onUnmounted(() => {
             </button>
 
             <div v-show="openModules.transfers" class="module-body">
-              <template v-if="transferSuggestions && transferSuggestions.replacements.length > 0">
-                <div class="transfer-target-box">
-                  <span class="tt-eyebrow">{{ t('mySquad.transferTargetLabel') }}</span>
-                  <div class="tt-player">
-                    <CountryFlag v-if="transferSuggestions.target.country" :code="transferSuggestions.target.country" size="xs" />
-                    <strong>{{ transferSuggestions.target.name }}</strong>
-                    <span class="tt-price tabular-nums">{{ fmtPrice(transferSuggestions.target.price) }}</span>
-                    <span class="tt-reason" :class="{ injured: transferSuggestions.target.isInjured || transferSuggestions.target.isDisabled }">
-                      {{ transferSuggestions.reason }}
+              <template v-if="transferSuggestions">
+                <!-- PODSEKCJA 1: SPRZEDAŻ -->
+                <div class="transfer-subblock sell-block">
+                  <div class="tsb-head">
+                    <span class="tsb-pill pill-sell">
+                      <AppIcon name="trending-down" :size="13" />
+                      {{ t('mySquad.transferSellTitle') }}
                     </span>
+                    <span class="tsb-hint">{{ t('mySquad.transferSellHint') }}</span>
+                  </div>
+
+                  <div class="sell-candidates-list">
+                    <button
+                      v-for="cand in transferSuggestions.sellCandidates"
+                      :key="cand.key"
+                      type="button"
+                      class="sell-cand-btn"
+                      :class="{
+                        active: transferSuggestions.activeSell.key === cand.key,
+                        urgent: cand.isUrgent,
+                      }"
+                      @click="selectedSellKey = cand.key"
+                    >
+                      <div class="scb-left">
+                        <CountryFlag v-if="cand.player.country" :code="cand.player.country" size="xs" />
+                        <strong class="scb-name">{{ cand.player.name }}</strong>
+                        <span class="scb-reason" :class="{ urgent: cand.isUrgent }">{{ cand.reason }}</span>
+                      </div>
+                      <span class="scb-price tabular-nums">{{ fmtPrice(cand.player.price) }}</span>
+                    </button>
                   </div>
                 </div>
 
-                <div class="replacements-list">
-                  <div
-                    v-for="cand in transferSuggestions.replacements"
-                    :key="`rep-${cand.fis_code ?? cand.full_name}`"
-                    class="replacement-row"
-                  >
-                    <div class="rep-main">
-                      <CountryFlag v-if="cand.country_code" :code="cand.country_code" size="xs" />
-                      <RouterLink v-if="cand.fis_code != null" :to="`/athletes/${cand.fis_code}`" class="rep-name">
-                        {{ cand.full_name }}
-                      </RouterLink>
-                      <span v-else class="rep-name">{{ cand.full_name }}</span>
-                      <span v-if="cand.hot" class="signal-badge badge-hot">{{ t('mySquad.badgeHot') }}</span>
-                    </div>
-                    <div class="rep-meta">
-                      <span class="rep-price tabular-nums">
-                        <strong>{{ fmtPrice(cand.price) }}</strong>
-                        <span class="rep-diff">{{ formatPriceDiff(cand.price, transferSuggestions.target.price) }}</span>
-                      </span>
-                      <FormStrip
-                        v-if="buildFormStripItems(cand.recent_form, cand.recent_ranks).length > 0"
-                        :items="buildFormStripItems(cand.recent_form, cand.recent_ranks)"
-                        :max="5"
-                      />
+                <!-- PODSEKCJA 2: KUPNO -->
+                <div class="transfer-subblock buy-block">
+                  <div class="tsb-head">
+                    <span class="tsb-pill pill-buy">
+                      <AppIcon name="trending-up" :size="13" />
+                      {{ t('mySquad.transferBuyTitle') }}
+                    </span>
+                    <span class="tsb-hint">
+                      {{ t('mySquad.transferBuyFor', { name: transferSuggestions.target.name }) }}
+                    </span>
+                  </div>
+
+                  <div v-if="transferSuggestions.replacements.length > 0" class="replacements-list">
+                    <div
+                      v-for="cand in transferSuggestions.replacements"
+                      :key="`rep-${cand.fis_code ?? cand.full_name}`"
+                      class="replacement-row"
+                    >
+                      <div class="rep-main">
+                        <CountryFlag v-if="cand.country_code" :code="cand.country_code" size="xs" />
+                        <RouterLink v-if="cand.fis_code != null" :to="`/athletes/${cand.fis_code}`" class="rep-name">
+                          {{ cand.full_name }}
+                        </RouterLink>
+                        <span v-else class="rep-name">{{ cand.full_name }}</span>
+                        <span v-if="cand.hot" class="signal-badge badge-hot">{{ t('mySquad.badgeHot') }}</span>
+                      </div>
+                      <div class="rep-meta">
+                        <span class="rep-price tabular-nums">
+                          <strong>{{ fmtPrice(cand.price) }}</strong>
+                          <span class="rep-diff">{{ formatPriceDiff(cand.price, transferSuggestions.target.price) }}</span>
+                        </span>
+                        <FormStrip
+                          v-if="buildFormStripItems(cand.recent_form, cand.recent_ranks).length > 0"
+                          :items="buildFormStripItems(cand.recent_form, cand.recent_ranks)"
+                          :max="5"
+                        />
+                      </div>
                     </div>
                   </div>
+                  <p v-else class="module-empty">{{ t('mySquad.transferNoBuyForTarget') }}</p>
                 </div>
 
                 <RouterLink to="/stats" class="module-footer-link">
@@ -2669,33 +2705,33 @@ onUnmounted(() => {
               <div class="table-responsive">
                 <table class="friends-table">
                   <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>{{ t('mySquad.friendsColPlayer') }}</th>
-                      <th class="num-col">{{ t('mySquad.friendsColStarters') }}</th>
-                      <th class="num-col">{{ t('mySquad.friendsColBench') }}</th>
-                      <th class="num-col">{{ t('mySquad.friendsColTotal8') }}</th>
-                      <th class="num-col">{{ t('mySquad.friendsColValue') }}</th>
-                      <th class="num-col">{{ t('mySquad.friendsColSeason') }}</th>
-                    </tr>
+                  <tr>
+                    <th>#</th>
+                    <th>{{ t('mySquad.friendsColPlayer') }}</th>
+                    <th class="num-col">{{ t('mySquad.friendsColStarters') }}</th>
+                    <th class="num-col">{{ t('mySquad.friendsColBench') }}</th>
+                    <th class="num-col">{{ t('mySquad.friendsColTotal8') }}</th>
+                    <th class="num-col">{{ t('mySquad.friendsColValue') }}</th>
+                    <th class="num-col">{{ t('mySquad.friendsColSeason') }}</th>
+                  </tr>
                   </thead>
                   <tbody>
-                    <tr
-                      v-for="(row, idx) in friendsComparisonRows"
-                      :key="row.id"
-                      :class="{ 'row-me': row.isMe }"
-                    >
-                      <td class="tabular-nums">{{ idx + 1 }}</td>
-                      <td class="fr-name-cell">
-                        <strong>{{ row.name }}</strong>
-                        <span v-if="row.isMe" class="me-tag">{{ t('mySquad.friendsMeTag') }}</span>
-                      </td>
-                      <td class="num-col tabular-nums"><strong>{{ fmtPts(row.startersPts) }}</strong></td>
-                      <td class="num-col tabular-nums text-muted">{{ fmtPts(row.benchPts) }}</td>
-                      <td class="num-col tabular-nums">{{ fmtPts(row.total8Pts) }}</td>
-                      <td class="num-col tabular-nums">{{ fmtPrice(row.value) }}</td>
-                      <td class="num-col tabular-nums">{{ row.seasonPts != null ? fmtPts(row.seasonPts) : '–' }}</td>
-                    </tr>
+                  <tr
+                    v-for="(row, idx) in friendsComparisonRows"
+                    :key="row.id"
+                    :class="{ 'row-me': row.isMe }"
+                  >
+                    <td class="tabular-nums">{{ idx + 1 }}</td>
+                    <td class="fr-name-cell">
+                      <strong>{{ row.name }}</strong>
+                      <span v-if="row.isMe" class="me-tag">{{ t('mySquad.friendsMeTag') }}</span>
+                    </td>
+                    <td class="num-col tabular-nums"><strong>{{ fmtPts(row.startersPts) }}</strong></td>
+                    <td class="num-col tabular-nums text-muted">{{ fmtPts(row.benchPts) }}</td>
+                    <td class="num-col tabular-nums">{{ fmtPts(row.total8Pts) }}</td>
+                    <td class="num-col tabular-nums">{{ fmtPrice(row.value) }}</td>
+                    <td class="num-col tabular-nums">{{ row.seasonPts != null ? fmtPts(row.seasonPts) : '–' }}</td>
+                  </tr>
                   </tbody>
                 </table>
               </div>
@@ -2915,12 +2951,14 @@ onUnmounted(() => {
 
 <style scoped>
 .my-squad-page {
-  max-width: 1220px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 18px 16px 40px;
+  padding: 4px 0 36px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
+  box-sizing: border-box;
 }
 
 .squad-loading-box {
@@ -2951,11 +2989,11 @@ onUnmounted(() => {
   border: 1px solid var(--color-border);
   border-left: 4px solid var(--color-primary);
   border-radius: 14px;
-  padding: 16px 18px;
+  padding: 14px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   flex-wrap: wrap;
   box-shadow: var(--shadow-sm);
 }
@@ -3089,36 +3127,36 @@ onUnmounted(() => {
   border: 1px solid var(--color-border-strong);
 }
 
-/* --- HERO: ALPINE TELEMETRY --- */
+/* --- SLIM & SYMMETRIC HERO --- */
 .squad-hero {
   background: var(--color-hero-bg);
   color: var(--color-hero-text);
   border: 1px solid var(--color-hero-border);
-  border-radius: 16px;
-  padding: 20px 22px;
+  border-radius: 14px;
+  padding: 14px 18px;
   box-shadow: var(--shadow-elevated);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 11px;
 }
 
 .hero-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .hero-eyebrow-wrap {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .hero-eyebrow {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3126,9 +3164,9 @@ onUnmounted(() => {
 }
 
 .hero-source-pill {
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 1.5px 7px;
   border-radius: 999px;
   background: rgba(56, 189, 248, 0.16);
   border: 1px solid rgba(56, 189, 248, 0.32);
@@ -3139,10 +3177,10 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  padding: 2px 9px;
+  padding: 1.5px 8px;
   border-radius: 999px;
   background: rgba(225, 29, 72, 0.22);
   border: 1px solid rgba(244, 63, 94, 0.5);
@@ -3150,8 +3188,8 @@ onUnmounted(() => {
 }
 
 .live-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--color-live);
   animation: livePulse 1.5s ease-in-out infinite;
@@ -3165,8 +3203,8 @@ onUnmounted(() => {
 .hero-top-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
 .hero-squad-select {
@@ -3174,9 +3212,10 @@ onUnmounted(() => {
   color: #f8fafc;
   border: 1px solid var(--color-hero-border);
   border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 0.78rem;
+  padding: 4px 8px;
+  font-size: 0.75rem;
   font-weight: 600;
+  max-width: 190px;
 }
 
 .hero-squad-select option {
@@ -3185,19 +3224,24 @@ onUnmounted(() => {
 }
 
 .hero-sync-btn {
-  background: rgba(255, 255, 255, 0.1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.09);
   color: #f8fafc;
   border: 1px solid var(--color-hero-border);
   border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 0.78rem;
+  padding: 4px 10px;
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: background-color 0.15s ease;
 }
 
 .hero-sync-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.17);
 }
 
 .hero-sync-btn:disabled {
@@ -3215,43 +3259,43 @@ onUnmounted(() => {
 
 .hero-main-grid {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .hero-identity {
-  flex: 1 1 280px;
+  flex: 1 1 260px;
   min-width: 0;
 }
 
 .hero-team-title {
   margin: 0;
-  font-size: clamp(1.5rem, 3.2vw, 2.15rem);
+  font-size: clamp(1.22rem, 2.5vw, 1.65rem);
   font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
   color: #ffffff;
 }
 
 .hero-meta-line {
-  margin-top: 8px;
+  margin-top: 5px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
 }
 
 .hero-meta-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
+  gap: 5px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid var(--color-hero-border);
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: #e2e8f0;
 }
@@ -3263,34 +3307,37 @@ onUnmounted(() => {
 }
 
 .hero-synced-text {
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   color: var(--color-hero-muted);
 }
 
 .hero-sync-msg {
-  margin: 6px 0 0;
-  font-size: 0.78rem;
+  margin: 4px 0 0;
+  font-size: 0.74rem;
   color: #7dd3fc;
 }
 
+/* Slim horizontal countdown */
 .hero-countdown-box {
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(15, 23, 42, 0.48);
   border: 1px solid var(--color-hero-border);
-  border-radius: 12px;
-  padding: 10px 14px;
+  border-radius: 10px;
+  padding: 7px 12px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .cd-top {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
+  min-width: 0;
 }
 
 .cd-label {
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--color-hero-muted);
@@ -3301,39 +3348,48 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: #f8fafc;
+  white-space: nowrap;
 }
 
 .cd-digits {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
   color: #38bdf8;
-  font-size: 1.05rem;
+  font-size: 0.9rem;
+  flex-shrink: 0;
 }
 
 .cd-unit strong {
   color: #ffffff;
-  font-size: 1.25rem;
+  font-size: 1.06rem;
   margin-right: 1px;
 }
 
+/* Symmetric KPI Grid */
 .hero-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hero-kpi-grid.kpi-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .hero-kpi-card {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--color-hero-border);
-  border-radius: 12px;
-  padding: 12px 14px;
+  border-radius: 10px;
+  padding: 8px 11px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 2px;
+  min-width: 0;
 }
 
 .hero-kpi-card.hk-highlight {
@@ -3342,37 +3398,40 @@ onUnmounted(() => {
 }
 
 .hk-eyebrow {
-  font-size: 0.7rem;
+  font-size: 0.64rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--color-hero-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hk-value-row {
   display: flex;
   align-items: baseline;
-  gap: 7px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
 .hk-num {
-  font-size: clamp(1.25rem, 2.4vw, 1.55rem);
+  font-size: clamp(1.08rem, 2vw, 1.32rem);
   font-weight: 800;
   color: #ffffff;
   line-height: 1.1;
 }
 
 .hk-unit {
-  font-size: 0.76rem;
+  font-size: 0.7rem;
   font-weight: 600;
   color: var(--color-hero-muted);
 }
 
 .hero-delta-pill {
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
 }
 
@@ -3386,21 +3445,34 @@ onUnmounted(() => {
   color: #fda4af;
 }
 
+/* Symmetric Hero Quick Actions */
 .hero-actions {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  flex-wrap: wrap;
+}
+
+.hero-actions.actions-count-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.hero-actions.actions-count-1 {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .hero-cta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 9px;
-  font-size: 0.84rem;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.78rem;
   font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: transform 0.12s ease, background-color 0.15s ease;
 }
 
@@ -3424,36 +3496,40 @@ onUnmounted(() => {
   border: 1px solid var(--color-hero-border);
 }
 
-/* --- ROSTER: „TWOJA ÓSEMKA” --- */
+/* --- ROSTER: „TWOJA ÓSEMKA” (FULL-WIDTH) --- */
 .squad-section-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 16px;
-  padding: 18px;
+  border-radius: 14px;
+  padding: 14px 16px;
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 
 .section-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.section-head-title {
+  min-width: 0;
 }
 
 .section-head h2 {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1.12rem;
   font-weight: 800;
   color: var(--color-text);
+  line-height: 1.2;
 }
 
 .section-sub {
-  margin: 3px 0 0;
-  font-size: 0.84rem;
+  margin: 2px 0 0;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -3461,30 +3537,33 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
-.rv-export-btn {
+/* Icon-only share button in top-right corner of squad section */
+.rv-share-icon-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border-radius: 9px;
   border: 1px solid var(--color-border);
   background: var(--color-surface-subtle);
-  color: var(--color-text);
-  font-size: 0.76rem;
-  font-weight: 700;
+  color: var(--color-text-secondary);
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
-.rv-export-btn:hover:not(:disabled) {
+.rv-share-icon-btn:hover:not(:disabled) {
   border-color: var(--color-primary);
   color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
-.rv-export-btn:disabled {
+.rv-share-icon-btn:disabled {
   opacity: 0.55;
   cursor: wait;
 }
@@ -3532,7 +3611,7 @@ onUnmounted(() => {
 .hill-arena {
   position: relative;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 12px;
   background: linear-gradient(180deg, #071124 0%, #0d1d3a 52%, #11274a 100%);
   border: 1px solid rgba(56, 189, 248, 0.25);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--shadow-md);
@@ -3550,10 +3629,10 @@ onUnmounted(() => {
 .arena-layer {
   position: relative;
   z-index: 1;
-  padding: 16px 16px 12px;
+  padding: 14px 14px 10px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
 }
 
 .arena-zone-head {
@@ -3633,14 +3712,14 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 3px;
+  gap: 4px;
   min-height: 16px;
 }
 
 .at-flag-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -3669,24 +3748,14 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: #d97706;
   color: #ffffff;
-  font-size: 0.6rem;
+  font-size: 0.62rem;
   font-weight: 900;
   flex-shrink: 0;
-}
-
-.at-mini-badge {
-  font-size: 0.54rem;
-  font-weight: 800;
-  padding: 1px 4px;
-  border-radius: 4px;
-  letter-spacing: 0.01em;
-  flex-shrink: 0;
-  white-space: nowrap;
 }
 
 .at-card-icon {
@@ -3758,18 +3827,6 @@ onUnmounted(() => {
   gap: 2px;
   font-size: 0.78rem;
   font-weight: 600;
-}
-
-.mb-hot {
-  background: rgba(234, 88, 12, 0.28);
-  color: #fdba74;
-  border: 1px solid rgba(251, 146, 60, 0.45);
-}
-
-.mb-val {
-  background: rgba(14, 165, 233, 0.24);
-  color: #7dd3fc;
-  border: 1px solid rgba(56, 189, 248, 0.4);
 }
 
 .at-bib-wrap {
@@ -3872,6 +3929,281 @@ onUnmounted(() => {
   text-align: center;
   font-size: 0.7rem;
   color: #94a3b8;
+}
+
+/* --- SLIM 2-LINE LIST VIEW --- */
+.roster-block {
+  border-radius: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+}
+
+.starters-block {
+  background: linear-gradient(180deg, rgba(2, 132, 199, 0.06) 0%, var(--color-surface-subtle) 100%);
+  border-color: rgba(2, 132, 199, 0.24);
+}
+
+.bench-block {
+  background: var(--color-surface-subtle);
+}
+
+.roster-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.rb-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
+}
+
+.rb-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot-starter {
+  background: var(--color-primary);
+}
+
+.dot-bench {
+  background: var(--color-text-muted);
+}
+
+.rb-sum {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--color-text-secondary);
+}
+
+.slim-players-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.slim-player-row {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  transition: border-color 0.15s ease;
+}
+
+.slim-player-row:hover {
+  border-color: var(--color-primary);
+}
+
+.starter-row {
+  border-left: 3px solid var(--color-primary);
+}
+
+.bench-row {
+  border-left: 3px solid var(--color-border-strong);
+}
+
+.slim-player-row.row-injured {
+  border-color: var(--color-danger-border);
+  border-left-color: var(--color-danger);
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.05) 0%, var(--color-surface) 40%);
+}
+
+.spr-line-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.spr-identity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.spr-name-link,
+.spr-name-text {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spr-name-link:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.spr-numbers {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.spr-price-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.spr-delta {
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.spr-pts {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--color-text);
+  min-width: 44px;
+  text-align: right;
+}
+
+.spr-pts.is-live {
+  color: var(--color-live);
+}
+
+.spr-pts small {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin-left: 1px;
+}
+
+.spr-line-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 5px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.spr-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.spr-form {
+  flex-shrink: 0;
+}
+
+.captain-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--color-gold);
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.status-pill {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.st-active {
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border-color: var(--color-success-border);
+}
+
+.st-injured,
+.st-dsq {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+}
+
+.st-dns,
+.st-dnq {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-border);
+}
+
+.signal-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.badge-hot {
+  background: rgba(234, 88, 12, 0.14);
+  color: #c2410c;
+  border-color: rgba(234, 88, 12, 0.3);
+}
+
+.badge-value {
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  border-color: var(--color-info-border);
+}
+
+:global(:root[data-theme="dark"]) .badge-hot {
+  background: rgba(251, 146, 60, 0.18);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.35);
+}
+
+.pc-delta {
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.delta-up {
+  color: var(--color-success);
+}
+
+.delta-down {
+  color: var(--color-danger);
+}
+
+.pc-no-form {
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
 }
 
 /* --- ARENA PLAYER MODAL / BOTTOM SHEET --- */
@@ -4047,279 +4379,6 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.roster-block {
-  border-radius: 14px;
-  padding: 14px;
-  border: 1px solid var(--color-border);
-}
-
-.starters-block {
-  background: linear-gradient(180deg, rgba(2, 132, 199, 0.06) 0%, var(--color-surface-subtle) 100%);
-  border-color: rgba(2, 132, 199, 0.24);
-}
-
-.bench-block {
-  background: var(--color-surface-subtle);
-}
-
-.roster-block-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.rb-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.86rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text);
-}
-
-.rb-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-}
-
-.dot-starter {
-  background: var(--color-primary);
-}
-
-.dot-bench {
-  background: var(--color-text-muted);
-}
-
-.rb-sum {
-  font-size: 0.86rem;
-  font-weight: 800;
-  color: var(--color-text-secondary);
-}
-
-.players-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.player-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  box-shadow: var(--shadow-card);
-  transition: border-color 0.16s ease, transform 0.16s ease;
-  min-width: 0;
-}
-
-.player-card:hover {
-  border-color: var(--color-primary);
-  transform: translateY(-1px);
-}
-
-.starter-card {
-  border-top: 3px solid var(--color-primary);
-}
-
-.bench-card {
-  border-top: 3px solid var(--color-border-strong);
-  opacity: 0.96;
-}
-
-.card-injured {
-  border-color: var(--color-danger-border);
-  background: linear-gradient(180deg, rgba(220, 38, 38, 0.05) 0%, var(--color-surface) 45%);
-}
-
-.pc-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.pc-identity {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.pc-name-link,
-.pc-name-text {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--color-text);
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.pc-name-link:hover {
-  color: var(--color-primary);
-  text-decoration: underline;
-}
-
-.captain-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--color-gold);
-  color: #ffffff;
-  font-size: 0.66rem;
-  font-weight: 900;
-  flex-shrink: 0;
-}
-
-.pc-pts-box {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  flex-shrink: 0;
-}
-
-.pc-pts-label {
-  font-size: 0.64rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.pc-pts-val {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--color-text);
-  line-height: 1.1;
-}
-
-.pc-meta-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.status-pill {
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-}
-
-.st-active {
-  background: var(--color-success-soft);
-  color: var(--color-success-text);
-  border-color: var(--color-success-border);
-}
-
-.st-injured,
-.st-dsq {
-  background: var(--color-danger-soft);
-  color: var(--color-danger-text);
-  border-color: var(--color-danger-border);
-}
-
-.st-dns,
-.st-dnq {
-  background: var(--color-warning-soft);
-  color: var(--color-warning-text);
-  border-color: var(--color-warning-border);
-}
-
-.signal-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  border: 1px solid transparent;
-}
-
-.badge-hot {
-  background: rgba(234, 88, 12, 0.14);
-  color: #c2410c;
-  border-color: rgba(234, 88, 12, 0.3);
-}
-
-.badge-value {
-  background: var(--color-info-soft);
-  color: var(--color-info-text);
-  border-color: var(--color-info-border);
-}
-
-:global(:root[data-theme="dark"]) .badge-hot {
-  background: rgba(251, 146, 60, 0.18);
-  color: #fdba74;
-  border-color: rgba(251, 146, 60, 0.35);
-}
-
-.pc-bottom {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.pc-price-col,
-.pc-form-col {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.pc-mini-label {
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
-.pc-price-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.pc-price-val {
-  font-size: 0.86rem;
-  font-weight: 800;
-  color: var(--color-text);
-}
-
-.pc-delta {
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-
-.delta-up {
-  color: var(--color-success);
-}
-
-.delta-down {
-  color: var(--color-danger);
-}
-
-.pc-no-form {
-  font-size: 0.78rem;
-  color: var(--color-text-muted);
-}
-
 /* --- ANALYTICS MODULES GRID --- */
 .modules-grid {
   display: grid;
@@ -4345,7 +4404,7 @@ onUnmounted(() => {
   width: 100%;
   background: transparent;
   border: none;
-  padding: 14px 16px;
+  padding: 13px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4366,14 +4425,14 @@ onUnmounted(() => {
 
 .mh-copy h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 800;
   color: var(--color-text);
 }
 
 .mh-copy p {
   margin: 2px 0 0;
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   color: var(--color-text-muted);
 }
 
@@ -4389,9 +4448,8 @@ onUnmounted(() => {
 }
 
 .module-body {
-  padding: 0 16px 16px;
+  padding: 12px 16px 15px;
   border-top: 1px solid var(--color-border-subtle);
-  padding-top: 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -4399,7 +4457,7 @@ onUnmounted(() => {
 
 .module-empty {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   color: var(--color-text-muted);
 }
 
@@ -4508,61 +4566,139 @@ onUnmounted(() => {
   color: var(--color-text-muted);
 }
 
-/* Transfers */
-.transfer-target-box {
-  background: var(--color-surface-subtle);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: 10px;
-  padding: 9px 12px;
+/* Transfers: Split Sprzedaż / Kupno */
+.transfer-subblock {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-subtle);
 }
 
-.tt-eyebrow {
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+.transfer-subblock.sell-block {
+  border-left: 3px solid var(--color-danger);
 }
 
-.tt-player {
+.transfer-subblock.buy-block {
+  border-left: 3px solid var(--color-success);
+}
+
+.tsb-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 0.84rem;
 }
 
-.tt-price {
-  font-weight: 700;
-  color: var(--color-text-secondary);
+.tsb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
-.tt-reason {
+.pill-sell {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border: 1px solid var(--color-danger-border);
+}
+
+.pill-buy {
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border: 1px solid var(--color-success-border);
+}
+
+.tsb-hint {
   font-size: 0.72rem;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.sell-candidates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sell-cand-btn {
+  width: 100%;
+  appearance: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.sell-cand-btn:hover {
+  border-color: var(--color-border-strong);
+}
+
+.sell-cand-btn.active {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.scb-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.scb-name {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.scb-reason {
+  font-size: 0.71rem;
   font-weight: 600;
   color: var(--color-text-muted);
 }
 
-.tt-reason.injured {
-  color: var(--color-danger);
+.scb-reason.urgent {
+  color: var(--color-danger-text);
+}
+
+.scb-price {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
 }
 
 .replacements-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .replacement-row {
-  background: var(--color-surface-subtle);
+  background: var(--color-surface);
   border: 1px solid var(--color-border-subtle);
-  border-radius: 10px;
-  padding: 9px 12px;
+  border-radius: 9px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .rep-main {
@@ -4573,7 +4709,7 @@ onUnmounted(() => {
 }
 
 .rep-name {
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: var(--color-text);
 }
@@ -4762,10 +4898,14 @@ onUnmounted(() => {
   border-color: var(--color-danger-border);
 }
 
-/* --- RESPONSIVE BREAKPOINTS (1280 / 768 / 390) --- */
-@media (max-width: 1100px) {
-  .players-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* --- RESPONSIVE BREAKPOINTS --- */
+@media (max-width: 1023px) {
+  /* Break out of App.vue .app-content 12px side padding for full-width squad readability */
+  .my-squad-page {
+    margin: 0 -12px;
+    width: calc(100% + 24px);
+    padding: 0 8px 28px;
+    gap: 10px;
   }
 }
 
@@ -4779,34 +4919,88 @@ onUnmounted(() => {
   .calendar-grid {
     grid-template-columns: 1fr;
   }
+  .slim-players-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .my-squad-page {
-    padding: 8px 6px 32px;
-    gap: 10px;
+    padding: 0 4px 28px;
+    gap: 9px;
   }
   .squad-hero {
-    padding: 13px 12px;
-    gap: 10px;
+    padding: 11px 11px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+  .hero-top-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .hero-squad-select {
+    flex: 1 1 auto;
+    max-width: none;
+    min-width: 0;
   }
   .hero-identity {
-    flex: 0 0 auto;
-    width: 100%;
+    flex: 1 1 100%;
   }
+  .hero-countdown-box {
+    width: 100%;
+    padding: 6px 10px;
+    box-sizing: border-box;
+  }
+  .hero-kpi-grid,
+  .hero-kpi-grid.kpi-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .hero-kpi-card {
+    padding: 7px 9px;
+  }
+  .hero-actions {
+    gap: 6px;
+  }
+  .hero-cta {
+    padding: 7px 6px;
+    font-size: 0.72rem;
+    gap: 4px;
+  }
+  /* Edge-to-edge full width for squad section on mobile */
   .squad-section-card {
+    margin: 0 -4px;
+    width: calc(100% + 8px);
+    box-sizing: border-box;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
     padding: 10px 6px;
-    gap: 10px;
+    gap: 9px;
   }
   .section-head {
-    padding: 0 4px;
+    padding: 0 2px;
+  }
+  .section-head h2 {
+    font-size: 1.02rem;
   }
   .section-sub {
     display: none;
   }
+  .rv-btn {
+    padding: 4px 8px;
+    font-size: 0.74rem;
+  }
+  .rv-share-icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .hill-arena {
+    border-radius: 10px;
+  }
   .arena-layer {
-    padding: 12px 5px 10px;
-    gap: 9px;
+    padding: 10px 4px 8px;
+    gap: 8px;
   }
   .arena-row {
     gap: 4px;
@@ -4814,14 +5008,10 @@ onUnmounted(() => {
   .arena-tile {
     padding: 6px 3px 5px;
     gap: 5px;
-    border-radius: 10px;
+    border-radius: 9px;
   }
   .at-top {
     min-height: 15px;
-  }
-  .at-mini-badge {
-    font-size: 0.48rem;
-    padding: 1px 3px;
   }
   .at-bib-wrap {
     height: 38px;
@@ -4838,8 +5028,8 @@ onUnmounted(() => {
     border-radius: 5px;
   }
   .at-name {
-    font-size: 0.63rem;
-    letter-spacing: -0.025em;
+    font-size: 0.64rem;
+    letter-spacing: -0.02em;
   }
   .at-scorebar {
     padding: 2px 3px;
@@ -4847,6 +5037,21 @@ onUnmounted(() => {
   }
   .at-price {
     font-size: 0.58rem;
+  }
+  .roster-block {
+    padding: 8px;
+  }
+  .slim-player-row {
+    padding: 7px 8px;
+    gap: 5px;
+  }
+  .spr-name-link,
+  .spr-name-text {
+    font-size: 0.8rem;
+  }
+  .spr-pts {
+    font-size: 0.88rem;
+    min-width: 38px;
   }
   .arena-modal-backdrop {
     align-items: flex-end;
@@ -4858,26 +5063,6 @@ onUnmounted(() => {
   }
   .ams-handle {
     display: block;
-  }
-  .roster-block {
-    padding: 10px;
-  }
-  .players-grid {
-    grid-template-columns: 1fr;
-  }
-  .hero-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .hero-kpi-card {
-    padding: 9px 10px;
-  }
-  .hero-actions {
-    width: 100%;
-  }
-  .hero-cta {
-    flex: 1 1 auto;
-    justify-content: center;
   }
 }
 </style>
