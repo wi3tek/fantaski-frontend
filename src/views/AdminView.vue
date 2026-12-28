@@ -6,6 +6,7 @@ import { API_BASE_URL } from '@/api/client'
 import { useNotifications } from '@/stores/notifications'
 import { useFeedback } from '@/composables/useFeedback'
 import { useI18n } from '@/i18n'
+import { buildFisSeasonOptions, getCurrentFisSeason } from '@/utils/season'
 
 const { t, bcp47Locale, formatCategory } = useI18n()
 const route = useRoute()
@@ -15,18 +16,13 @@ const activeTab = ref('scraper')
 
 // --- Stan Konfiguracji ---
 const availableCategories = ref<Record<string, any>>({})
-const availableSeasons = computed(() => {
-  const currentYear = new Date().getFullYear() + 1
-  const years = []
-  for (let i = 0; i <= 30; i++) {
-    years.push((currentYear - i).toString())
-  }
-  return years
-})
+const currentFisSeason = getCurrentFisSeason()
+const currentFisSeasonNum = Number(currentFisSeason)
+const availableSeasons = computed(() => buildFisSeasonOptions(31))
 
 // --- Stan Formularza Sesji ---
 const selectedCategories = ref<string[]>([])
-const selectedSeasons = ref<string[]>([new Date().getFullYear().toString()])
+const selectedSeasons = ref<string[]>([currentFisSeason])
 const scrapeMode = ref('IND')
 
 const isScraping = ref(false)
@@ -141,6 +137,136 @@ const clearSeasons = () => {
 const isAthletesScraping = ref(false)
 const athletesScrapeResult = ref<any>(null)
 
+// --- Stan Automatycznej Aktualizacji Cen ESM ---
+const esmSyncStatus = ref<any>(null)
+const isLoadingEsmSyncStatus = ref(false)
+const isUpdatingEsmPrices = ref(false)
+const isExportingEsmCsv = ref(false)
+const showEsmUnmatched = ref(false)
+
+const loadEsmSyncStatus = async () => {
+  isLoadingEsmSyncStatus.value = true
+  try {
+    const res = await fetch(`${API_BASE_URL}/admin/esm-prices/status`, { headers: getHeaders() })
+    if (res.ok) {
+      esmSyncStatus.value = await res.json()
+    }
+  } catch (e) {
+    console.error('Błąd ładowania statusu cen ESM', e)
+  } finally {
+    isLoadingEsmSyncStatus.value = false
+  }
+}
+
+const formatEsmDateTime = (val: string | null | undefined) => {
+  if (!val) return t('admin.esmSyncNever')
+  const d = new Date(val)
+  if (Number.isNaN(d.getTime())) return String(val)
+  return d.toLocaleString(bcp47Locale.value, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+const getEsmStatusBadge = (status: string | null | undefined) => {
+  switch (status) {
+    case 'synced':
+      return { cls: 'esm-ok', label: t('admin.esmStatusSynced') }
+    case 'synced_status_only':
+      return { cls: 'esm-info', label: t('admin.esmStatusSyncedStatusOnly') }
+    case 'waiting_retry':
+      return { cls: 'esm-warn', label: t('admin.esmStatusWaitingRetry') }
+    case 'error_retry':
+      return { cls: 'esm-err', label: t('admin.esmStatusErrorRetry') }
+    case 'error_daily':
+      return { cls: 'esm-err', label: t('admin.esmStatusErrorDaily') }
+    case 'exhausted':
+      return { cls: 'esm-err', label: t('admin.esmStatusExhausted') }
+    case 'skipped_no_config':
+      return { cls: 'esm-warn', label: t('admin.esmStatusSkippedNoConfig') }
+    case 'pending':
+      return { cls: 'esm-info', label: t('admin.esmStatusPending') }
+    case 'no_change':
+      return { cls: 'esm-muted', label: t('admin.esmStatusNoChange') }
+    default:
+      return { cls: 'esm-muted', label: t('admin.esmStatusNeverRun') }
+  }
+}
+
+const runDirectEsmPriceUpdate = async () => {
+  const confirmed = await feedback.confirmDialog({
+    title: t('admin.esmSyncConfirmTitle'),
+    message: t('admin.esmSyncConfirmMsg'),
+    confirmText: t('admin.esmSyncConfirmBtn'),
+  })
+  if (!confirmed) return
+
+  isUpdatingEsmPrices.value = true
+  try {
+    const res = await fetch(`${API_BASE_URL}/admin/update-prices`, {
+      method: 'POST',
+      headers: getHeaders(),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data.detail || `HTTP ${res.status}`)
+    }
+    const summary = data.summary || {}
+    const priceChanged = Number(summary.price_changed_count ?? summary.changed_count ?? 0)
+    const statusChanged = Number(summary.status_changed_count ?? 0)
+    const saved = Number(summary.successfully_saved_to_db ?? 0)
+    feedback.showToast(
+      t('admin.esmSyncToastOk', { price: priceChanged, status: statusChanged, saved }),
+      'success',
+    )
+  } catch (e: any) {
+    feedback.showToast(
+      t('admin.esmSyncToastErr', { msg: e?.message || 'Error' }),
+      'error',
+      6000,
+    )
+  } finally {
+    isUpdatingEsmPrices.value = false
+    await loadEsmSyncStatus()
+  }
+}
+
+const exportEsmPriceHistoryCsv = async () => {
+  isExportingEsmCsv.value = true
+  try {
+    const res = await fetch(`${API_BASE_URL}/admin/esm-prices/snapshots/export?format=csv`, {
+      headers: getHeaders(),
+    })
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}))
+      throw new Error(data.detail || `HTTP ${res.status}`)
+    }
+    const blob = await res.blob()
+    const disposition = res.headers.get('Content-Disposition') || ''
+    const match = disposition.match(/filename="?([^"]+)"?/)
+    const filename = match?.[1] || 'esm_price_snapshots.csv'
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  } catch (e: any) {
+    feedback.showToast(
+      t('admin.esmSyncExportCsvErr', { msg: e?.message || 'Error' }),
+      'error',
+      5000,
+    )
+  } finally {
+    isExportingEsmCsv.value = false
+  }
+}
+
 // --- Stan Kwarantanny (Weryfikacja) ---
 const reviewTab = ref('athletes')
 const athleteReviews = ref<any[]>([])
@@ -159,9 +285,9 @@ const pdfStatus = ref<any>(null)
 const pdfMessage = ref<string | null>(null)
 const pdfScrapeResult = ref<any>(null)
 let pdfPollTimer: any = null
-const pdfSeason = ref<string>(new Date().getFullYear().toString())
-const maxSelectableSeason = new Date().getFullYear() + 1
-const pdfSeasonFrom = ref<number>(new Date().getFullYear())
+const pdfSeason = ref<string>(currentFisSeason)
+const maxSelectableSeason = currentFisSeasonNum
+const pdfSeasonFrom = ref<number>(currentFisSeasonNum)
 const pdfSeasonTo = ref<number>(maxSelectableSeason)
 const pdfCategories = ref<string[]>(['WC', 'OWG', 'WSC', 'SFWC'])
 const pdfForceReprocess = ref<boolean>(false)
@@ -1606,6 +1732,7 @@ onMounted(() => {
   loadWeatherStatus()
   loadNightlyStatus()
   loadPdfStatus()
+  loadEsmSyncStatus()
   fetchReviews()
   loadModelInfo()
   loadBacktestStatus()
@@ -2922,6 +3049,132 @@ onUnmounted(() => {
 
     <!-- TAB 3: BAZA SKOCZKÓW -->
     <div v-if="activeTab === 'athletes'" class="tab-content">
+      <div class="admin-card esm-sync-card">
+        <div class="admin-card-header esm-sync-header">
+          <div>
+            <h3>{{ t('admin.esmSyncTitle') }}</h3>
+            <p class="subtitle">{{ t('admin.esmSyncSub') }}</p>
+          </div>
+          <div class="esm-sync-header-right">
+            <span
+              class="esm-status-badge"
+              :class="getEsmStatusBadge(esmSyncStatus?.last_status).cls"
+            >
+              {{ getEsmStatusBadge(esmSyncStatus?.last_status).label }}
+            </span>
+            <button
+              type="button"
+              class="btn-secondary esm-refresh-icon-btn"
+              :disabled="isLoadingEsmSyncStatus"
+              :title="t('admin.esmSyncRefreshStatus')"
+              @click="loadEsmSyncStatus"
+            >
+              {{ isLoadingEsmSyncStatus ? '...' : '↻' }}
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="esmSyncStatus && !esmSyncStatus.config_ok"
+          class="esm-config-warning"
+        >
+          <strong>⚠️ {{ t('admin.esmSyncMissingConfigTitle') }}</strong>
+          <code>{{ (esmSyncStatus.missing_env_keys || []).join(', ') }}</code>
+        </div>
+
+        <div class="esm-sync-grid">
+          <div class="esm-stat-box">
+            <span class="esm-stat-label">{{ t('admin.esmSyncLastChecked') }}</span>
+            <span class="esm-stat-val">{{ formatEsmDateTime(esmSyncStatus?.last_checked_at) }}</span>
+          </div>
+          <div class="esm-stat-box">
+            <span class="esm-stat-label">{{ t('admin.esmSyncLastSynced') }}</span>
+            <span class="esm-stat-val">{{ formatEsmDateTime(esmSyncStatus?.last_synced_at) }}</span>
+          </div>
+          <div class="esm-stat-box">
+            <span class="esm-stat-label">
+              {{ esmSyncStatus?.next_retry_at ? t('admin.esmSyncNextRetry') : t('admin.esmSyncNextDaily') }}
+            </span>
+            <span class="esm-stat-val">
+              {{ formatEsmDateTime(esmSyncStatus?.next_retry_at || esmSyncStatus?.next_scheduled_sync_at) }}
+            </span>
+          </div>
+          <div class="esm-stat-box">
+            <span class="esm-stat-label">{{ t('admin.esmSyncChanges') }}</span>
+            <span class="esm-stat-val">
+              {{ esmSyncStatus?.last_price_changed_count ?? 0 }} / {{ esmSyncStatus?.last_status_changed_count ?? 0 }}
+            </span>
+          </div>
+        </div>
+
+        <div v-if="esmSyncStatus" class="esm-sync-meta">
+          <span v-if="esmSyncStatus.last_trigger_source">
+            {{ t('admin.esmSyncTriggerSource') }} <strong>{{ esmSyncStatus.last_trigger_source }}</strong>
+          </span>
+          <span v-if="esmSyncStatus.pending || (esmSyncStatus.attempts ?? 0) > 0">
+            {{ t('admin.esmSyncAttempts') }}
+            <strong>{{ esmSyncStatus.attempts ?? 0 }}/{{ esmSyncStatus.max_attempts ?? 5 }}</strong>
+          </span>
+          <span v-if="(esmSyncStatus.last_duplicate_count ?? 0) > 0">
+            {{ t('admin.esmSyncDuplicates') }} <strong>{{ esmSyncStatus.last_duplicate_count }}</strong>
+          </span>
+          <span>
+            {{
+              t('admin.esmSyncSchedule', {
+                retry: esmSyncStatus.retry_minutes ?? 40,
+                attempts: esmSyncStatus.max_attempts ?? 5,
+                window: esmSyncStatus.max_window_hours ?? 12,
+              })
+            }}
+            ·
+            {{
+              esmSyncStatus.daily_enabled
+                ? t('admin.esmSyncDailyOn', { hours: esmSyncStatus.daily_interval_hours ?? 24 })
+                : t('admin.esmSyncDailyOff')
+            }}
+          </span>
+        </div>
+
+        <div v-if="esmSyncStatus?.last_error" class="esm-error-box">
+          <strong>{{ t('admin.esmSyncLastError') }}</strong> {{ esmSyncStatus.last_error }}
+        </div>
+
+        <div v-if="(esmSyncStatus?.last_unmatched_count ?? 0) > 0" class="esm-unmatched-wrap">
+          <button
+            type="button"
+            class="esm-unmatched-toggle"
+            @click="showEsmUnmatched = !showEsmUnmatched"
+          >
+            <span>{{ showEsmUnmatched ? '▾' : '▸' }}</span>
+            {{ t('admin.esmSyncUnmatchedToggle', { count: esmSyncStatus.last_unmatched_count }) }}
+          </button>
+          <ul v-if="showEsmUnmatched" class="esm-unmatched-list">
+            <li v-for="(name, idx) in esmSyncStatus.last_unmatched_sample || []" :key="`${idx}-${name}`">
+              {{ name }}
+            </li>
+          </ul>
+        </div>
+
+        <div class="action-footer" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+          <button
+            type="button"
+            class="btn-primary"
+            :disabled="isUpdatingEsmPrices"
+            @click="runDirectEsmPriceUpdate"
+          >
+            {{ isUpdatingEsmPrices ? t('admin.esmSyncDirectLoading') : t('admin.esmSyncDirectBtn') }}
+          </button>
+          <button
+            type="button"
+            class="btn-secondary"
+            :disabled="isExportingEsmCsv"
+            @click="exportEsmPriceHistoryCsv"
+          >
+            {{ isExportingEsmCsv ? t('admin.esmSyncExportCsvLoading') : t('admin.esmSyncExportCsvBtn') }}
+          </button>
+        </div>
+      </div>
+
       <div class="admin-card">
         <div class="admin-card-header">
           <div>
@@ -2937,6 +3190,7 @@ onUnmounted(() => {
             <input v-model="onlyPriceUpdate" type="checkbox" />
             <span>{{ t('admin.athletesQuickPrice') }}</span>
           </label>
+          <p class="esm-option-hint">{{ t('admin.athletesQuickPriceHint') }}</p>
         </div>
 
         <div class="action-footer">
@@ -6806,5 +7060,175 @@ onUnmounted(() => {
     gap: 10px;
     margin-top: 10px;
   }
+}
+
+.esm-sync-card {
+  margin-bottom: 18px;
+}
+
+.esm-sync-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.esm-sync-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.esm-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.esm-status-badge.esm-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.esm-status-badge.esm-info {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.esm-status-badge.esm-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.esm-status-badge.esm-err {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.esm-status-badge.esm-muted {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.esm-refresh-icon-btn {
+  padding: 4px 10px;
+  min-width: 34px;
+  font-size: 0.9rem;
+}
+
+.esm-config-warning {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.esm-config-warning code {
+  background: rgba(255, 255, 255, 0.7);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.esm-sync-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.esm-stat-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.esm-stat-label {
+  font-size: 0.74rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.esm-stat-val {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.esm-sync-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.esm-error-box {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  font-size: 0.82rem;
+  word-break: break-word;
+}
+
+.esm-unmatched-wrap {
+  margin-top: 10px;
+}
+
+.esm-unmatched-toggle {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: #b45309;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.esm-unmatched-list {
+  margin: 6px 0 0;
+  padding: 8px 12px 8px 28px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: #78350f;
+  columns: 2;
+  gap: 16px;
+}
+
+@media (max-width: 600px) {
+  .esm-unmatched-list {
+    columns: 1;
+  }
+}
+
+.esm-option-hint {
+  margin: 6px 0 0 26px;
+  font-size: 0.8rem;
+  color: #64748b;
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useI18n } from '@/i18n'
+import { buildFisSeasonOptions, getCurrentFisSeason, getFisSeasonRangeLabel } from '@/utils/season'
 
 const { t, bcp47Locale, formatCategory, formatJumpersCount, formatHillType } = useI18n()
 import SkiLoader from '@/components/SkiLoader.vue'
@@ -186,7 +187,8 @@ const showModelTechDetails = ref(false)
 
 // --- Wybór zawodów z kalendarza FIS ---
 const showCalendarModal = ref(false)
-const calendarSeason = ref('2027')
+const calendarSeasonOptions = buildFisSeasonOptions(3)
+const calendarSeason = ref(getCurrentFisSeason())
 const calendarCategory = ref('WC')
 const calendarEvents = ref<any[]>([])
 const isLoadingCalendar = ref(false)
@@ -1831,9 +1833,9 @@ onMounted(async () => {
 
         <div class="cal-modal-filters">
           <select v-model="calendarSeason" class="custom-select" @change="fetchCalendarForModal">
-            <option value="2027">{{ t('common.season') }} 2026/2027</option>
-            <option value="2026">{{ t('common.season') }} 2025/2026</option>
-            <option value="2025">{{ t('common.season') }} 2024/2025</option>
+            <option v-for="seasonOpt in calendarSeasonOptions" :key="seasonOpt" :value="seasonOpt">
+              {{ t('common.season') }} {{ getFisSeasonRangeLabel(seasonOpt) }}
+            </option>
           </select>
           <select v-model="calendarCategory" class="custom-select" @change="fetchCalendarForModal">
             <option value="WC">{{ formatCategory('WC') }} (WC)</option>

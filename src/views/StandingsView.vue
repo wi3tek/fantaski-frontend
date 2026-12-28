@@ -4,6 +4,7 @@ import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import { api } from '@/api/client'
 import { useI18n } from '@/i18n'
+import { buildFisSeasonOptions, getCurrentFisSeason, getFisSeasonRangeLabel } from '@/utils/season'
 
 interface StandingAthlete {
   rank: number
@@ -22,7 +23,7 @@ const isLoading = ref(true)
 const searchSearchQuery = ref('') // Filtr tekstowy do szybkiego szukania w tabeli
 
 // --- Stan Filtrów (Wysłany do MongoDB) ---
-const selectedSeason = ref((new Date().getFullYear() + 1).toString())
+const selectedSeason = ref(getCurrentFisSeason())
 const selectedCategory = ref('WC')
 
 const { t, formatCategory, formatStarts } = useI18n()
@@ -37,20 +38,13 @@ const categoriesMap = computed<Record<string, string>>(() => {
   return out
 })
 
-// Generowanie lat (20 lat wstecz)
-const availableSeasons = computed(() => {
-  const currentYear = new Date().getFullYear() + 1
-  const years = []
-  for (let i = 0; i <= 30; i++) {
-    years.push((currentYear - i).toString())
-  }
-  return years
-})
+// Generowanie lat (30 lat wstecz)
+const availableSeasons = computed(() => buildFisSeasonOptions(31))
 
 const formatSeasonLabel = (yearStr: string) => {
   const y = Number(yearStr)
   if (!Number.isFinite(y) || y < 1950) return `${t('common.season')} ${yearStr}`
-  return `${t('common.season')} ${y - 1}/${y}`
+  return `${t('common.season')} ${getFisSeasonRangeLabel(y)}`
 }
 
 const formatStartsLabel = (count: number) => formatStarts(count)

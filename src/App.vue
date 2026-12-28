@@ -44,6 +44,45 @@ const isSendingSupport = ref<boolean>(false)
 const supportSendError = ref<string>('')
 const supportSendSuccess = ref<boolean>(false)
 let notifPollTimer: any = null
+let liveStatusPollTimer: ReturnType<typeof setInterval> | null = null
+const liveStatus = ref<{
+  enabled: boolean
+  state: 'LIVE' | 'STARTING_SOON' | 'IDLE'
+  pulse_level: 'strong' | 'soft' | 'none'
+  active_session?: { event_place?: string | null; title?: string | null } | null
+  next_session?: { event_place?: string | null; title?: string | null } | null
+}>({
+  enabled: false,
+  state: 'IDLE',
+  pulse_level: 'none',
+})
+
+const fetchLiveStatus = async () => {
+  if (!auth.isAuthenticated.value) {
+    liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none' }
+    return
+  }
+  try {
+    const res = await api.get<any>('/stats/live-status')
+    if (res && typeof res.enabled === 'boolean') {
+      liveStatus.value = {
+        enabled: res.enabled,
+        state: res.state || 'IDLE',
+        pulse_level: res.pulse_level || 'none',
+        active_session: res.active_session || null,
+        next_session: res.next_session || null,
+      }
+    }
+  } catch {
+    // nie ukrywamy błędów sieciowo dla całego app shella
+  }
+}
+
+const handleLiveVisibility = () => {
+  if (typeof document !== 'undefined' && document.visibilityState === 'visible' && auth.isAuthenticated.value) {
+    fetchLiveStatus()
+  }
+}
 const devEmail = ref<string>('')
 const devName = ref<string>('')
 const devError = ref<string>('')
@@ -122,6 +161,7 @@ const handleAutoExpiredRedirect = () => {
   auth.isAuthModalOpen.value = false
   notice.closeNotice()
   stopEventStream()
+  liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none' }
   clearApiCache()
 
   const cur = router.currentRoute.value
@@ -152,6 +192,7 @@ watch(
 const handleLogout = () => {
   auth.logout()
   stopEventStream()
+  liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none' }
   notice.closeNotice()
   closeNavigation()
   router.replace('/')
@@ -295,14 +336,17 @@ watch(
     if (isAuth) {
       fetchNotifications()
       startEventStream()
+      fetchLiveStatus()
     } else {
       stopEventStream()
+      liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none' }
     }
   }
 )
 
 onMounted(async () => {
   document.addEventListener('click', closeDropdown)
+  document.addEventListener('visibilitychange', handleLiveVisibility)
   window.addEventListener('keydown', handleGlobalKeydown)
   window.addEventListener('auth:expired', handleAutoExpiredRedirect)
   window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
@@ -318,6 +362,7 @@ onMounted(async () => {
     if (auth.isAuthenticated.value) {
       await fetchNotifications()
       startEventStream()
+      fetchLiveStatus()
     }
   }
   notifPollTimer = setInterval(() => {
@@ -325,10 +370,16 @@ onMounted(async () => {
       fetchNotifications()
     }
   }, 45000)
+  liveStatusPollTimer = setInterval(() => {
+    if (auth.isAuthenticated.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) {
+      fetchLiveStatus()
+    }
+  }, 60000)
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', closeDropdown)
+  document.removeEventListener('visibilitychange', handleLiveVisibility)
   window.removeEventListener('keydown', handleGlobalKeydown)
   window.removeEventListener('auth:expired', handleAutoExpiredRedirect)
   if (typeof document !== 'undefined') {
@@ -338,6 +389,7 @@ onUnmounted(() => {
   window.removeEventListener('appinstalled', handleAppInstalled)
   stopEventStream()
   if (notifPollTimer) clearInterval(notifPollTimer)
+  if (liveStatusPollTimer) clearInterval(liveStatusPollTimer)
 })
 </script>
 
@@ -383,6 +435,23 @@ onUnmounted(() => {
 
           <RouterLink v-if="auth.isAuthenticated.value" to="/dashboard" @click="closeNavigation">
             {{ t('nav.dashboard') }}
+          </RouterLink>
+          <RouterLink
+            v-if="auth.isAuthenticated.value && liveStatus.enabled"
+            to="/live"
+            class="nav-live-link"
+            :class="`live-${liveStatus.pulse_level}`"
+            :title="
+              liveStatus.pulse_level === 'strong'
+                ? t('nav.titleLiveActive')
+                : liveStatus.pulse_level === 'soft'
+                  ? t('nav.titleLiveSoon')
+                  : t('nav.titleLive')
+            "
+            @click="closeNavigation"
+          >
+            <span class="live-nav-dot" aria-hidden="true"></span>
+            <span>{{ t('nav.live') }}</span>
           </RouterLink>
 
           <div class="drawer-section-label">{{ t('nav.dbSection') }}</div>
@@ -1035,6 +1104,66 @@ onUnmounted(() => {
 .nav-links a.router-link-active {
   color: #38bdf8;
   background-color: rgba(56, 189, 248, 0.12);
+}
+
+/* --- ZAKŁADKA LIVE W MENU --- */
+.nav-live-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em;
+}
+
+.live-nav-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748b;
+  flex-shrink: 0;
+}
+
+.nav-live-link.live-strong {
+  color: #fecaca !important;
+  background-color: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+}
+
+.nav-live-link.live-strong .live-nav-dot {
+  background: #ef4444;
+  animation: navLivePulseStrong 1.35s ease-in-out infinite;
+}
+
+.nav-live-link.live-soft {
+  color: #fde68a !important;
+}
+
+.nav-live-link.live-soft .live-nav-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+}
+
+.nav-live-link.live-none .live-nav-dot {
+  background: #64748b;
+  opacity: 0.7;
+}
+
+@keyframes navLivePulseStrong {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75);
+  }
+  50% {
+    transform: scale(1.18);
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-live-link.live-strong .live-nav-dot {
+    animation: none !important;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35);
+  }
 }
 
 .badge-pro {

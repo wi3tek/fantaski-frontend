@@ -6,6 +6,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
+import { buildFisSeasonOptions, getCurrentFisSeason, getFisSeasonRangeLabel } from '@/utils/season'
 import {
   resolveResultsStatus,
   getLastCheckedRaw,
@@ -78,7 +79,8 @@ const errorMessage = ref<string | null>(null)
 
 // Zakładka: Baza sesji vs Kalendarz PŚ/FIS
 const activeViewTab = ref<'sessions' | 'calendar'>('sessions')
-const calendarSeason = ref('2027')
+const calendarSeasonOptions = buildFisSeasonOptions(3)
+const calendarSeason = ref(getCurrentFisSeason())
 const calendarCategory = ref('WC')
 const calendarEvents = ref<any[]>([])
 const loadingCalendar = ref(false)
@@ -302,6 +304,22 @@ const toggleWeekendGroup = (key: string, idx: number) => {
   expandedWeekendKeys.value[key] = !curr
 }
 
+const getWeekendSummaryLink = (group: {
+  eventId: string
+  place: string
+  category_code: string
+  minDate: string
+  maxDate: string
+}): string => {
+  if (group.eventId) {
+    return `/sessions/weekend/${encodeURIComponent(group.eventId)}`
+  }
+  const refDate = group.minDate || group.maxDate || ''
+  const fallbackKey = `${group.place.trim().toLowerCase()}__${refDate}`
+  const qs = group.category_code ? `?category=${encodeURIComponent(group.category_code)}` : ''
+  return `/sessions/weekend/${encodeURIComponent(fallbackKey)}${qs}`
+}
+
 const refreshWeekendGroup = async (group: {
   key: string
   eventId: string
@@ -385,8 +403,9 @@ onMounted(() => {
         <div class="filter-item">
           <label>{{ t('common.season') }}:</label>
           <select v-model="calendarSeason" class="filter-input-sm" @change="fetchCalendar">
-            <option value="2027">{{ t('sessions.seasonOpt', { range: '2026/2027', season: '2027' }) }}</option>
-            <option value="2026">{{ t('sessions.seasonOpt', { range: '2025/2026', season: '2026' }) }}</option>
+            <option v-for="seasonOpt in calendarSeasonOptions" :key="seasonOpt" :value="seasonOpt">
+              {{ t('sessions.seasonOpt', { range: getFisSeasonRangeLabel(seasonOpt), season: seasonOpt }) }}
+            </option>
             <option value="2025">{{ t('sessions.seasonOpt', { range: '2024/2025', season: '2025' }) }}</option>
           </select>
         </div>
@@ -766,6 +785,12 @@ onMounted(() => {
                 </div>
               </div>
               <div class="wg-actions" @click.stop>
+                <RouterLink
+                  :to="getWeekendSummaryLink(grp)"
+                  class="btn-weekend-summary"
+                >
+                  {{ t('sessions.weekendTableBtn') }}
+                </RouterLink>
                 <button
                   v-if="auth.isAdmin.value && grp.eventId && isWithinOneMonth(grp.maxDate || grp.minDate)"
                   type="button"
@@ -1705,6 +1730,33 @@ onMounted(() => {
   flex-direction: column;
   gap: 7px;
   border-top: 1px solid #e2e8f0;
+}
+.wg-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.btn-weekend-summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: #0284c7;
+  color: #ffffff;
+  border: 1px solid #0284c7;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 0.78em;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  min-height: 30px;
+  transition: background 0.15s, border-color 0.15s;
+}
+.btn-weekend-summary:hover {
+  background: #0369a1;
+  border-color: #0369a1;
 }
 .btn-weekend-refresh {
   background: #e0f2fe;

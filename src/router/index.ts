@@ -18,6 +18,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/live',
+      name: 'live',
+      component: () => import('@/views/LiveView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/athletes',
       name: 'athletes',
       component: () => import('@/views/AthletesView.vue'),
@@ -31,6 +37,11 @@ const router = createRouter({
       path: '/sessions',
       name: 'sessions',
       component: () => import('@/views/SessionsView.vue'),
+    },
+    {
+      path: '/sessions/weekend/:key',
+      name: 'weekend-summary',
+      component: () => import('@/views/WeekendSummaryView.vue'),
     },
     {
       path: '/sessions/:id',

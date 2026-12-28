@@ -12,13 +12,13 @@ import { useI18n } from '@/i18n'
 
 const auth = useAuth()
 const notice = useNotice()
-const { t } = useI18n()
+const { t, formatLocaleDate } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
 // --- STAN BAZOWY Z API ---
 const availableNames = ref<string[]>([])
-const athletesWithPrices = ref<{ name: string; fis_code: number; price: number; price_delta?: number | null }[]>([])
+const athletesWithPrices = ref<{ name: string; fis_code: number; price: number; price_delta?: number | null; price_updated_at?: string | null }[]>([])
 const dictionaries = ref({ places: [], hills: {}, categories: {}, sessions: {} })
 
 // --- STAN FORMULARZA I FILTRÓW ---
@@ -63,6 +63,27 @@ const fetchAthletesWithPrices = async () => {
     isLoadingPrices.value = false
   }
 }
+
+const latestPriceUpdatedAt = computed(() => {
+  let maxMs = 0
+  let maxIso = ''
+  for (const ath of athletesWithPrices.value) {
+    if (!ath.price_updated_at) continue
+    const ms = Date.parse(ath.price_updated_at)
+    if (!Number.isNaN(ms) && ms > maxMs) {
+      maxMs = ms
+      maxIso = ath.price_updated_at
+    }
+  }
+  if (!maxIso) return ''
+  return formatLocaleDate(maxIso, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+})
 
 const hasPricedResults = computed(
   () =>
@@ -371,6 +392,9 @@ onMounted(async () => {
 <template>
   <div class="page">
     <h2>{{ t('nav.stats') }}</h2>
+    <p v-if="latestPriceUpdatedAt" class="prices-updated-hint">
+      {{ t('search.pricesUpdatedAt', { date: latestPriceUpdatedAt }) }}
+    </p>
 
     <div v-if="!auth.isPro.value" class="lite-notice-banner">
       <span>{{ t('search.freeBanner') }}</span>

@@ -1,8 +1,9 @@
 import { computed } from 'vue'
 import { useI18n } from '@/i18n'
+import { buildFisSeasonOptions } from '@/utils/season'
 
 export const PICKS_COUNT_OPTIONS = [3, 4, 5, 6, 7, 8]
-export const SEASON_OPTIONS = ['2027', '2026', '2025', '2024']
+export const SEASON_OPTIONS = buildFisSeasonOptions(4)
 
 export function useDraftUiHelpers() {
   const { t, formatCategory } = useI18n()

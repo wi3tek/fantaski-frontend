@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
@@ -7,10 +7,20 @@ import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import {
+  useAthletePackages,
+  type AthletePackage,
+  type EsmPlayer,
+  type EsmTeam,
+  type EsmFriendTeam,
+  type EsmStatusResponse,
+} from '@/composables/useAthletePackages'
+import {
   resolveResultsStatus,
   getLastCheckedRaw,
   formatSessionTimestamp,
 } from '@/utils/sessionStatus'
+
+export type { AthletePackage, EsmPlayer, EsmTeam, EsmFriendTeam, EsmStatusResponse }
 
 const route = useRoute()
 const router = useRouter()
@@ -34,220 +44,42 @@ const session = ref<any>(null)
 const loading = ref(true)
 
 // ========================================================
-// --- SYSTEM PAKIETÓW ZAWODNIKÓW (SMART PORÓWNYWARKA) ---
+// --- SYSTEM PAKIETÓW ZAWODNIKÓW & ESM (WSPÓŁDZIELONY) ---
 // ========================================================
-export interface AthletePackage {
-  id: string
-  name: string
-  athletes: string[] // Lista nazwisk zawodników (agnostyczna do konkursu)
-}
-
-export interface EsmPlayer {
-  esm_id?: string | null
-  esm_fullname?: string | null
-  fis_code?: number | null
-  fis_name?: string | null
-  country?: string | null
-  price?: number | null
-  is_captain?: boolean
-  group?: number
-}
-
-export interface EsmTeam {
-  team_id: string
-  team_name?: string | null
-  league_id?: string | null
-  value?: number | null
-  income?: number | null
-  total_points?: number | null
-  starters: EsmPlayer[]
-  bench: EsmPlayer[]
-  all_players: EsmPlayer[]
-  synced_at?: string | null
-}
-
-export interface EsmFriendTeam extends EsmTeam {
-  id: string
-  display_name: string
-  source?: string
-}
-
-export interface EsmStatusResponse {
-  connected: boolean
-  has_token: boolean
-  token_email?: string | null
-  league_id: string
-  team_id?: string | null
-  my_team?: EsmTeam | null
-  friends: EsmFriendTeam[]
-  last_synced_at?: string | null
-}
-
-const STORAGE_KEY = 'fantaski_athlete_packages'
-const selectedAthletes = ref<string[]>([])
-const newPackageName = ref('')
-const savedPackages = ref<AthletePackage[]>([])
-const editingPackageId = ref<string | null>(null)
-const editingPackageName = ref('')
-const showPackageDrawer = ref(false)
-const pricesMap = ref<Record<string, number>>({})
-
-const fetchPrices = async () => {
-  try {
-    const data: { name: string; fis_code: number; price: number }[] = await api.get(
-      '/stats/athletes/with-prices',
-      { cacheTtlMs: 60000 }
-    )
-    const map: Record<string, number> = {}
-    for (const item of data) {
-      if (item.fis_code != null) map[String(item.fis_code)] = item.price
-      if (item.name) map[item.name.toLowerCase().trim()] = item.price
-    }
-    pricesMap.value = map
-  } catch (e) {
-    // cichy fallback offline
-  }
-}
-
-const getAthletePrice = (athlete: any): number | null => {
-  if (athlete?.price != null) return Number(athlete.price)
-  if (athlete?.fis_code != null && pricesMap.value[String(athlete.fis_code)] !== undefined) {
-    return pricesMap.value[String(athlete.fis_code)] ?? null
-  }
-  const cleanName = athlete?.name?.toLowerCase().trim()
-  if (cleanName && pricesMap.value[cleanName] !== undefined) {
-    return pricesMap.value[cleanName] ?? null
-  }
-  return null
-}
-
-const getAthletePriceByName = (name: string): number | null => {
-  if (!name) return null
-  const cleanName = name.toLowerCase().trim()
-  return pricesMap.value[cleanName] ?? null
-}
-
-const calcPackagePrice = (athleteNames: string[]): number => {
-  return athleteNames.reduce((acc, name) => {
-    const p = getAthletePriceByName(name)
-    return acc + (p || 0)
-  }, 0)
-}
-
-const currentSelectionPrice = computed(() => {
-  return calcPackagePrice(selectedAthletes.value)
+const sessionResultsList = computed<any[]>(() => session.value?.results_data?.results || [])
+const {
+  selectedAthletes,
+  newPackageName,
+  showPackageDrawer,
+  esmStatus,
+  esmSquadScope,
+  isSyncingEsmInline,
+  esmActionMessage,
+  currentSelectionPrice,
+  currentSelectionPoints,
+  bestPackagePoints,
+  hasEsmTeams,
+  allComparisonSquads,
+  getAthletePrice,
+  getAthletePriceByName,
+  calcPackagePrice,
+  getAthletePts,
+  calcPackagePoints,
+  toggleAthlete,
+  isAthleteSelected,
+  clearSelection,
+  saveCurrentPackage,
+  applyPackageToSelection,
+  deletePackage,
+  isEsmStarter,
+  isEsmBench,
+  setEsmSquadScope,
+  syncEsmInline,
+  initPackages,
+  cleanupPackages,
+} = useAthletePackages({
+  results: sessionResultsList,
 })
-
-const loadPackagesFromStorage = () => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      savedPackages.value = JSON.parse(raw)
-    }
-  } catch (e) {
-    console.error('Błąd odczytu pakietów z localStorage:', e)
-  }
-}
-
-const savePackagesToStorage = () => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPackages.value))
-  } catch (e) {
-    console.error('Błąd zapisu pakietów do localStorage:', e)
-  }
-}
-
-// Mapowanie wyników bieżącego konkursu dla szybkiego dostępu { [name]: competition_points }
-const sessionPointsMap = computed<Record<string, number>>(() => {
-  const map: Record<string, number> = {}
-  if (!session.value?.results_data?.results) return map
-  for (const r of session.value.results_data.results) {
-    if (r.name) {
-      map[r.name.trim().toUpperCase()] = Number(r.competition_points) || 0
-    }
-  }
-  return map
-})
-
-// Obliczanie punktów PŚ dla dowolnej listy zawodników w tym konkursie
-const getAthletePts = (name: string): number => {
-  if (!name) return 0
-  return sessionPointsMap.value[name.trim().toUpperCase()] || 0
-}
-
-const calcPackagePoints = (athleteNames: string[]): number => {
-  return athleteNames.reduce((acc, name) => {
-    return acc + getAthletePts(name)
-  }, 0)
-}
-
-// Suma punktów PŚ aktualnie zaznaczonych zawodników
-const currentSelectionPoints = computed(() => {
-  return calcPackagePoints(selectedAthletes.value)
-})
-
-// Najwyższy wynik punktowy wśród wszystkich składów (ESM + zapisane własne)
-const bestPackagePoints = computed(() => {
-  if (allComparisonSquads.value.length === 0) return 0
-  return Math.max(...allComparisonSquads.value.map((s) => calcPackagePoints(s.athletes)))
-})
-
-// Przełączanie zaznaczenia zawodnika
-const toggleAthlete = (name: string) => {
-  const idx = selectedAthletes.value.indexOf(name)
-  if (idx !== -1) {
-    selectedAthletes.value.splice(idx, 1)
-  } else {
-    if (selectedAthletes.value.length >= 8) {
-      alert(t('sessionDetail.max8Alert'))
-      return
-    }
-    selectedAthletes.value.push(name)
-  }
-}
-
-const isAthleteSelected = (name: string): boolean => {
-  return selectedAthletes.value.includes(name)
-}
-
-const clearSelection = () => {
-  selectedAthletes.value = []
-}
-
-// Zapisanie bieżącego składu do localStorage (tylko PRO)
-const saveCurrentPackage = () => {
-  if (!auth.isPro.value) return
-  if (selectedAthletes.value.length === 0) {
-    alert(t('sessionDetail.selectOneAlert'))
-    return
-  }
-
-  const customCount = customSavedPackages.value.length
-  const name = newPackageName.value.trim() || `${t('sessionDetail.defaultPkgName', { n: customCount + 1 })} (${formatJumpersCount(selectedAthletes.value.length)})`
-
-  const newPkg: AthletePackage = {
-    id: 'pkg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
-    name: name,
-    athletes: [...selectedAthletes.value],
-  }
-
-  savedPackages.value.push(newPkg)
-  savePackagesToStorage()
-  newPackageName.value = ''
-  showPackageDrawer.value = true
-}
-
-// Zastosowanie składu jako bieżące zaznaczenie w tabeli
-const applyPackageToSelection = (athletes: string[]) => {
-  selectedAthletes.value = [...athletes.slice(0, 8)]
-}
-
-// Usunięcie własnego zapisanego składu (tylko PRO)
-const deletePackage = (id: string) => {
-  if (!auth.isPro.value) return
-  savedPackages.value = savedPackages.value.filter((p) => p.id !== id)
-  savePackagesToStorage()
-}
 
 const fetchDetails = async () => {
   try {
@@ -258,172 +90,6 @@ const fetchDetails = async () => {
     router.push('/sessions')
   } finally {
     loading.value = false
-  }
-}
-
-// ========================================================
-// --- INTEGRACJA Z ESMMANAGER (SKŁAD + ZNAJOMI) ---
-// ========================================================
-const ESM_SCOPE_STORAGE_KEY = 'fantaski_esm_squad_scope'
-const savedScope = typeof window !== 'undefined' ? localStorage.getItem(ESM_SCOPE_STORAGE_KEY) : null
-const esmStatus = ref<EsmStatusResponse | null>(null)
-const esmSquadScope = ref<'starters' | 'all'>(savedScope === 'all' ? 'all' : 'starters')
-const isSyncingEsmInline = ref(false)
-const esmActionMessage = ref('')
-
-const normalizeAthName = (name?: string | null): string =>
-  (name || '').trim().replace(/\s+/g, ' ').toUpperCase()
-
-const resolveEsmPlayerNameInSession = (player: EsmPlayer): string | null => {
-  const results = session.value?.results_data?.results || []
-  if (player.fis_code != null) {
-    const byCode = results.find((r: any) => r.fis_code != null && Number(r.fis_code) === Number(player.fis_code))
-    if (byCode?.name) return byCode.name
-  }
-  const candNames = [player.fis_name, player.esm_fullname].filter(Boolean).map((n) => normalizeAthName(n))
-  if (candNames.length > 0) {
-    const byName = results.find((r: any) => candNames.includes(normalizeAthName(r.name)))
-    if (byName?.name) return byName.name
-  }
-  return player.fis_name || player.esm_fullname || null
-}
-
-const getTeamPlayersForScope = (team: EsmTeam, scope: 'starters' | 'all' = esmSquadScope.value): EsmPlayer[] => {
-  if (scope === 'starters') {
-    return Array.isArray(team.starters) && team.starters.length > 0
-      ? team.starters
-      : (team.all_players || []).slice(0, 4)
-  }
-  if (Array.isArray(team.all_players) && team.all_players.length > 0) {
-    return team.all_players
-  }
-  return [...(team.starters || []), ...(team.bench || [])]
-}
-
-const resolveTeamAthleteNames = (team: EsmTeam, scope: 'starters' | 'all' = esmSquadScope.value): string[] => {
-  const players = getTeamPlayersForScope(team, scope)
-  const resolved = players
-    .map((p) => resolveEsmPlayerNameInSession(p))
-    .filter((name): name is string => Boolean(name))
-  return Array.from(new Set(resolved)).slice(0, 8)
-}
-
-const esmStarterLookup = computed(() => {
-  const codes = new Set<number>()
-  const names = new Set<string>()
-  for (const p of esmStatus.value?.my_team?.starters || []) {
-    if (p.fis_code != null) codes.add(Number(p.fis_code))
-    if (p.fis_name) names.add(normalizeAthName(p.fis_name))
-    if (p.esm_fullname) names.add(normalizeAthName(p.esm_fullname))
-  }
-  return { codes, names }
-})
-
-const esmBenchLookup = computed(() => {
-  const codes = new Set<number>()
-  const names = new Set<string>()
-  for (const p of esmStatus.value?.my_team?.bench || []) {
-    if (p.fis_code != null) codes.add(Number(p.fis_code))
-    if (p.fis_name) names.add(normalizeAthName(p.fis_name))
-    if (p.esm_fullname) names.add(normalizeAthName(p.esm_fullname))
-  }
-  return { codes, names }
-})
-
-const isEsmStarter = (athlete: any): boolean => {
-  if (athlete?.fis_code != null && esmStarterLookup.value.codes.has(Number(athlete.fis_code))) return true
-  return esmStarterLookup.value.names.has(normalizeAthName(athlete?.name))
-}
-
-const isEsmBench = (athlete: any): boolean => {
-  if (isEsmStarter(athlete)) return false
-  if (athlete?.fis_code != null && esmBenchLookup.value.codes.has(Number(athlete.fis_code))) return true
-  return esmBenchLookup.value.names.has(normalizeAthName(athlete?.name))
-}
-
-const setEsmSquadScope = (scope: 'starters' | 'all') => {
-  esmSquadScope.value = scope
-  try {
-    localStorage.setItem(ESM_SCOPE_STORAGE_KEY, scope)
-  } catch {
-    // ignore storage errors
-  }
-}
-
-const customSavedPackages = computed(() =>
-  auth.isPro.value ? savedPackages.value.filter((p) => !String(p.id).startsWith('esm_')) : []
-)
-
-const hasEsmTeams = computed(() =>
-  Boolean(esmStatus.value?.my_team || (esmStatus.value?.friends || []).some((f) => f.all_players?.length || f.starters?.length))
-)
-
-const allComparisonSquads = computed(() => {
-  const cards: { id: string; name: string; badge: string; athletes: string[]; removable: boolean }[] = []
-
-  if (esmStatus.value?.my_team) {
-    const myAth = resolveTeamAthleteNames(esmStatus.value.my_team, esmSquadScope.value)
-    if (myAth.length > 0) {
-      cards.push({
-        id: `esm_my_${esmStatus.value.my_team.team_id}`,
-        name: esmStatus.value.my_team.team_name || t('sessionDetail.myEsmFallback'),
-        badge: t('sessionDetail.badgeMyEsm'),
-        athletes: myAth,
-        removable: false,
-      })
-    }
-  }
-
-  for (const fr of esmStatus.value?.friends || []) {
-    const fAth = resolveTeamAthleteNames(fr, esmSquadScope.value)
-    if (fAth.length > 0) {
-      cards.push({
-        id: `esm_friend_${fr.team_id || fr.id}`,
-        name: fr.display_name || fr.team_name || t('sessionDetail.friendFallback'),
-        badge: t('sessionDetail.badgeFriend'),
-        athletes: fAth,
-        removable: false,
-      })
-    }
-  }
-
-  for (const pkg of customSavedPackages.value) {
-    cards.push({
-      id: pkg.id,
-      name: pkg.name,
-      badge: t('sessionDetail.badgeCustom'),
-      athletes: pkg.athletes,
-      removable: true,
-    })
-  }
-
-  return cards
-})
-
-const fetchEsmStatus = async () => {
-  if (!auth.isAuthenticated.value) return
-  try {
-    esmStatus.value = await api.get('/esm/status')
-  } catch {
-    // Brak połączenia ESM – widok sesji działa normalnie
-  }
-}
-
-const syncEsmInline = async () => {
-  if (!auth.isAuthenticated.value || isSyncingEsmInline.value) return
-  isSyncingEsmInline.value = true
-  esmActionMessage.value = ''
-  try {
-    const res = await api.post('/esm/sync', {})
-    esmStatus.value = res
-    esmActionMessage.value = t('sessionDetail.okEsmSync')
-    setTimeout(() => {
-      esmActionMessage.value = ''
-    }, 3500)
-  } catch (e: any) {
-    esmActionMessage.value = e?.message || t('sessionDetail.errEsmSync')
-  } finally {
-    isSyncingEsmInline.value = false
   }
 }
 
@@ -498,10 +164,12 @@ const toggleExpandedRow = (key: string) => {
 }
 
 onMounted(() => {
-  loadPackagesFromStorage()
+  initPackages()
   fetchDetails()
-  fetchPrices()
-  fetchEsmStatus()
+})
+
+onUnmounted(() => {
+  cleanupPackages()
 })
 </script>
 

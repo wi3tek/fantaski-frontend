@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import AthletePriceHistoryChart from '@/components/AthletePriceHistoryChart.vue'
 import { API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
@@ -121,6 +122,8 @@ onMounted(async () => {
           </div>
         </div>
       </div>
+
+      <AthletePriceHistoryChart v-if="auth.isPro.value" :fis-code="athlete.fis_code" />
     </div>
   </div>
 </template>

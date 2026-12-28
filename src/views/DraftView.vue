@@ -6,6 +6,7 @@ import { useAuth } from '@/stores/auth'
 import { useNotifications } from '@/stores/notifications'
 import { useI18n } from '@/i18n'
 import { PICKS_COUNT_OPTIONS, SEASON_OPTIONS, useDraftUiHelpers } from '@/utils/draftUi'
+import { getCurrentFisSeason } from '@/utils/season'
 import SkiLoader from '@/components/SkiLoader.vue'
 
 const auth = useAuth()
@@ -44,7 +45,7 @@ const joinCodeInput = ref('')
 const createForm = ref({
   name: '',
   category_code: 'WC',
-  season: '2027',
+  season: getCurrentFisSeason(),
   picks_per_player: 6,
   order_mode: 'CUSTOM',
   scoring_from_date: '',

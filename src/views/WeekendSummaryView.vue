@@ -1,0 +1,2094 @@
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
+import SkiLoader from '@/components/SkiLoader.vue'
+import CountryFlag from '@/components/CountryFlag.vue'
+import { api } from '@/api/client'
+import { useAuth } from '@/stores/auth'
+import { useI18n } from '@/i18n'
+import { useAthletePackages } from '@/composables/useAthletePackages'
+
+interface WeekendCell {
+  session_id: string
+  type: 'jump' | 'total' | 'wc_pts'
+  round?: number | string | null
+  distance?: number | null
+  points?: number | null
+  rank?: number | null
+  status?: string | null
+  speed?: number | null
+  wind?: number | null
+  wind_comp?: number | null
+  gate?: number | string | null
+  gate_comp?: number | null
+}
+
+interface WeekendColumn {
+  key: string
+  label: string
+  group_key: string
+  group_type: 'TRAINING' | 'TRIAL' | 'QUA' | 'COMPETITION' | string
+  group_index: number
+  sub_type: 'jump' | 'total' | 'wc_pts'
+  round_index?: number
+  session_id: string
+  title?: string
+  session_type?: string
+  date?: string
+  time?: string | null
+  hill_size?: number | string | null
+  hill_type?: string | null
+  results_status?: string
+  results_source?: string | null
+  race_url?: string | null
+  weather?: Record<string, any> | null
+}
+
+interface WeekendPendingSession {
+  session_id: string
+  title?: string
+  session_type?: string
+  date?: string
+  time?: string | null
+  results_status?: string
+}
+
+interface WeekendAthlete {
+  key: string
+  fis_code?: number | string | null
+  name: string
+  country?: string
+  cells: Record<string, WeekendCell>
+  weekend_wc_points: number
+  best_total_points?: number | null
+  best_rank?: number | null
+  best_distance?: number | null
+  comp_count: number
+  jump_count: number
+}
+
+interface WeekendSummaryPayload {
+  event_key: string
+  event_id?: string | null
+  place: string
+  country?: string
+  season?: string
+  category_code?: string
+  date_range: { min?: string; max?: string; label?: string }
+  competitions_count: number
+  sessions_count: number
+  columns: WeekendColumn[]
+  pending_sessions?: WeekendPendingSession[]
+  athletes: WeekendAthlete[]
+}
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuth()
+const { t, formatJumpersCount, formatSessionsCount } = useI18n()
+
+const eventKey = computed(() => String(route.params.key || '').trim())
+const categoryParam = computed(() => String(route.query.category || '').trim())
+
+const summary = ref<WeekendSummaryPayload | null>(null)
+const loading = ref(true)
+const errorMessage = ref('')
+
+// Filtry
+const searchQuery = ref('')
+const selectedCountry = ref('')
+const onlySelectedOrSquad = ref(false)
+
+// Sortowanie (domyślnie suma pkt PŚ weekendu malejąco)
+const sortKey = ref<string>('__weekend_wc__')
+const sortDir = ref<'asc' | 'desc'>('desc')
+
+// Popover / Bottom-sheet (i)
+const activePopover = ref<{
+  athlete: WeekendAthlete
+  column: WeekendColumn
+  cell: WeekendCell
+} | null>(null)
+
+// Reużywalna logika składów / ESM (suma punktów z całego weekendu!)
+const athletesList = computed<WeekendAthlete[]>(() => summary.value?.athletes || [])
+const {
+  selectedAthletes,
+  newPackageName,
+  showPackageDrawer,
+  esmStatus,
+  esmSquadScope,
+  isSyncingEsmInline,
+  esmActionMessage,
+  currentSelectionPrice,
+  currentSelectionPoints,
+  bestPackagePoints,
+  hasEsmTeams,
+  allComparisonSquads,
+  getAthletePrice,
+  getAthletePriceByName,
+  calcPackagePrice,
+  getAthletePts,
+  calcPackagePoints,
+  toggleAthlete,
+  isAthleteSelected,
+  clearSelection,
+  saveCurrentPackage,
+  applyPackageToSelection,
+  deletePackage,
+  isEsmStarter,
+  isEsmBench,
+  setEsmSquadScope,
+  syncEsmInline,
+  initPackages,
+  cleanupPackages,
+} = useAthletePackages({
+  results: athletesList,
+  getPointsFromRow: (row: WeekendAthlete) => Number(row?.weekend_wc_points) || 0,
+})
+
+const fetchSummary = async () => {
+  if (!eventKey.value) {
+    errorMessage.value = t('weekend.loadError')
+    loading.value = false
+    return
+  }
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    const qs = categoryParam.value ? `?category=${encodeURIComponent(categoryParam.value)}` : ''
+    summary.value = await api.get<WeekendSummaryPayload>(
+      `/stats/weekend/${encodeURIComponent(eventKey.value)}/summary${qs}`,
+    )
+  } catch (e: any) {
+    errorMessage.value = e?.message || t('weekend.loadError')
+  } finally {
+    loading.value = false
+  }
+}
+
+// Grupowanie kolumn do 2-rzędowego nagłówka tabeli
+interface HeaderGroup {
+  group_key: string
+  group_type: string
+  group_index: number
+  label: string
+  date?: string
+  results_status?: string
+  colspan: number
+  session_id: string
+}
+
+const formatGroupLabel = (col: WeekendColumn): string => {
+  if (col.group_type === 'TRAINING') return t('weekend.groupTraining')
+  if (col.group_type === 'TRIAL') return t('weekend.groupTrial')
+  if (col.group_type === 'QUA') {
+    const sameTypeCount = new Set(
+      (summary.value?.columns || []).filter((c) => c.group_type === 'QUA').map((c) => c.group_key),
+    ).size
+    return sameTypeCount > 1
+      ? t('weekend.groupQualiN', { n: col.group_index })
+      : t('weekend.groupQuali')
+  }
+  if (col.group_type === 'COMPETITION') {
+    return (summary.value?.competitions_count || 0) > 1
+      ? t('weekend.groupCompN', { n: col.group_index })
+      : t('weekend.groupComp')
+  }
+  return col.title || col.group_type
+}
+
+const formatSubColLabel = (col: WeekendColumn): string => {
+  if (col.sub_type === 'total') return t('weekend.colTotal')
+  if (col.sub_type === 'wc_pts') return t('weekend.colWcPts')
+  return col.label
+}
+
+const headerGroups = computed<HeaderGroup[]>(() => {
+  const cols = summary.value?.columns || []
+  const groups: HeaderGroup[] = []
+  for (const col of cols) {
+    // Złącz sąsiednie treningi w jedną grupę wizualną dla zwartości
+    const mergeKey = col.group_type === 'TRAINING' ? 'TRAINING_ALL' : col.group_key
+    const prev = groups[groups.length - 1]
+    if (prev && prev.group_key === mergeKey) {
+      prev.colspan += 1
+    } else {
+      groups.push({
+        group_key: mergeKey,
+        group_type: col.group_type,
+        group_index: col.group_index,
+        label: formatGroupLabel(col),
+        date: col.date,
+        results_status: col.results_status,
+        colspan: 1,
+        session_id: col.session_id,
+      })
+    }
+  }
+  return groups
+})
+
+const availableCountries = computed<string[]>(() => {
+  const set = new Set<string>()
+  for (const a of summary.value?.athletes || []) {
+    if (a.country) set.add(a.country.toUpperCase())
+  }
+  return Array.from(set).sort()
+})
+
+const hasAnySelectionOrEsm = computed(
+  () =>
+    selectedAthletes.value.length > 0 ||
+    Boolean(esmStatus.value?.my_team?.starters?.length) ||
+    Boolean(esmStatus.value?.my_team?.bench?.length),
+)
+
+const isFirstColOfGroup = (idx: number): boolean => {
+  if (idx === 0) return true
+  const cols = summary.value?.columns || []
+  const curr = cols[idx]
+  const prev = cols[idx - 1]
+  if (!curr || !prev) return false
+  if (curr.group_type === 'TRAINING' && prev.group_type === 'TRAINING') return false
+  return curr.group_key !== prev.group_key
+}
+
+const toggleSort = (key: string) => {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === 'desc' ? 'asc' : 'desc'
+  } else {
+    sortKey.value = key
+    sortDir.value = key === '__name__' ? 'asc' : 'desc'
+  }
+}
+
+const getSortIndicator = (key: string): string => {
+  if (sortKey.value !== key) return ''
+  return sortDir.value === 'desc' ? '▼' : '▲'
+}
+
+const getNumericSortVal = (ath: WeekendAthlete, key: string): number | null => {
+  if (key === '__weekend_wc__') return ath.weekend_wc_points
+  const cell = ath.cells[key]
+  if (!cell) return null
+  if (cell.type === 'jump') {
+    if (typeof cell.points === 'number') return cell.points
+    if (typeof cell.distance === 'number') return cell.distance
+    return null
+  }
+  return typeof cell.points === 'number' ? cell.points : null
+}
+
+const filteredAndSortedAthletes = computed<WeekendAthlete[]>(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const cFilter = selectedCountry.value.trim().toUpperCase()
+  const list = (summary.value?.athletes || []).filter((ath) => {
+    if (q) {
+      const hay = `${ath.name} ${ath.country || ''} ${ath.fis_code || ''}`.toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    if (cFilter && String(ath.country || '').toUpperCase() !== cFilter) return false
+    if (onlySelectedOrSquad.value) {
+      const match = isAthleteSelected(ath.name) || isEsmStarter(ath) || isEsmBench(ath)
+      if (!match) return false
+    }
+    return true
+  })
+
+  const key = sortKey.value
+  const dir = sortDir.value === 'asc' ? 1 : -1
+
+  return [...list].sort((a, b) => {
+    if (key === '__name__') {
+      return a.name.localeCompare(b.name) * dir
+    }
+    const va = getNumericSortVal(a, key)
+    const vb = getNumericSortVal(b, key)
+    if (va === null && vb === null) {
+      return (b.weekend_wc_points - a.weekend_wc_points) || a.name.localeCompare(b.name)
+    }
+    if (va === null) return 1
+    if (vb === null) return -1
+    if (va !== vb) return (va - vb) * dir
+
+    // Tie-breaker: default weekend WC points -> best rank -> name
+    if (a.weekend_wc_points !== b.weekend_wc_points) {
+      return b.weekend_wc_points - a.weekend_wc_points
+    }
+    return a.name.localeCompare(b.name)
+  })
+})
+
+const hasCompColumns = computed(() => (summary.value?.competitions_count || 0) > 0)
+
+const formatDist = (val?: number | null): string => {
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return ''
+  return `${Number(val).toFixed(1)} m`
+}
+
+const formatPts = (val?: number | null): string => {
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return ''
+  return Number(val).toFixed(1)
+}
+
+const formatSigned = (val?: number | null, unit = ''): string => {
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return ''
+  const num = Number(val)
+  const sign = num > 0 ? '+' : ''
+  return `${sign}${num.toFixed(1)}${unit ? ` ${unit}` : ''}`
+}
+
+const formatWcPts = (val?: number | null): string => {
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—'
+  const n = Number(val)
+  return n === 0 ? '0' : Number.isInteger(n) ? String(n) : n.toFixed(1)
+}
+
+const isNonScoringStatus = (status?: string | null): boolean => {
+  const s = String(status || '').trim().toUpperCase()
+  return Boolean(s && !['CLASSIFIED', 'OK', 'FIN', 'Q', 'QUALIFIED'].includes(s))
+}
+
+const openCellPopover = (athlete: WeekendAthlete, column: WeekendColumn, cell: WeekendCell) => {
+  activePopover.value = { athlete, column, cell }
+}
+
+const closeCellPopover = () => {
+  activePopover.value = null
+}
+
+const handleKeyDown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && activePopover.value) {
+    closeCellPopover()
+  }
+}
+
+const popoverHasTelemetry = computed(() => {
+  const c = activePopover.value?.cell
+  if (!c) return false
+  return (
+    c.speed !== undefined && c.speed !== null ||
+    c.wind !== undefined && c.wind !== null ||
+    c.wind_comp !== undefined && c.wind_comp !== null ||
+    c.gate !== undefined && c.gate !== null && String(c.gate).trim() !== '' ||
+    c.gate_comp !== undefined && c.gate_comp !== null
+  )
+})
+
+const popoverWeatherEntries = computed<Array<{ label: string; value: string }>>(() => {
+  const w = activePopover.value?.column?.weather
+  if (!w || typeof w !== 'object') return []
+  const entries: Array<{ label: string; value: string }> = []
+  const tempVal = w.temp ?? w.temperature ?? w.air_temp ?? w.temp_air
+  if (tempVal !== undefined && tempVal !== null && String(tempVal).trim() !== '') {
+    entries.push({ label: t('weekend.weatherTemp'), value: `${tempVal}°C` })
+  }
+  const snowTempVal = w.snow_temp ?? w.temp_snow
+  if (snowTempVal !== undefined && snowTempVal !== null && String(snowTempVal).trim() !== '') {
+    entries.push({ label: t('weekend.weatherSnowTemp'), value: `${snowTempVal}°C` })
+  }
+  const windVal = w.wind ?? w.wind_speed ?? w.wind_avg
+  if (windVal !== undefined && windVal !== null && String(windVal).trim() !== '') {
+    entries.push({ label: t('weekend.weatherWind'), value: `${windVal} m/s` })
+  }
+  const humVal = w.humidity
+  if (humVal !== undefined && humVal !== null && String(humVal).trim() !== '') {
+    entries.push({ label: t('weekend.weatherHumidity'), value: `${humVal}%` })
+  }
+  const condVal = w.condition ?? w.weather ?? w.description
+  if (condVal !== undefined && condVal !== null && String(condVal).trim() !== '') {
+    entries.push({ label: t('weekend.weatherCond'), value: String(condVal) })
+  }
+  return entries
+})
+
+const formatShortDate = (d?: string | null): string => {
+  if (!d || d.length < 10) return d || ''
+  return `${d.slice(8, 10)}.${d.slice(5, 7)}`
+}
+
+const seasonDisplayLabel = computed(() => {
+  const s = summary.value?.season
+  if (!s) return ''
+  const num = Number(s)
+  if (Number.isFinite(num) && num > 1900) return `${num - 1}/${num}`
+  return s
+})
+
+watch([eventKey, categoryParam], () => {
+  sortKey.value = '__weekend_wc__'
+  sortDir.value = 'desc'
+  fetchSummary()
+})
+
+onMounted(() => {
+  initPackages()
+  fetchSummary()
+  window.addEventListener('keydown', handleKeyDown)
+})
+
+onUnmounted(() => {
+  cleanupPackages()
+  window.removeEventListener('keydown', handleKeyDown)
+})
+</script>
+
+<template>
+  <div class="weekend-page">
+    <SkiLoader v-if="loading">{{ t('weekend.loading') }}</SkiLoader>
+
+    <div v-else-if="errorMessage" class="state-card error">
+      <p class="error-msg">⚠️ {{ errorMessage }}</p>
+      <div class="state-actions">
+        <button type="button" class="btn-secondary" @click="router.push('/sessions')">
+          {{ t('common.backLong') }}
+        </button>
+        <button type="button" class="btn-primary" @click="fetchSummary">
+          {{ t('common.retry') }}
+        </button>
+      </div>
+    </div>
+
+    <template v-else-if="summary">
+      <!-- HEADER WEEKENDU -->
+      <div class="ws-header">
+        <div class="ws-header-left">
+          <button type="button" class="btn-back" @click="router.push('/sessions')">
+            {{ t('common.back') }}
+          </button>
+          <div class="ws-title-block">
+            <div class="ws-place-row">
+              <h2>{{ summary.place }}</h2>
+              <CountryFlag v-if="summary.country" :code="summary.country" size="md" :show-code="true" />
+              <span v-if="summary.category_code" class="cat-badge">{{ summary.category_code }}</span>
+              <span v-if="seasonDisplayLabel" class="season-badge">{{ seasonDisplayLabel }}</span>
+            </div>
+            <div class="ws-meta-line">
+              <span v-if="summary.date_range?.label">📅 {{ summary.date_range.label }}</span>
+              <span class="meta-dot">•</span>
+              <span>{{ formatSessionsCount(summary.sessions_count) }}</span>
+              <span class="meta-dot">•</span>
+              <span>{{ formatJumpersCount(summary.athletes.length) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NADCHODZĄCE / ODWOŁANE SESJE BEZ WYNIKÓW -->
+      <div v-if="summary.pending_sessions && summary.pending_sessions.length > 0" class="pending-strip">
+        <span class="pending-strip-label">{{ t('weekend.otherSessionsLabel') }}</span>
+        <RouterLink
+          v-for="ps in summary.pending_sessions"
+          :key="ps.session_id"
+          :to="`/sessions/${ps.session_id}`"
+          class="pending-pill"
+          :class="(ps.results_status || '').toLowerCase()"
+        >
+          <span>{{ formatShortDate(ps.date) }}</span>
+          <span v-if="ps.time">{{ ps.time }}</span>
+          <strong>{{ ps.title || ps.session_type }}</strong>
+          <span v-if="ps.results_status === 'CANCELLED'">✕</span>
+          <span v-else>⏳</span>
+        </RouterLink>
+      </div>
+
+      <!-- PASEK SKŁADÓW / ESM (REUŻYTY useAthletePackages) -->
+      <div class="pkg-toolbar">
+        <div class="pkg-toolbar-top">
+          <div class="pkg-stats">
+            <span class="pkg-title">⚖️ {{ t('weekend.squadBarTitle') }}</span>
+            <span class="pkg-sel-chip">
+              {{ formatJumpersCount(selectedAthletes.length) }} / 8
+            </span>
+            <span v-if="selectedAthletes.length > 0 && hasCompColumns" class="pkg-sum-chip pts">
+              {{ t('weekend.squadWeekendPts') }}: <strong>{{ currentSelectionPoints.toFixed(1) }}</strong>
+            </span>
+            <span v-if="currentSelectionPrice > 0" class="pkg-sum-chip price">
+              💰 {{ currentSelectionPrice.toFixed(1) }}
+            </span>
+            <span v-if="selectedAthletes.length === 0" class="pkg-hint">
+              {{ t('weekend.squadHint') }}
+            </span>
+          </div>
+
+          <div class="pkg-actions">
+            <button
+              v-if="allComparisonSquads.length > 0 || hasEsmTeams"
+              type="button"
+              class="btn-compare"
+              :class="{ active: showPackageDrawer }"
+              @click="showPackageDrawer = !showPackageDrawer"
+            >
+              {{ t('sessionDetail.compareBtn', { count: allComparisonSquads.length }) }}
+            </button>
+            <button
+              v-if="selectedAthletes.length > 0"
+              type="button"
+              class="btn-ghost-sm"
+              @click="clearSelection"
+            >
+              ✕ {{ t('common.clear') }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="selectedAthletes.length > 0" class="pkg-selected-row">
+          <span
+            v-for="name in selectedAthletes"
+            :key="name"
+            class="sel-pill"
+          >
+            {{ name }}
+            <small v-if="hasCompColumns" class="sel-pill-pts">({{ getAthletePts(name) }})</small>
+            <button
+              type="button"
+              class="sel-pill-x"
+              :title="t('sessionDetail.removeFromSquad')"
+              @click="toggleAthlete(name)"
+            >
+              ×
+            </button>
+          </span>
+
+          <div v-if="auth.isPro.value" class="pkg-save-inline">
+            <input
+              v-model="newPackageName"
+              type="text"
+              class="pkg-name-input"
+              :placeholder="t('sessionDetail.squadNamePh')"
+              @keyup.enter="saveCurrentPackage"
+            />
+            <button type="button" class="btn-save-pkg" @click="saveCurrentPackage">
+              {{ t('sessionDetail.saveAsSquad') }}
+            </button>
+          </div>
+        </div>
+
+        <!-- DRAWER PORÓWNANIA SKŁADÓW NA CAŁY WEEKEND -->
+        <div v-if="showPackageDrawer" class="pkg-drawer">
+          <div class="drawer-head">
+            <div>
+              <strong>{{ t('weekend.drawerTitle', { place: summary.place }) }}</strong>
+              <p class="drawer-sub">{{ t('weekend.drawerSub') }}</p>
+            </div>
+            <div class="drawer-controls">
+              <div v-if="hasEsmTeams" class="scope-switch" :title="t('sessionDetail.scopeTitle')">
+                <button
+                  type="button"
+                  :class="{ active: esmSquadScope === 'starters' }"
+                  @click="setEsmSquadScope('starters')"
+                >
+                  {{ t('sessionDetail.starters4') }}
+                </button>
+                <button
+                  type="button"
+                  :class="{ active: esmSquadScope === 'all' }"
+                  @click="setEsmSquadScope('all')"
+                >
+                  {{ t('sessionDetail.all8') }}
+                </button>
+              </div>
+              <button
+                v-if="hasEsmTeams"
+                type="button"
+                class="btn-ghost-sm"
+                :disabled="isSyncingEsmInline"
+                @click="syncEsmInline"
+              >
+                {{ isSyncingEsmInline ? t('common.refreshing') : t('sessionDetail.refreshEsm') }}
+              </button>
+              <button type="button" class="btn-ghost-sm" @click="showPackageDrawer = false">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <p v-if="esmActionMessage" class="esm-msg">{{ esmActionMessage }}</p>
+
+          <div v-if="allComparisonSquads.length > 0" class="squads-grid">
+            <div
+              v-for="card in allComparisonSquads"
+              :key="card.id"
+              class="squad-card"
+              :class="{ leader: hasCompColumns && bestPackagePoints > 0 && calcPackagePoints(card.athletes) === bestPackagePoints }"
+            >
+              <div class="sq-top">
+                <div class="sq-name-wrap">
+                  <span class="sq-badge">{{ card.badge }}</span>
+                  <strong>{{ card.name }}</strong>
+                </div>
+                <span class="sq-pts">
+                  {{ calcPackagePoints(card.athletes).toFixed(1) }} {{ t('common.pts') }}
+                </span>
+              </div>
+              <div class="sq-meta">
+                <span>{{ formatJumpersCount(card.athletes.length) }}</span>
+                <span v-if="calcPackagePrice(card.athletes) > 0">
+                  • 💰 {{ calcPackagePrice(card.athletes).toFixed(1) }}
+                </span>
+              </div>
+              <div class="sq-athletes">
+                <span v-for="an in card.athletes" :key="an" class="sq-ath-tag">
+                  {{ an }}
+                  <small v-if="hasCompColumns">({{ getAthletePts(an) }})</small>
+                  <small v-if="getAthletePriceByName(an) != null" class="sq-price">
+                    ${{ Number(getAthletePriceByName(an)).toFixed(1) }}
+                  </small>
+                </span>
+              </div>
+              <div class="sq-actions">
+                <button
+                  type="button"
+                  class="btn-sq-apply"
+                  @click="applyPackageToSelection(card.athletes)"
+                >
+                  {{ t('sessionDetail.showInTable') }}
+                </button>
+                <button
+                  v-if="card.removable"
+                  type="button"
+                  class="btn-sq-del"
+                  :title="t('sessionDetail.delSquadTitle')"
+                  @click="deletePackage(card.id)"
+                >
+                  🗑️
+                </button>
+              </div>
+            </div>
+          </div>
+          <p v-else class="drawer-empty">{{ t('weekend.noSquadsYet') }}</p>
+        </div>
+      </div>
+
+      <!-- FILTRY TABELI -->
+      <div class="filters-bar">
+        <input
+          v-model="searchQuery"
+          type="search"
+          class="filter-search"
+          :placeholder="t('weekend.searchPh')"
+        />
+        <select v-model="selectedCountry" class="filter-select">
+          <option value="">{{ t('weekend.allCountries') }}</option>
+          <option v-for="code in availableCountries" :key="code" :value="code">
+            {{ code }}
+          </option>
+        </select>
+        <button
+          type="button"
+          class="btn-toggle-squad"
+          :class="{ active: onlySelectedOrSquad }"
+          @click="onlySelectedOrSquad = !onlySelectedOrSquad"
+        >
+          {{ onlySelectedOrSquad ? '✓ ' : '' }}{{ t('weekend.onlySelectedToggle') }}
+        </button>
+        <span class="filter-counter">
+          {{ t('common.showingCount', { shown: filteredAndSortedAthletes.length, total: summary.athletes.length }) }}
+        </span>
+      </div>
+
+      <p v-if="summary.columns.length > 0" class="scroll-hint">
+        ↔️ {{ t('weekend.scrollHint') }}
+      </p>
+
+      <!-- BRAK KOLUMN Z WYNIKAMI -->
+      <div v-if="summary.columns.length === 0" class="state-card">
+        <p>{{ t('weekend.noResultsYet') }}</p>
+      </div>
+
+      <!-- BRAK ZAWODNIKÓW PO FILTRACH -->
+      <div v-else-if="filteredAndSortedAthletes.length === 0" class="state-card">
+        <p>
+          {{ onlySelectedOrSquad && !hasAnySelectionOrEsm ? t('weekend.emptySquadFilter') : t('weekend.emptyAfterFilters') }}
+        </p>
+        <button
+          type="button"
+          class="btn-secondary"
+          @click="searchQuery = ''; selectedCountry = ''; onlySelectedOrSquad = false"
+        >
+          {{ t('common.clearFilters') }}
+        </button>
+      </div>
+
+      <!-- ZBIORCZA TABELA WEEKENDOWA -->
+      <div v-else class="table-scroll-wrap">
+        <table class="weekend-table">
+          <thead>
+            <!-- RZĄD 1: GRUPY SESJI -->
+            <tr class="hdr-group-row">
+              <th
+                rowspan="2"
+                class="sticky-col th-athlete sortable"
+                :class="{ sorted: sortKey === '__name__' }"
+                @click="toggleSort('__name__')"
+              >
+                <div class="th-athlete-inner">
+                  <span>{{ t('weekend.thAthlete') }}</span>
+                  <span class="sort-ind">{{ getSortIndicator('__name__') }}</span>
+                </div>
+              </th>
+              <th
+                v-for="grp in headerGroups"
+                :key="grp.group_key"
+                :colspan="grp.colspan"
+                class="th-group group-divider-left"
+                :class="`grp-${grp.group_type.toLowerCase()}`"
+              >
+                <div class="grp-head-inner">
+                  <span>{{ grp.label }}</span>
+                  <small v-if="grp.date && grp.group_type !== 'TRAINING'" class="grp-date">
+                    {{ formatShortDate(grp.date) }}
+                  </small>
+                  <span
+                    v-if="grp.results_status === 'PROVISIONAL'"
+                    class="grp-prov-dot"
+                    :title="t('sessions.resultsStatusProvisionalHint')"
+                  >
+                    🕒
+                  </span>
+                </div>
+              </th>
+              <th
+                v-if="hasCompColumns"
+                rowspan="2"
+                class="th-weekend-sum group-divider-left sortable"
+                :class="{ sorted: sortKey === '__weekend_wc__' }"
+                @click="toggleSort('__weekend_wc__')"
+              >
+                <div class="th-sum-inner">
+                  <span>{{ t('weekend.thWeekendSum') }}</span>
+                  <span class="sort-ind">{{ getSortIndicator('__weekend_wc__') }}</span>
+                </div>
+              </th>
+            </tr>
+
+            <!-- RZĄD 2: POSZCZEGÓLNE SERIE / KOLUMNY -->
+            <tr class="hdr-sub-row">
+              <th
+                v-for="(col, cIdx) in summary.columns"
+                :key="col.key"
+                class="th-sub sortable"
+                :class="[
+                  `sub-${col.sub_type}`,
+                  {
+                    'group-divider-left': isFirstColOfGroup(cIdx),
+                    sorted: sortKey === col.key,
+                  },
+                ]"
+                @click="toggleSort(col.key)"
+              >
+                <div class="th-sub-inner">
+                  <span>{{ formatSubColLabel(col) }}</span>
+                  <span class="sort-ind">{{ getSortIndicator(col.key) }}</span>
+                </div>
+              </th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr
+              v-for="ath in filteredAndSortedAthletes"
+              :key="ath.key"
+              :class="{
+                'row-selected': isAthleteSelected(ath.name),
+                'row-esm-starter': isEsmStarter(ath),
+                'row-esm-bench': isEsmBench(ath),
+              }"
+            >
+              <!-- STICKY PIERWSZA KOLUMNA -->
+              <td class="sticky-col td-athlete" @click="toggleAthlete(ath.name)">
+                <div class="ath-cell-wrap">
+                  <span
+                    class="ath-check"
+                    :class="{ checked: isAthleteSelected(ath.name) }"
+                    aria-hidden="true"
+                  >
+                    {{ isAthleteSelected(ath.name) ? '✓' : '+' }}
+                  </span>
+                  <div class="ath-info">
+                    <div class="ath-name-line">
+                      <span class="ath-name">{{ ath.name }}</span>
+                      <span v-if="isEsmStarter(ath)" class="esm-mini starter" :title="t('weekend.esmStarterHint')">S</span>
+                      <span v-else-if="isEsmBench(ath)" class="esm-mini bench" :title="t('weekend.esmBenchHint')">B</span>
+                    </div>
+                    <div class="ath-sub-line">
+                      <CountryFlag v-if="ath.country" :code="ath.country" size="sm" />
+                      <span v-if="ath.country" class="ath-country">{{ ath.country }}</span>
+                      <span v-if="getAthletePrice(ath) != null" class="ath-price">
+                        {{ Number(getAthletePrice(ath)).toFixed(1) }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </td>
+
+              <!-- KOMÓRKI SERII / KONKURSÓW -->
+              <td
+                v-for="(col, cIdx) in summary.columns"
+                :key="`${ath.key}_${col.key}`"
+                class="td-data"
+                :class="[
+                  `cell-${col.sub_type}`,
+                  {
+                    'group-divider-left': isFirstColOfGroup(cIdx),
+                    'cell-podium': ath.cells[col.key]?.rank != null && (ath.cells[col.key]?.rank ?? 99) <= 3,
+                  },
+                ]"
+              >
+                <template v-if="ath.cells[col.key]">
+                  <!-- KOMÓRKA SKOKU (T1..Tn, Trial, QUA, S1, S2) -->
+                  <div v-if="col.sub_type === 'jump'" class="jump-cell">
+                    <div class="jump-vals">
+                      <template v-if="ath.cells[col.key]?.distance != null || ath.cells[col.key]?.points != null">
+                        <span v-if="ath.cells[col.key]?.distance != null" class="j-dist">
+                          {{ formatDist(ath.cells[col.key]?.distance) }}
+                        </span>
+                        <span v-if="ath.cells[col.key]?.points != null" class="j-pts">
+                          {{ formatPts(ath.cells[col.key]?.points) }}
+                        </span>
+                        <span
+                          v-if="isNonScoringStatus(ath.cells[col.key]?.status)"
+                          class="j-status-pill"
+                        >
+                          {{ ath.cells[col.key]?.status }}
+                        </span>
+                      </template>
+                      <span v-else-if="ath.cells[col.key]?.status" class="j-status-pill">
+                        {{ ath.cells[col.key]?.status }}
+                      </span>
+                      <span v-else class="j-empty">—</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="cell-info-btn"
+                      :aria-label="t('weekend.openJumpInfo')"
+                      :title="t('weekend.openJumpInfo')"
+                      @click.stop="openCellPopover(ath, col, ath.cells[col.key]!)"
+                    >
+                      i
+                    </button>
+                  </div>
+
+                  <!-- KOMÓRKA SUMY KONKURSU -->
+                  <div v-else-if="col.sub_type === 'total'" class="total-cell">
+                    <span v-if="ath.cells[col.key]?.points != null" class="t-pts">
+                      {{ formatPts(ath.cells[col.key]?.points) }}
+                    </span>
+                    <span v-else-if="ath.cells[col.key]?.status" class="j-status-pill">
+                      {{ ath.cells[col.key]?.status }}
+                    </span>
+                    <span v-else class="j-empty">—</span>
+                    <small v-if="ath.cells[col.key]?.rank != null && (ath.cells[col.key]?.rank ?? 0) > 0" class="t-rank">
+                      #{{ ath.cells[col.key]?.rank }}
+                    </small>
+                  </div>
+
+                  <!-- KOMÓRKA PKT PŚ -->
+                  <div v-else class="wc-cell">
+                    <strong :class="{ 'wc-zero': !(ath.cells[col.key]?.points) }">
+                      {{ formatWcPts(ath.cells[col.key]?.points) }}
+                    </strong>
+                  </div>
+                </template>
+                <span v-else class="j-empty">—</span>
+              </td>
+
+              <!-- SUMA PKT PŚ WEEKENDU -->
+              <td v-if="hasCompColumns" class="td-weekend-sum group-divider-left">
+                <strong :class="{ 'wc-zero': !ath.weekend_wc_points }">
+                  {{ formatWcPts(ath.weekend_wc_points) }}
+                </strong>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <!-- POPOVER / MOBILE BOTTOM-SHEET ZE SZCZEGÓŁAMI SKOKU -->
+    <Teleport to="body">
+      <div
+        v-if="activePopover && summary"
+        class="popover-backdrop"
+        role="dialog"
+        aria-modal="true"
+        @click.self="closeCellPopover"
+      >
+        <div class="popover-sheet">
+          <div class="sheet-handle" aria-hidden="true"></div>
+          <div class="sheet-head">
+            <div class="sheet-title-wrap">
+              <div class="sheet-ath-row">
+                <CountryFlag v-if="activePopover.athlete.country" :code="activePopover.athlete.country" size="sm" />
+                <strong>{{ activePopover.athlete.name }}</strong>
+                <span
+                  v-if="isNonScoringStatus(activePopover.cell.status)"
+                  class="j-status-pill"
+                >
+                  {{ activePopover.cell.status }}
+                </span>
+              </div>
+              <p class="sheet-sub">
+                {{ summary.place }}
+                <template v-if="activePopover.column.date"> · {{ activePopover.column.date }}</template>
+                <template v-if="activePopover.column.time"> {{ activePopover.column.time }}</template>
+              </p>
+              <p class="sheet-session-line">
+                <span class="sheet-round-badge">
+                  {{ formatGroupLabel(activePopover.column) }} — {{ formatSubColLabel(activePopover.column) }}
+                </span>
+                <span v-if="activePopover.column.hill_size" class="sheet-hill">
+                  HS {{ activePopover.column.hill_size }}
+                </span>
+              </p>
+            </div>
+            <button
+              type="button"
+              class="sheet-close-btn"
+              :aria-label="t('common.close')"
+              @click="closeCellPopover"
+            >
+              ✕
+            </button>
+          </div>
+
+          <!-- GŁÓWNE LICZBY SKOKU -->
+          <div class="sheet-hero-grid">
+            <div class="hero-metric">
+              <span>{{ t('common.distance') }}</span>
+              <strong>{{ activePopover.cell.distance != null ? formatDist(activePopover.cell.distance) : '—' }}</strong>
+            </div>
+            <div class="hero-metric">
+              <span>{{ t('common.points') }}</span>
+              <strong>{{ activePopover.cell.points != null ? formatPts(activePopover.cell.points) : '—' }}</strong>
+            </div>
+            <div class="hero-metric">
+              <span>{{ t('weekend.rankInRound') }}</span>
+              <strong>{{ activePopover.cell.rank != null && activePopover.cell.rank > 0 ? `#${activePopover.cell.rank}` : '—' }}</strong>
+            </div>
+          </div>
+
+          <!-- OPCJONALNA TELEMETRIA (pokazuj wyłącznie obecne pola) -->
+          <div v-if="popoverHasTelemetry" class="sheet-telemetry-grid">
+            <div v-if="activePopover.cell.speed != null" class="tel-item">
+              <span>{{ t('weekend.speed') }}</span>
+              <strong>{{ Number(activePopover.cell.speed).toFixed(1) }} km/h</strong>
+            </div>
+            <div v-if="activePopover.cell.wind != null || activePopover.cell.wind_comp != null" class="tel-item">
+              <span>{{ t('weekend.wind') }}</span>
+              <strong>
+                <template v-if="activePopover.cell.wind != null">{{ formatSigned(activePopover.cell.wind, 'm/s') }}</template>
+                <small v-if="activePopover.cell.wind_comp != null" class="tel-comp">
+                  ({{ formatSigned(activePopover.cell.wind_comp, t('common.pts')) }})
+                </small>
+              </strong>
+            </div>
+            <div
+              v-if="(activePopover.cell.gate != null && String(activePopover.cell.gate).trim() !== '') || activePopover.cell.gate_comp != null"
+              class="tel-item"
+            >
+              <span>{{ t('weekend.gate') }}</span>
+              <strong>
+                <template v-if="activePopover.cell.gate != null && String(activePopover.cell.gate).trim() !== ''">
+                  {{ activePopover.cell.gate }}
+                </template>
+                <small v-if="activePopover.cell.gate_comp != null" class="tel-comp">
+                  ({{ formatSigned(activePopover.cell.gate_comp, t('common.pts')) }})
+                </small>
+              </strong>
+            </div>
+          </div>
+
+          <!-- OPCJONALNA POGODA SESJI -->
+          <div v-if="popoverWeatherEntries.length > 0" class="sheet-weather">
+            <span class="sheet-section-lbl">🌤️ {{ t('weekend.weatherTitle') }}</span>
+            <div class="weather-chips">
+              <span v-for="w in popoverWeatherEntries" :key="w.label" class="weather-chip">
+                {{ w.label }}: <strong>{{ w.value }}</strong>
+              </span>
+            </div>
+          </div>
+
+          <!-- LINK DO PEŁNEJ SESJI -->
+          <div class="sheet-footer">
+            <RouterLink
+              :to="`/sessions/${activePopover.column.session_id}`"
+              class="btn-open-session"
+              @click="closeCellPopover"
+            >
+              {{ t('weekend.openFullSession') }}
+            </RouterLink>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+  </div>
+</template>
+
+<style scoped>
+.weekend-page {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 20px 22px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ws-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ws-header-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.btn-back {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 7px 12px;
+  font-size: 0.84em;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-back:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+.ws-place-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ws-place-row h2 {
+  margin: 0;
+  font-size: 1.45em;
+  font-weight: 800;
+  color: #0f172a;
+}
+.cat-badge {
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 0.76em;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-family: monospace;
+}
+.season-badge {
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.76em;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+.ws-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: #64748b;
+  font-size: 0.84em;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.meta-dot {
+  color: #cbd5e1;
+}
+
+.pending-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.8em;
+}
+.pending-strip-label {
+  color: #64748b;
+  font-weight: 700;
+}
+.pending-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #dbeafe;
+  color: #1e40af;
+  text-decoration: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.92em;
+}
+.pending-pill.cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* SKŁADY / ESM */
+.pkg-toolbar {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pkg-toolbar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pkg-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pkg-title {
+  font-weight: 800;
+  color: #0f172a;
+  font-size: 0.9em;
+}
+.pkg-sel-chip {
+  background: #e2e8f0;
+  color: #0f172a;
+  font-size: 0.78em;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.pkg-sum-chip {
+  font-size: 0.8em;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.pkg-sum-chip.pts {
+  background: #dcfce7;
+  color: #166534;
+}
+.pkg-sum-chip.price {
+  background: #fef3c7;
+  color: #92400e;
+}
+.pkg-hint {
+  font-size: 0.8em;
+  color: #64748b;
+}
+.pkg-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.btn-compare {
+  background: #0f172a;
+  color: #ffffff;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 12px;
+  font-size: 0.82em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-compare.active {
+  background: #0284c7;
+}
+.btn-ghost-sm {
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 0.78em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-ghost-sm:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.pkg-selected-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.78em;
+  font-weight: 700;
+}
+.sel-pill-pts {
+  opacity: 0.8;
+}
+.sel-pill-x {
+  background: transparent;
+  border: none;
+  color: #0369a1;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 1.05em;
+  line-height: 1;
+}
+.pkg-save-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pkg-name-input {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 0.8em;
+  width: 170px;
+}
+.btn-save-pkg {
+  background: #0284c7;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 0.78em;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pkg-drawer {
+  border-top: 1px solid #cbd5e1;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.drawer-sub {
+  margin: 2px 0 0;
+  font-size: 0.78em;
+  color: #64748b;
+}
+.drawer-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.scope-switch {
+  display: inline-flex;
+  background: #e2e8f0;
+  border-radius: 6px;
+  padding: 2px;
+}
+.scope-switch button {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.75em;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.scope-switch button.active {
+  background: #0f172a;
+  color: #ffffff;
+}
+.esm-msg {
+  margin: 0;
+  font-size: 0.8em;
+  font-weight: 700;
+  color: #0369a1;
+}
+.squads-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.squad-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.squad-card.leader {
+  border-color: #22c55e;
+  background: #f0fdf4;
+}
+.sq-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.sq-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.84em;
+  min-width: 0;
+}
+.sq-badge {
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.72em;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.sq-pts {
+  font-weight: 800;
+  color: #0284c7;
+  font-size: 0.84em;
+  white-space: nowrap;
+}
+.sq-meta {
+  font-size: 0.75em;
+  color: #64748b;
+}
+.sq-athletes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sq-ath-tag {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 0.72em;
+  color: #334155;
+}
+.sq-price {
+  color: #92400e;
+  margin-left: 2px;
+}
+.sq-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.btn-sq-apply {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 0.75em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-sq-del {
+  background: transparent;
+  border: 1px solid #fecaca;
+  border-radius: 5px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.drawer-empty {
+  margin: 0;
+  font-size: 0.82em;
+  color: #64748b;
+}
+
+/* FILTRY */
+.filters-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.filter-search {
+  flex: 1 1 200px;
+  min-width: 160px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 7px 11px;
+  font-size: 0.85em;
+  color: #0f172a;
+}
+.filter-search:focus,
+.filter-select:focus {
+  outline: none;
+  border-color: #0284c7;
+}
+.filter-select {
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-size: 0.85em;
+  color: #0f172a;
+  background: #ffffff;
+}
+.btn-toggle-squad {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 7px;
+  padding: 7px 12px;
+  font-size: 0.82em;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-toggle-squad.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+.filter-counter {
+  margin-left: auto;
+  font-size: 0.8em;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.scroll-hint {
+  margin: -6px 0 -4px;
+  font-size: 0.74em;
+  color: #64748b;
+  display: none;
+}
+
+/* TABELA */
+.table-scroll-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  position: relative;
+}
+.weekend-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+  font-size: 0.82em;
+}
+.weekend-table th,
+.weekend-table td {
+  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #f1f5f9;
+  padding: 6px 8px;
+  vertical-align: middle;
+}
+.weekend-table thead th {
+  background: #f1f5f9;
+  color: #334155;
+  font-weight: 800;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.th-group {
+  font-size: 0.78em;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  text-align: center;
+  padding: 7px 8px;
+}
+.th-group.grp-competition {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+}
+.th-group.grp-qua {
+  background: #ede9fe !important;
+  color: #5b21b6 !important;
+}
+.th-group.grp-trial {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+}
+.grp-head-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.grp-date {
+  font-weight: 600;
+  opacity: 0.8;
+  font-size: 0.9em;
+}
+.th-sub {
+  font-size: 0.76em;
+  text-align: center;
+  background: #f8fafc !important;
+  white-space: nowrap;
+}
+.th-sub.sub-total {
+  background: #f0f9ff !important;
+  color: #0369a1 !important;
+}
+.th-sub.sub-wc_pts {
+  background: #ecfdf5 !important;
+  color: #166534 !important;
+}
+.th-weekend-sum {
+  background: #e0f2fe !important;
+  color: #0c4a6e !important;
+  text-align: center;
+  font-size: 0.78em;
+  min-width: 78px;
+}
+.group-divider-left {
+  border-left: 2px solid #cbd5e1 !important;
+}
+.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.sortable:hover {
+  filter: brightness(0.96);
+}
+.sortable.sorted {
+  box-shadow: inset 0 -2px 0 #0284c7;
+}
+.th-athlete-inner,
+.th-sub-inner,
+.th-sum-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.sort-ind {
+  font-size: 0.85em;
+  color: #0284c7;
+}
+
+/* STICKY FIRST COLUMN */
+.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: #ffffff;
+  box-shadow: 4px 0 10px -4px rgba(15, 23, 42, 0.16);
+  min-width: 195px;
+  max-width: 230px;
+}
+.weekend-table thead .sticky-col {
+  z-index: 4;
+  background: #f1f5f9;
+  text-align: left;
+  padding-left: 12px;
+}
+.td-athlete {
+  cursor: pointer;
+  padding: 6px 10px;
+}
+.row-selected .sticky-col,
+.row-selected td {
+  background: #eff6ff !important;
+}
+.row-selected .sticky-col {
+  box-shadow: inset 3px 0 0 #0284c7, 4px 0 10px -4px rgba(15, 23, 42, 0.16);
+}
+.row-esm-starter:not(.row-selected) .sticky-col {
+  box-shadow: inset 3px 0 0 #16a34a, 4px 0 10px -4px rgba(15, 23, 42, 0.16);
+}
+.row-esm-bench:not(.row-selected) .sticky-col {
+  box-shadow: inset 3px 0 0 #f59e0b, 4px 0 10px -4px rgba(15, 23, 42, 0.16);
+}
+.weekend-table tbody tr:hover td {
+  background: #f8fafc;
+}
+
+.ath-cell-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ath-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.8em;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ath-check.checked {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+.ath-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ath-name-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ath-name {
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.esm-mini {
+  font-size: 0.65em;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.esm-mini.starter {
+  background: #dcfce7;
+  color: #166534;
+}
+.esm-mini.bench {
+  background: #fef3c7;
+  color: #92400e;
+}
+.ath-sub-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82em;
+  color: #64748b;
+}
+.ath-price {
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
+/* KOMÓRKI DANYCH */
+.td-data {
+  text-align: center;
+  min-width: 96px;
+}
+.td-data.cell-total {
+  min-width: 74px;
+  background: #f8fbff;
+}
+.td-data.cell-wc_pts {
+  min-width: 60px;
+  background: #f7fef9;
+}
+.td-data.cell-podium .j-dist,
+.td-data.cell-podium .t-pts {
+  color: #0369a1;
+}
+.jump-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.jump-vals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+  text-align: left;
+}
+.j-dist {
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+.j-pts {
+  font-size: 0.86em;
+  color: #64748b;
+  white-space: nowrap;
+}
+.j-status-pill {
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 0.72em;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.j-empty {
+  color: #cbd5e1;
+}
+.cell-info-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 50%;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0284c7;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.88em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.cell-info-btn:hover {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+.total-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+}
+.t-pts {
+  font-weight: 800;
+  color: #0f172a;
+}
+.t-rank {
+  font-size: 0.82em;
+  color: #64748b;
+  font-weight: 700;
+}
+.wc-cell strong,
+.td-weekend-sum strong {
+  color: #0f172a;
+  font-weight: 800;
+}
+.wc-zero {
+  color: #94a3b8 !important;
+  font-weight: 600 !important;
+}
+.td-weekend-sum {
+  text-align: center;
+  background: #f0f9ff;
+  min-width: 78px;
+  font-size: 1.05em;
+}
+
+/* STANY PUSTE / BŁĘDU */
+.state-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 28px 20px;
+  text-align: center;
+  color: #475569;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.state-card.error {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.error-msg {
+  color: #b91c1c;
+  font-weight: 700;
+  margin: 0;
+}
+.state-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.btn-primary {
+  background: #0284c7;
+  color: #ffffff;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-secondary {
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* POPOVER / MOBILE BOTTOM-SHEET */
+.popover-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.popover-sheet {
+  background: #ffffff;
+  border-radius: 14px;
+  width: 100%;
+  max-width: 440px;
+  padding: 18px 20px;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.sheet-handle {
+  display: none;
+  width: 40px;
+  height: 4px;
+  background: #cbd5e1;
+  border-radius: 999px;
+  margin: -4px auto 2px;
+}
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.sheet-ath-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 1.08em;
+  color: #0f172a;
+}
+.sheet-sub {
+  margin: 4px 0 0;
+  font-size: 0.82em;
+  color: #64748b;
+}
+.sheet-session-line {
+  margin: 6px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sheet-round-badge {
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 0.76em;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.sheet-hill {
+  font-size: 0.76em;
+  color: #475569;
+  font-weight: 700;
+}
+.sheet-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 1em;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.sheet-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.hero-metric {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hero-metric span {
+  font-size: 0.72em;
+  color: #64748b;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.hero-metric strong {
+  font-size: 1.05em;
+  color: #0f172a;
+}
+.sheet-telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.tel-item {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tel-item span {
+  font-size: 0.72em;
+  color: #0369a1;
+  font-weight: 700;
+}
+.tel-item strong {
+  font-size: 0.9em;
+  color: #0f172a;
+}
+.tel-comp {
+  font-weight: 600;
+  color: #475569;
+  margin-left: 3px;
+}
+.sheet-weather {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sheet-section-lbl {
+  font-size: 0.76em;
+  font-weight: 800;
+  color: #475569;
+}
+.weather-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.weather-chip {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.78em;
+  color: #334155;
+}
+.sheet-footer {
+  display: flex;
+  justify-content: stretch;
+}
+.btn-open-session {
+  width: 100%;
+  text-align: center;
+  background: #0284c7;
+  color: #ffffff;
+  text-decoration: none;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.88em;
+}
+.btn-open-session:hover {
+  background: #0369a1;
+}
+
+@media (max-width: 768px) {
+  .weekend-page {
+    padding: 12px;
+    gap: 10px;
+  }
+  .scroll-hint {
+    display: block;
+  }
+  .filter-counter {
+    margin-left: 0;
+    width: 100%;
+  }
+  .sticky-col {
+    min-width: 148px;
+    max-width: 165px;
+  }
+  .td-data {
+    min-width: 92px;
+  }
+  .cell-info-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+  .popover-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .popover-sheet {
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    padding: 12px 16px 24px;
+    animation: sheetSlideUp 0.18s ease-out;
+  }
+  .sheet-handle {
+    display: block;
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+</style>

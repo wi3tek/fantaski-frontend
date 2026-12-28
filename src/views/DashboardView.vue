@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
+import { getCurrentFisSeason } from '@/utils/season'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 
@@ -153,7 +154,7 @@ const todayLabel = computed(() => {
 const nextComp = computed(() => dashboardData.value?.next_competition || { found: false })
 const latestSessions = computed(() => dashboardData.value?.latest_sessions || [])
 const topStandings = computed(() => dashboardData.value?.standings?.top5 || [])
-const standingsSeason = computed(() => dashboardData.value?.standings?.season || '2027')
+const standingsSeason = computed(() => dashboardData.value?.standings?.season || getCurrentFisSeason())
 const standingsTotalEvents = computed(() => dashboardData.value?.standings?.total_events || 0)
 const latestCompId = computed(() => dashboardData.value?.latest_competition_id || null)
 

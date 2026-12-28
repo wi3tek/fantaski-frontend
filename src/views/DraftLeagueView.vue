@@ -7,6 +7,7 @@ import { useNotifications } from '@/stores/notifications'
 import { useFeedback } from '@/composables/useFeedback'
 import { useI18n } from '@/i18n'
 import { PICKS_COUNT_OPTIONS, SEASON_OPTIONS, useDraftUiHelpers } from '@/utils/draftUi'
+import { getCurrentFisSeason } from '@/utils/season'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import DraftProgressChart from '@/components/draft/DraftProgressChart.vue'
@@ -50,7 +51,7 @@ const calendarFilterMode = ref<'all' | 'completed' | 'upcoming'>('all')
 const lobbyForm = ref({
   name: '',
   category_code: 'WC',
-  season: '2027',
+  season: getCurrentFisSeason(),
   picks_per_player: 6,
   order_mode: 'CUSTOM',
   scoring_from_date: '',
@@ -515,7 +516,7 @@ const syncLobbyFormFromLeague = (lg: any) => {
   lobbyForm.value = {
     name: lg.name || '',
     category_code: lg.category_code || 'WC',
-    season: String(lg.season || '2027'),
+    season: String(lg.season || getCurrentFisSeason()),
     picks_per_player: Number(lg.picks_per_player || 6),
     order_mode: lg.order_mode || 'CUSTOM',
     scoring_from_date: lg.scoring_from_date || '',
