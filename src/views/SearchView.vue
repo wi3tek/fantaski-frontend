@@ -508,9 +508,9 @@ onMounted(async () => {
 }
 
 .lite-notice-banner {
-  background: #eff6ff;
-  border: 1px solid #93c5fd;
-  color: #1e40af;
+  background: var(--color-info-soft);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info-text);
   padding: 12px 18px;
   border-radius: 8px;
   font-size: 0.9em;
@@ -530,11 +530,11 @@ onMounted(async () => {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  background: white;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border-subtle);
   border-radius: 10px;
   padding: 6px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--shadow-card);
 }
 
 .results-tab-btn {
@@ -544,7 +544,7 @@ onMounted(async () => {
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: #475569;
+  color: var(--color-text-secondary);
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
@@ -553,24 +553,24 @@ onMounted(async () => {
 }
 
 .results-tab-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
 }
 
 .results-tab-btn.active {
-  background: #0284c7;
+  background: var(--color-primary);
   color: #ffffff;
-  border-color: #0284c7;
+  border-color: var(--color-primary);
   box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
 }
 
 .empty-state-card {
   text-align: center;
   padding: 48px 24px;
-  background: white;
+  background: var(--color-surface);
   border-radius: 12px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-  border: 1px solid #e2e8f0;
+  box-shadow: var(--shadow-card);
+  border-bottom: 1px solid var(--color-border-subtle);
   max-width: 700px;
   margin: 30px auto;
   display: flex;
@@ -585,14 +585,14 @@ onMounted(async () => {
 
 .empty-state-card h3 {
   font-size: 1.3rem;
-  color: #0f172a;
+  color: var(--color-text);
   margin: 0 0 8px 0;
   font-weight: 800;
 }
 
 .empty-desc {
   font-size: 0.92rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   max-width: 500px;
   margin: 0 0 24px 0;
   line-height: 1.5;
@@ -606,7 +606,7 @@ onMounted(async () => {
 }
 
 .btn-preset-action {
-  background: #0284c7;
+  background: var(--color-primary);
   color: white;
   border: none;
   padding: 10px 18px;
@@ -618,13 +618,13 @@ onMounted(async () => {
 }
 
 .btn-preset-action:hover {
-  background: #0369a1;
+  background: var(--color-primary-hover);
 }
 
 .btn-reset-action {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
   padding: 10px 18px;
   border-radius: 8px;
   font-weight: 700;
@@ -634,8 +634,8 @@ onMounted(async () => {
 }
 
 .btn-reset-action:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--color-border);
+  color: var(--color-text);
 }
 
 /* Responsive Layout */

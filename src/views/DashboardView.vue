@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
@@ -7,6 +7,8 @@ import { useI18n } from '@/i18n'
 import { getCurrentFisSeason } from '@/utils/season'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import StatCard from '@/components/StatCard.vue'
 
 interface NextCompetition {
   found: boolean
@@ -26,6 +28,14 @@ interface NextCompetition {
   } | null
 }
 
+interface LiveStatusPayload {
+  enabled: boolean
+  state: 'LIVE' | 'STARTING_SOON' | 'IDLE'
+  pulse_level?: 'strong' | 'soft' | 'none'
+  active_session?: { event_place?: string | null; title?: string | null } | null
+  next_session?: { event_place?: string | null; title?: string | null } | null
+}
+
 interface PodiumEntry {
   rank: number
   fis_code?: string | number | null
@@ -40,6 +50,9 @@ interface RecentSessionItem {
   title: string
   date: string
   time: string
+  event_id?: string | null
+  eventId?: string | null
+  weekend_key?: string | null
   event_place: string
   event_country: string
   category_code: string
@@ -130,7 +143,12 @@ const isLoading = ref(true)
 const dashboardData = ref<DashboardStatsPayload | null>(null)
 const draftLeagues = ref<DraftLeagueSummary[]>([])
 const esmStatus = ref<EsmStatusPayload | null>(null)
+const liveStatus = ref<LiveStatusPayload>({ enabled: false, state: 'IDLE' })
 const statsError = ref<string | null>(null)
+
+// Countdown timer state (cleaned up in onUnmounted)
+const nowMs = ref(Date.now())
+let countdownTimer: ReturnType<typeof setInterval> | null = null
 
 const myUserId = computed(() => String(auth.user.value?.id || ''))
 const firstName = computed(() => {
@@ -158,8 +176,67 @@ const standingsSeason = computed(() => dashboardData.value?.standings?.season ||
 const standingsTotalEvents = computed(() => dashboardData.value?.standings?.total_events || 0)
 const latestCompId = computed(() => dashboardData.value?.latest_competition_id || null)
 
-const sessionTypeLabel = (type?: string) => formatSessionType(type)
+const isLiveNow = computed(() => Boolean(liveStatus.value.enabled && liveStatus.value.state === 'LIVE'))
 
+const primaryCta = computed(() => {
+  if (isLiveNow.value) {
+    return { to: '/live', label: t('dash.ctaLive'), icon: 'radio' as const }
+  }
+  if (auth.isPro.value) {
+    return { to: '/predictions', label: t('dash.ctaPredictions'), icon: 'sparkles' as const }
+  }
+  return { to: '/sessions', label: t('dash.ctaSessions'), icon: 'calendar' as const }
+})
+
+const parseCompStartMs = (dateStr?: string | null, timeStr?: string | null): number | null => {
+  if (!dateStr) return null
+  const cleanDate = String(dateStr).slice(0, 10)
+  const parts = cleanDate.split('-').map(Number)
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null
+  const y = parts[0]
+  const m = parts[1]
+  const d = parts[2]
+  if (y === undefined || m === undefined || d === undefined) return null
+  if (timeStr) {
+    const tMatch = String(timeStr).match(/(\d{1,2}):(\d{2})/)
+    if (tMatch) {
+      return new Date(y, m - 1, d, Number(tMatch[1]), Number(tMatch[2]), 0).getTime()
+    }
+  }
+  return new Date(y, m - 1, d, 12, 0, 0).getTime()
+}
+
+const countdownInfo = computed(() => {
+  if (isLiveNow.value || !nextComp.value.found || !nextComp.value.date) return null
+  const targetMs = parseCompStartMs(nextComp.value.date, nextComp.value.time)
+  if (!targetMs) return null
+  const diff = targetMs - nowMs.value
+  const fourteenDaysMs = 14 * 24 * 60 * 60 * 1000
+  if (diff <= 0 || diff > fourteenDaysMs) return null
+
+  const totalSec = Math.floor(diff / 1000)
+  const days = Math.floor(totalSec / 86400)
+  const hours = Math.floor((totalSec % 86400) / 3600)
+  const minutes = Math.floor((totalSec % 3600) / 60)
+  const seconds = totalSec % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+
+  const hasExactTime = Boolean(nextComp.value.time)
+  return {
+    days,
+    hours: pad(hours),
+    minutes: pad(minutes),
+    seconds: pad(seconds),
+    hasExactTime,
+  }
+})
+
+const getWeekendKey = (s: RecentSessionItem): string | null => {
+  const key = s.weekend_key || s.event_id || s.eventId
+  return key ? String(key) : null
+}
+
+const sessionTypeLabel = (type?: string) => formatSessionType(type)
 const hillTypeLabel = (type?: string) => (type ? formatHillType(type) : '')
 
 const formatSeasonLabel = (season?: string) => {
@@ -202,7 +279,7 @@ const draftActionAlerts = computed(() => {
     leagueId: string
     leagueName: string
     kind: 'turn' | 'invite' | 'launch'
-    badge: string
+    icon: 'clock' | 'users' | 'sparkles'
     message: string
     ctaLabel: string
   }> = []
@@ -214,7 +291,7 @@ const draftActionAlerts = computed(() => {
         leagueId: lg.id,
         leagueName: lg.name,
         kind: 'turn',
-        badge: '🔥',
+        icon: 'clock',
         message: t('dash.alertTurnMsg', { name: lg.name, round: lg.current_round || 1 }),
         ctaLabel: t('dash.alertTurnCta'),
       })
@@ -223,7 +300,7 @@ const draftActionAlerts = computed(() => {
         leagueId: lg.id,
         leagueName: lg.name,
         kind: 'invite',
-        badge: '📩',
+        icon: 'users',
         message: t('dash.alertInviteMsg', { name: lg.name, cat: lg.category_code || 'WC' }),
         ctaLabel: t('dash.alertInviteCta'),
       })
@@ -232,7 +309,7 @@ const draftActionAlerts = computed(() => {
         leagueId: lg.id,
         leagueName: lg.name,
         kind: 'launch',
-        badge: '🚀',
+        icon: 'sparkles',
         message: t('dash.alertStartMsg', { name: lg.name }),
         ctaLabel: t('dash.alertStartCta'),
       })
@@ -309,10 +386,11 @@ const loadDashboard = async () => {
   isLoading.value = true
   statsError.value = null
 
-  const [statsRes, draftRes, esmRes] = await Promise.allSettled([
+  const [statsRes, draftRes, esmRes, liveRes] = await Promise.allSettled([
     api.get<DashboardStatsPayload>('/stats/dashboard'),
     api.get<{ leagues?: DraftLeagueSummary[] }>('/draft/leagues'),
     api.get<EsmStatusPayload>('/esm/status'),
+    api.get<LiveStatusPayload>('/stats/live-status'),
   ])
 
   if (statsRes.status === 'fulfilled') {
@@ -330,10 +408,32 @@ const loadDashboard = async () => {
     esmStatus.value = esmRes.value
   }
 
+  if (liveRes.status === 'fulfilled' && liveRes.value) {
+    liveStatus.value = {
+      enabled: Boolean(liveRes.value.enabled),
+      state: liveRes.value.state || 'IDLE',
+      pulse_level: liveRes.value.pulse_level || 'none',
+      active_session: liveRes.value.active_session || null,
+      next_session: liveRes.value.next_session || null,
+    }
+  }
+
   isLoading.value = false
 }
 
-onMounted(loadDashboard)
+onMounted(() => {
+  loadDashboard()
+  countdownTimer = setInterval(() => {
+    nowMs.value = Date.now()
+  }, 1000)
+})
+
+onUnmounted(() => {
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
+})
 </script>
 
 <template>
@@ -345,91 +445,277 @@ onMounted(loadDashboard)
       <header class="dash-welcome">
         <div class="dash-welcome-copy">
           <span v-if="todayLabel" class="dash-date-eyebrow">{{ todayLabel }}</span>
-          <h1>{{ t('dash.greeting') }}, {{ firstName }}! 🎿</h1>
+          <h1>{{ t('dash.greeting') }}, {{ firstName }}</h1>
           <p class="dash-subtitle">{{ t('dash.subtitle') }}</p>
         </div>
         <div class="dash-quick-links">
-          <RouterLink to="/athletes" class="quick-chip">{{ t('nav.athletes') }}</RouterLink>
-          <RouterLink to="/stats" class="quick-chip">📊 {{ t('dash.statsChip') }}</RouterLink>
-          <RouterLink v-if="auth.isPro.value" to="/predictions" class="quick-chip quick-chip-pro">
-            {{ t('nav.predictions') }}
+          <RouterLink to="/athletes" class="quick-chip">
+            <AppIcon name="users" :size="15" />
+            <span>{{ t('nav.athletes') }}</span>
+          </RouterLink>
+          <RouterLink to="/stats" class="quick-chip">
+            <AppIcon name="bar-chart" :size="15" />
+            <span>{{ t('dash.statsChip') }}</span>
+          </RouterLink>
+          <RouterLink to="/standings" class="quick-chip">
+            <AppIcon name="trophy" :size="15" />
+            <span>{{ t('nav.standings') }}</span>
           </RouterLink>
         </div>
       </header>
 
-      <div v-if="statsError" class="card dash-error-banner">
-        <span>⚠️ {{ statsError }}</span>
-        <button type="button" class="btn-retry-sm" @click="loadDashboard">{{ t('common.refresh') }}</button>
+      <div v-if="statsError" class="dash-error-banner">
+        <span class="error-copy">
+          <AppIcon name="info" :size="16" />
+          <span>{{ statsError }}</span>
+        </span>
+        <button type="button" class="btn-retry-sm" @click="loadDashboard">
+          <AppIcon name="refresh" :size="14" />
+          <span>{{ t('common.refresh') }}</span>
+        </button>
       </div>
 
-      <!-- 1. NAJBLIŻSZE ZAWODY -->
-      <section class="dash-panel next-comp-panel" :aria-label="t('dash.ariaNextComp')">
-        <div class="panel-top-row">
-          <span class="eyebrow-pill">{{ t('dash.nextCompEyebrow') }}</span>
-          <span v-if="nextComp.found && nextComp.hill_size" class="hs-pill">
-            HS {{ nextComp.hill_size }}
-            <template v-if="hillTypeLabel(nextComp.hill_type)"> · {{ hillTypeLabel(nextComp.hill_type) }}</template>
+      <!-- 1. JEDYNA CIEMNA KARTA HERO „MATCHDAY” -->
+      <section class="matchday-hero" :aria-label="t('dash.ariaNextComp')">
+        <div class="hero-top-row">
+          <div class="hero-badges">
+            <span v-if="isLiveNow" class="hero-live-pill">
+              <span class="live-dot" aria-hidden="true"></span>
+              {{ t('dash.liveNow') }}
+            </span>
+            <span v-else class="hero-eyebrow">{{ t('dash.nextCompEyebrow') }}</span>
+          </div>
+
+          <span v-if="nextComp.found && nextComp.hill_size" class="hero-hill-pill tabular-nums">
+            <AppIcon name="mountain" :size="14" />
+            <span>
+              HS {{ nextComp.hill_size }}
+              <template v-if="hillTypeLabel(nextComp.hill_type)"> · {{ hillTypeLabel(nextComp.hill_type) }}</template>
+            </span>
           </span>
         </div>
 
-        <div v-if="nextComp.found" class="next-comp-body">
-          <div class="next-comp-main">
-            <div class="next-comp-place-row">
+        <div v-if="nextComp.found" class="hero-grid">
+          <div class="hero-main">
+            <div class="hero-place-row">
               <CountryFlag :code="nextComp.country_code || nextComp.country" size="lg" />
-              <div>
-                <h2 class="next-comp-title">{{ nextComp.place }}</h2>
-                <p class="next-comp-sub">
+              <div class="hero-place-copy">
+                <h2 class="hero-title">{{ nextComp.place }}</h2>
+                <p class="hero-sub">
                   {{ nextComp.session_title || t('dash.mainComp') }}
-                  <span v-if="nextComp.competition_type"> ({{ nextComp.competition_type }})</span>
+                  <span v-if="nextComp.competition_type"> · {{ nextComp.competition_type }}</span>
                 </p>
               </div>
             </div>
 
-            <div class="next-comp-schedule">
-              <div class="schedule-chip">
-                <span class="schedule-label">{{ t('dash.mainComp') }}</span>
-                <strong class="schedule-val">
-                  {{ formatShortDate(nextComp.date) }}
-                  <span v-if="nextComp.time"> · {{ nextComp.time }}</span>
-                </strong>
-              </div>
-              <div v-if="nextComp.qualification?.date" class="schedule-chip schedule-chip-muted">
-                <span class="schedule-label">{{ t('dash.qualifications') }}</span>
-                <strong class="schedule-val">
-                  {{ formatShortDate(nextComp.qualification.date) }}
-                  <span v-if="nextComp.qualification.time"> · {{ nextComp.qualification.time }}</span>
-                </strong>
-              </div>
+            <div class="hero-datetime tabular-nums">
+              <AppIcon name="calendar" :size="18" />
+              <span class="hero-date-val">{{ formatShortDate(nextComp.date) }}</span>
+              <span v-if="nextComp.time" class="hero-time-val">{{ nextComp.time }}</span>
+            </div>
+
+            <div v-if="nextComp.qualification?.date" class="hero-qual-row tabular-nums">
+              <AppIcon name="clock" :size="14" />
+              <span class="hero-qual-label">{{ t('dash.qualifications') }}:</span>
+              <span class="hero-qual-val">
+                {{ formatShortDate(nextComp.qualification.date) }}
+                <template v-if="nextComp.qualification.time"> · {{ nextComp.qualification.time }}</template>
+              </span>
             </div>
           </div>
 
-          <div class="next-comp-actions">
-            <RouterLink v-if="auth.isPro.value" to="/predictions" class="btn-dash-primary">
-              {{ t('dash.ctaPredictions') }}
-            </RouterLink>
-            <RouterLink v-else to="/profile?tab=plan" class="btn-dash-pro-teaser">
-              {{ t('dash.ctaProTeaser') }}
-            </RouterLink>
-            <RouterLink to="/sessions?tab=calendar" class="btn-dash-secondary">
-              {{ t('dash.ctaCalendar') }}
-            </RouterLink>
+          <div class="hero-side">
+            <div v-if="countdownInfo" class="hero-countdown" role="timer" :aria-label="t('dash.countdownLabel')">
+              <span class="countdown-eyebrow">{{ t('dash.countdownLabel') }}</span>
+              <div class="countdown-units tabular-nums">
+                <div v-if="countdownInfo.days > 0" class="cd-unit">
+                  <span class="cd-num">{{ countdownInfo.days }}</span>
+                  <span class="cd-lbl">{{ t('dash.countdownDays') }}</span>
+                </div>
+                <template v-if="countdownInfo.hasExactTime">
+                  <div class="cd-unit">
+                    <span class="cd-num">{{ countdownInfo.hours }}</span>
+                    <span class="cd-lbl">{{ t('dash.unitH') }}</span>
+                  </div>
+                  <div class="cd-unit">
+                    <span class="cd-num">{{ countdownInfo.minutes }}</span>
+                    <span class="cd-lbl">{{ t('dash.unitM') }}</span>
+                  </div>
+                  <div v-if="countdownInfo.days === 0" class="cd-unit">
+                    <span class="cd-num">{{ countdownInfo.seconds }}</span>
+                    <span class="cd-lbl">{{ t('dash.unitS') }}</span>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <div class="hero-cta-wrap">
+              <RouterLink
+                :to="primaryCta.to"
+                class="btn-hero-primary"
+                :class="{ 'is-live': isLiveNow }"
+              >
+                <AppIcon :name="primaryCta.icon" :size="17" />
+                <span>{{ primaryCta.label }}</span>
+                <AppIcon name="chevron-right" :size="16" />
+              </RouterLink>
+            </div>
           </div>
         </div>
 
-        <div v-else class="next-comp-empty">
+        <div v-else class="hero-empty">
           <p>{{ t('dash.noUpcoming') }}</p>
-          <RouterLink to="/sessions?tab=calendar" class="btn-dash-secondary">{{ t('dash.ctaCalendar') }}</RouterLink>
+          <RouterLink :to="primaryCta.to" class="btn-hero-primary" :class="{ 'is-live': isLiveNow }">
+            <AppIcon :name="primaryCta.icon" :size="17" />
+            <span>{{ primaryCta.label }}</span>
+            <AppIcon name="chevron-right" :size="16" />
+          </RouterLink>
         </div>
       </section>
 
-      <!-- 2. TWOJE LIGI DRAFTA & AKCJA -->
-      <section class="card dash-panel" :aria-label="t('dash.ariaDraftLeagues')">
+      <!-- 2. PODIUM OSTATNICH ZAWODÓW + TOP 5 PUCHARU ŚWIATA -->
+      <section class="dash-two-col" :aria-label="t('dash.ariaRecentAndStandings')">
+        <!-- LEWA: PODIUM OSTATNICH ZAWODÓW -->
+        <div class="dash-surface">
+          <div class="panel-header">
+            <div>
+              <h2>{{ t('dash.recentTitle') }}</h2>
+              <p class="panel-desc">{{ t('dash.recentDesc') }}</p>
+            </div>
+            <RouterLink to="/sessions" class="panel-link">
+              <span>{{ t('dash.allSessions') }}</span>
+              <AppIcon name="chevron-right" :size="15" />
+            </RouterLink>
+          </div>
+
+          <div v-if="latestSessions.length > 0" class="recent-sessions-list">
+            <article v-for="s in latestSessions" :key="s.id" class="session-block">
+              <div class="session-head">
+                <div class="session-place-wrap">
+                  <CountryFlag :code="s.event_country" size="sm" />
+                  <RouterLink :to="`/sessions/${s.id}`" class="session-place-link">
+                    {{ s.event_place || s.title }}
+                  </RouterLink>
+                  <span v-if="s.hillSize" class="meta-pill tabular-nums">HS{{ s.hillSize }}</span>
+                </div>
+                <span class="session-date tabular-nums">{{ formatShortDate(s.date) }}</span>
+              </div>
+
+              <div class="session-submeta">
+                <span class="type-pill" :class="{ 'type-pill-comp': s.session_type === 'COMPETITION' }">
+                  {{ sessionTypeLabel(s.session_type) }}
+                </span>
+                <span v-if="s.category_code" class="cat-label">{{ s.category_code }}</span>
+                <span v-if="s.title && s.event_place && s.title !== s.event_place" class="sub-title">
+                  {{ s.title }}
+                </span>
+              </div>
+
+              <div v-if="s.podium && s.podium.length > 0" class="podium-rows">
+                <div
+                  v-for="p in s.podium"
+                  :key="`${s.id}-${p.rank}`"
+                  class="podium-row"
+                  :class="`podium-rank-${p.rank}`"
+                >
+                  <span class="podium-pos tabular-nums">{{ p.rank }}</span>
+                  <CountryFlag :code="p.country" size="xs" />
+                  <RouterLink
+                    v-if="p.fis_code"
+                    :to="`/athletes/${p.fis_code}`"
+                    class="podium-name"
+                  >
+                    {{ p.name }}
+                  </RouterLink>
+                  <span v-else class="podium-name">{{ p.name }}</span>
+                  <span class="podium-pts tabular-nums">
+                    <strong>{{ formatPoints(p.total_points) }}</strong>
+                    <span class="pts-unit">{{ t('common.pts') }}</span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="session-actions">
+                <RouterLink :to="`/sessions/${s.id}`" class="text-action-link">
+                  <span>{{ t('dash.fullResults') }}</span>
+                  <AppIcon name="chevron-right" :size="14" />
+                </RouterLink>
+                <RouterLink
+                  v-if="getWeekendKey(s)"
+                  :to="`/sessions/weekend/${encodeURIComponent(getWeekendKey(s) as string)}`"
+                  class="btn-weekend-sm"
+                >
+                  <AppIcon name="table" :size="14" />
+                  <span>{{ t('dash.weekendTable') }}</span>
+                </RouterLink>
+              </div>
+            </article>
+          </div>
+          <div v-else class="dash-empty-box">
+            <p>{{ t('dash.noSessions') }}</p>
+          </div>
+        </div>
+
+        <!-- PRAWA: TOP 5 KLASYFIKACJI GENERALNEJ -->
+        <div class="dash-surface">
+          <div class="panel-header">
+            <div>
+              <h2>{{ t('dash.top5Title') }}</h2>
+              <p class="panel-desc">
+                {{ t('common.season') }} {{ formatSeasonLabel(standingsSeason) }}
+                <template v-if="standingsTotalEvents > 0">
+                  · {{ t('dash.afterComps', { count: standingsTotalEvents }) }}
+                </template>
+              </p>
+            </div>
+            <RouterLink to="/standings" class="panel-link">
+              <span>{{ t('dash.fullStandings') }}</span>
+              <AppIcon name="chevron-right" :size="15" />
+            </RouterLink>
+          </div>
+
+          <div v-if="topStandings.length > 0" class="top5-sheet">
+            <div v-for="a in topStandings" :key="`${a.rank}-${a.fis_code}`" class="sheet-row">
+              <div class="sheet-left">
+                <span class="rank-num tabular-nums" :class="a.rank <= 3 ? `rank-accent-${a.rank}` : ''">
+                  {{ a.rank }}
+                </span>
+                <CountryFlag :code="a.country" size="sm" />
+                <div class="sheet-name-col">
+                  <RouterLink
+                    v-if="a.fis_code"
+                    :to="`/athletes/${a.fis_code}`"
+                    class="sheet-athlete-link"
+                  >
+                    {{ a.name }}
+                  </RouterLink>
+                  <span v-else class="sheet-athlete-link">{{ a.name }}</span>
+                  <span class="sheet-meta">{{ a.country }} · {{ formatStartsLabel(a.starts) }}</span>
+                </div>
+              </div>
+              <div class="sheet-points tabular-nums">
+                <strong>{{ formatPoints(a.total_points) }}</strong>
+                <span class="pts-unit">{{ t('common.pts') }}</span>
+              </div>
+            </div>
+          </div>
+          <div v-else class="dash-empty-box">
+            <p>{{ t('dash.noStandings') }}</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. TWOJE LIGI DRAFTA (TYLKO GDY UŻYTKOWNIK MA LIGĘ) -->
+      <section v-if="draftLeagues.length > 0" class="dash-surface" :aria-label="t('dash.ariaDraftLeagues')">
         <div class="panel-header">
           <div>
             <h2>{{ t('dash.draftTitle') }}</h2>
             <p class="panel-desc">{{ t('dash.draftDesc') }}</p>
           </div>
-          <RouterLink to="/draft" class="panel-link">{{ t('dash.openDraft') }}</RouterLink>
+          <RouterLink to="/draft" class="panel-link">
+            <span>{{ t('dash.openDraft') }}</span>
+            <AppIcon name="chevron-right" :size="15" />
+          </RouterLink>
         </div>
 
         <div v-if="draftActionAlerts.length > 0" class="draft-alerts-stack">
@@ -440,46 +726,50 @@ onMounted(loadDashboard)
             :class="`alert-${alert.kind}`"
           >
             <div class="draft-alert-copy">
-              <span class="alert-badge">{{ alert.badge }}</span>
-              <span class="alert-msg">{{ alert.message }}</span>
+              <AppIcon :name="alert.icon" :size="16" />
+              <span>{{ alert.message }}</span>
             </div>
-            <RouterLink :to="`/draft/league/${alert.leagueId}`" class="btn-alert-cta">{{ alert.ctaLabel }} →</RouterLink>
+            <RouterLink :to="`/draft/league/${alert.leagueId}`" class="btn-alert-cta">
+              <span>{{ alert.ctaLabel }}</span>
+              <AppIcon name="chevron-right" :size="14" />
+            </RouterLink>
           </div>
         </div>
 
-        <div v-if="displayedDraftLeagues.length > 0" class="draft-leagues-grid">
+        <div class="draft-sheet">
           <RouterLink
             v-for="lg in displayedDraftLeagues"
             :key="lg.id"
             :to="`/draft/league/${lg.id}`"
-            class="draft-league-tile"
+            class="draft-row"
           >
-            <div class="tile-top">
-              <strong class="tile-title">{{ lg.name }}</strong>
-              <span class="status-pill" :class="draftStatusInfo(lg.status).cls">
-                {{ draftStatusInfo(lg.status).label }}
+            <div class="draft-row-main">
+              <div class="draft-row-title-wrap">
+                <strong class="draft-name">{{ lg.name }}</strong>
+                <span class="status-pill" :class="draftStatusInfo(lg.status).cls">
+                  {{ draftStatusInfo(lg.status).label }}
+                </span>
+              </div>
+              <span class="draft-meta tabular-nums">
+                {{ lg.category_code || 'WC' }} · {{ formatSeasonLabel(lg.season) }} ·
+                {{ (lg.participants || []).filter((p) => p.status === 'ACCEPTED').length }} {{ t('common.player5') }}
               </span>
             </div>
 
-            <div class="tile-meta">
-              <span>{{ lg.category_code || 'WC' }} · {{ formatSeasonLabel(lg.season) }}</span>
-              <span>{{ (lg.participants || []).filter((p) => p.status === 'ACCEPTED').length }} {{ t('common.player5') }}</span>
-            </div>
-
-            <div class="tile-bottom">
+            <div class="draft-row-right tabular-nums">
               <template v-if="lg.status === 'ACTIVE_DRAFT'">
                 <span v-if="lg.current_turn_user_id === myUserId" class="turn-highlight">
                   {{ t('dash.yourTurnRound', { round: lg.current_round || 1 }) }}
                 </span>
-                <span v-else class="tile-muted">
+                <span v-else class="row-muted">
                   {{ t('dash.draftProgress', { current: lg.current_pick_index ?? 0, total: lg.total_picks ?? '?' }) }}
                 </span>
               </template>
               <template v-else-if="getMyDraftStanding(lg)">
-                <span class="standing-chip">
+                <span class="draft-standing">
                   {{ t('dash.standingPos') }} <strong>#{{ getMyDraftStanding(lg)?.rank }}</strong>
                 </span>
-                <span class="points-chip">
+                <span class="draft-points">
                   <strong>{{ formatPoints(getMyDraftStanding(lg)?.total_points) }}</strong> {{ t('common.pts') }}
                 </span>
               </template>
@@ -487,119 +777,16 @@ onMounted(loadDashboard)
                 <span class="invite-highlight">{{ t('dash.awaitingAccept') }}</span>
               </template>
               <template v-else>
-                <span class="tile-muted">{{ t('dash.clickToOpen') }}</span>
+                <span class="row-muted">{{ t('dash.clickToOpen') }}</span>
               </template>
+              <AppIcon name="chevron-right" :size="15" class="row-chevron" />
             </div>
           </RouterLink>
-        </div>
-
-        <div v-else class="dash-empty-box">
-          <p>{{ t('dash.emptyDraft') }}</p>
-          <RouterLink to="/draft" class="btn-dash-primary-sm">{{ t('dash.newDraft') }}</RouterLink>
-        </div>
-      </section>
-
-      <!-- 3. NAJNOWSZE WYNIKI + TOP 5 KLASYFIKACJI GENERALNEJ -->
-      <section class="dash-two-col" :aria-label="t('dash.ariaRecentAndStandings')">
-        <!-- LEWA: NAJNOWSZE WYNIKI -->
-        <div class="card dash-panel">
-          <div class="panel-header">
-            <div>
-              <h2>{{ t('dash.recentTitle') }}</h2>
-              <p class="panel-desc">{{ t('dash.recentDesc') }}</p>
-            </div>
-            <RouterLink to="/sessions" class="panel-link">{{ t('dash.allSessions') }}</RouterLink>
-          </div>
-
-          <div v-if="latestSessions.length > 0" class="recent-sessions-list">
-            <RouterLink
-              v-for="s in latestSessions"
-              :key="s.id"
-              :to="`/sessions/${s.id}`"
-              class="recent-session-card"
-            >
-              <div class="rs-header">
-                <div class="rs-place-wrap">
-                  <CountryFlag :code="s.event_country" size="sm" />
-                  <span class="rs-place">{{ s.event_place || s.title }}</span>
-                  <span v-if="s.hillSize" class="rs-hs">HS{{ s.hillSize }}</span>
-                </div>
-                <span class="rs-date">{{ formatShortDate(s.date) }}</span>
-              </div>
-
-              <div class="rs-tags">
-                <span class="rs-badge" :class="s.session_type === 'COMPETITION' ? 'rs-badge-comp' : ''">
-                  {{ sessionTypeLabel(s.session_type) }}
-                </span>
-                <span v-if="s.category_code" class="rs-cat">{{ s.category_code }}</span>
-                <span v-if="s.title && s.event_place && s.title !== s.event_place" class="rs-sub-title">
-                  {{ s.title }}
-                </span>
-              </div>
-
-              <div v-if="s.podium && s.podium.length > 0" class="rs-podium">
-                <div v-for="p in s.podium" :key="`${s.id}-${p.rank}`" class="rs-podium-row">
-                  <span class="medal-badge" :class="`medal-${p.rank}`">
-                    {{ p.rank === 1 ? '🥇' : p.rank === 2 ? '🥈' : '🥉' }}
-                  </span>
-                  <CountryFlag :code="p.country" size="xs" />
-                  <span class="podium-name">{{ p.name }}</span>
-                  <span class="podium-pts">{{ formatPoints(p.total_points) }} {{ t('common.pts') }}</span>
-                </div>
-              </div>
-            </RouterLink>
-          </div>
-          <div v-else class="dash-empty-box">
-            <p>{{ t('dash.noSessions') }}</p>
-          </div>
-        </div>
-
-        <!-- PRAWA: TOP 5 KLASYFIKACJI GENERALNEJ -->
-        <div class="card dash-panel">
-          <div class="panel-header">
-            <div>
-              <h2>{{ t('dash.top5Title') }}</h2>
-              <p class="panel-desc">
-                {{ t('common.season') }} {{ formatSeasonLabel(standingsSeason) }}
-                <template v-if="standingsTotalEvents > 0"> · {{ t('dash.afterComps', { count: standingsTotalEvents }) }}</template>
-              </p>
-            </div>
-            <RouterLink to="/standings" class="panel-link">{{ t('dash.fullStandings') }}</RouterLink>
-          </div>
-
-          <div v-if="topStandings.length > 0" class="top5-list">
-            <div v-for="a in topStandings" :key="`${a.rank}-${a.fis_code}`" class="top5-row">
-              <div class="top5-left">
-                <span class="rank-circle" :class="a.rank <= 3 ? `rank-top-${a.rank}` : ''">
-                  {{ a.rank }}
-                </span>
-                <CountryFlag :code="a.country" size="sm" />
-                <div class="top5-name-col">
-                  <RouterLink
-                    v-if="a.fis_code"
-                    :to="`/athletes/${a.fis_code}`"
-                    class="top5-athlete-link"
-                  >
-                    {{ a.name }}
-                  </RouterLink>
-                  <span v-else class="top5-athlete-link">{{ a.name }}</span>
-                  <span class="top5-meta">{{ a.country }} · {{ formatStartsLabel(a.starts) }}</span>
-                </div>
-              </div>
-              <div class="top5-points">
-                <strong>{{ formatPoints(a.total_points) }}</strong>
-                <span>{{ t('common.pts') }}</span>
-              </div>
-            </div>
-          </div>
-          <div v-else class="dash-empty-box">
-            <p>{{ t('dash.noStandings') }}</p>
-          </div>
         </div>
       </section>
 
       <!-- 4. MÓJ SKŁAD ESM (JEŚLI PODŁĄCZONY) -->
-      <section v-if="hasEsmTeam && esmTeam" class="card dash-panel esm-panel" :aria-label="t('dash.ariaEsmLineup')">
+      <section v-if="hasEsmTeam && esmTeam" class="dash-surface" :aria-label="t('dash.ariaEsmLineup')">
         <div class="panel-header">
           <div>
             <h2>{{ t('dash.esmPanelTitle') }} {{ esmTeam.team_name || t('dash.esmTeamFallback') }}</h2>
@@ -609,27 +796,22 @@ onMounted(loadDashboard)
             <RouterLink
               v-if="latestCompId"
               :to="`/sessions/${latestCompId}`"
-              class="btn-dash-secondary-sm"
+              class="btn-weekend-sm"
             >
-              {{ t('dash.esmCompareLabel') }}
+              <AppIcon name="bar-chart" :size="14" />
+              <span>{{ t('dash.esmCompareLabel') }}</span>
             </RouterLink>
-            <RouterLink to="/profile?tab=esm" class="panel-link">{{ t('dash.manage') }}</RouterLink>
+            <RouterLink to="/profile?tab=esm" class="panel-link">
+              <span>{{ t('dash.manage') }}</span>
+              <AppIcon name="chevron-right" :size="15" />
+            </RouterLink>
           </div>
         </div>
 
-        <div class="esm-kpi-row">
-          <div class="esm-kpi-box">
-            <span class="esm-kpi-label">{{ t('dash.esmValue') }}</span>
-            <strong class="esm-kpi-val">{{ formatMln(esmDisplayValue) }}</strong>
-          </div>
-          <div class="esm-kpi-box">
-            <span class="esm-kpi-label">{{ t('dash.esmPoints') }}</span>
-            <strong class="esm-kpi-val">{{ formatPoints(esmTeam.total_points) }} pkt</strong>
-          </div>
-          <div class="esm-kpi-box">
-            <span class="esm-kpi-label">{{ t('dash.esmStarters') }}</span>
-            <strong class="esm-kpi-val">{{ esmStarters.length }} {{ t('dash.jumpersCount') }}</strong>
-          </div>
+        <div class="esm-kpi-grid">
+          <StatCard :label="t('dash.esmValue')" :value="formatMln(esmDisplayValue)" />
+          <StatCard :label="t('dash.esmPoints')" :value="`${formatPoints(esmTeam.total_points)} ${t('common.pts')}`" />
+          <StatCard :label="t('dash.esmStarters')" :value="`${esmStarters.length} ${t('dash.jumpersCount')}`" />
         </div>
 
         <div v-if="esmStarters.length > 0" class="esm-starters-grid">
@@ -642,7 +824,7 @@ onMounted(loadDashboard)
           >
             <CountryFlag :code="p.country" :src="p.flag" size="xs" />
             <span class="esm-player-name">{{ getStarterName(p) }}</span>
-            <span v-if="p.price !== null && p.price !== undefined" class="esm-player-price">
+            <span v-if="p.price !== null && p.price !== undefined" class="esm-player-price tabular-nums">
               {{ Number(p.price).toFixed(2).replace(/\.?0+$/, '') }}M
             </span>
           </component>
@@ -656,10 +838,11 @@ onMounted(loadDashboard)
 .dashboard-page {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 1.25rem;
   width: 100%;
 }
 
+/* Header / Welcome */
 .dash-welcome {
   display: flex;
   align-items: flex-end;
@@ -670,31 +853,32 @@ onMounted(loadDashboard)
 
 .dash-date-eyebrow {
   display: block;
-  font-size: var(--text-xs, 0.72rem);
+  font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #0284c7;
+  letter-spacing: 0.06em;
+  color: var(--color-primary);
   margin-bottom: 0.2rem;
 }
 
 .dash-welcome h1 {
   margin: 0;
-  font-size: 1.55rem;
+  font-size: clamp(1.35rem, 3vw, 1.7rem);
   font-weight: 800;
-  color: #0f172a;
-  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--color-text);
+  line-height: 1.15;
 }
 
 .dash-subtitle {
   margin: 0.25rem 0 0;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
 }
 
 .dash-quick-links {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
 }
 
@@ -702,279 +886,687 @@ onMounted(loadDashboard)
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.42rem 0.78rem;
+  padding: 0.4rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #334155;
-  font-size: 0.82rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
   font-weight: 600;
   text-decoration: none;
-  transition: all 0.16s ease;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
 .quick-chip:hover {
-  border-color: #0284c7;
-  color: #0284c7;
-  background: #f0f9ff;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
-.quick-chip-pro {
-  border-color: #bae6fd;
-  background: #f0f9ff;
-  color: #0369a1;
-}
-
+/* Error banner */
 .dash-error-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #991b1b;
-  font-size: 0.88rem;
+  border-radius: var(--radius-lg);
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.22);
+  color: var(--color-danger);
+  font-size: 0.86rem;
+}
+
+.error-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .btn-retry-sm {
-  border: 1px solid #fca5a5;
-  background: #ffffff;
-  color: #991b1b;
-  border-radius: 7px;
-  padding: 0.35rem 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  background: var(--color-surface);
+  color: var(--color-danger);
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.65rem;
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   cursor: pointer;
 }
 
-.dash-panel {
-  padding: 1.15rem 1.25rem;
+/* 1. MATCHDAY HERO (jedyna ciemna karta gradientowa) */
+.matchday-hero {
+  background: var(--color-hero-bg);
+  color: var(--color-hero-text);
+  border: 1px solid var(--color-hero-border);
+  border-radius: 16px;
+  padding: 1.4rem 1.5rem;
+  box-shadow: var(--shadow-elevated);
 }
 
-/* 1. NAJBLIŻSZE ZAWODY */
-.next-comp-panel {
-  background: linear-gradient(135deg, #0f172a 0%, #0c4a6e 58%, #0284c7 100%);
-  color: #f8fafc;
-  border-radius: 14px;
-  box-shadow: 0 10px 24px -12px rgba(2, 132, 199, 0.55);
-  border: 1px solid rgba(186, 230, 253, 0.25);
-}
-
-.panel-top-row {
+.hero-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.65rem;
   flex-wrap: wrap;
-  margin-bottom: 0.85rem;
+  margin-bottom: 1.15rem;
 }
 
-.eyebrow-pill {
+.hero-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-hero-muted);
+}
+
+.hero-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(225, 29, 72, 0.18);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  color: #fecdd3;
   font-size: 0.7rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #bae6fd;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(186, 230, 253, 0.25);
-  padding: 0.25rem 0.6rem;
-  border-radius: 999px;
+  letter-spacing: 0.07em;
 }
 
-.hs-pill {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #e0f2fe;
-  background: rgba(15, 23, 42, 0.45);
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  font-variant-numeric: tabular-nums;
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-live);
+  animation: heroLivePulse 1.5s ease-in-out infinite;
 }
 
-.next-comp-body {
-  display: flex;
+@keyframes heroLivePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.hero-hill-pill {
+  display: inline-flex;
   align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--color-hero-border);
+  color: var(--color-hero-text);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.hero-grid {
+  display: flex;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 1.2rem;
+  gap: 1.5rem;
   flex-wrap: wrap;
 }
 
-.next-comp-main {
+.hero-main {
   display: flex;
   flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.hero-place-row {
+  display: flex;
+  align-items: center;
   gap: 0.85rem;
-  flex: 1 1 380px;
 }
 
-.next-comp-place-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+.hero-place-copy {
+  min-width: 0;
 }
 
-.next-comp-title {
+.hero-title {
   margin: 0;
-  font-size: 1.45rem;
+  font-size: clamp(1.45rem, 3.4vw, 2.05rem);
   font-weight: 800;
-  color: #ffffff;
-  line-height: 1.15;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--color-hero-text);
 }
 
-.next-comp-sub {
+.hero-sub {
   margin: 0.2rem 0 0;
-  font-size: 0.86rem;
-  color: #bae6fd;
+  font-size: 0.88rem;
+  color: var(--color-hero-muted);
 }
 
-.next-comp-schedule {
-  display: flex;
-  gap: 0.65rem;
+.hero-datetime {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55rem;
   flex-wrap: wrap;
+  color: var(--color-hero-text);
+  margin-top: 0.15rem;
 }
 
-.schedule-chip {
+.hero-datetime :deep(.app-icon) {
+  align-self: center;
+  color: var(--color-cyan);
+}
+
+.hero-date-val {
+  font-size: clamp(1.15rem, 2.4vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.hero-time-val {
+  font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+  font-weight: 600;
+  color: var(--color-cyan);
+}
+
+.hero-qual-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--color-hero-muted);
+}
+
+.hero-qual-label {
+  font-weight: 500;
+}
+
+.hero-qual-val {
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.hero-side {
   display: flex;
   flex-direction: column;
-  gap: 0.12rem;
-  padding: 0.45rem 0.75rem;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  align-items: flex-end;
+  gap: 1rem;
+  flex: 0 0 auto;
 }
 
-.schedule-chip-muted {
-  background: rgba(15, 23, 42, 0.35);
-}
-
-.schedule-label {
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #bae6fd;
-  font-weight: 600;
-}
-
-.schedule-val {
-  font-size: 0.88rem;
-  color: #ffffff;
-  font-variant-numeric: tabular-nums;
-}
-
-.next-comp-actions {
+.hero-countdown {
   display: flex;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.btn-dash-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.62rem 1rem;
-  border-radius: 9px;
-  background: #ffffff;
-  color: #0369a1;
-  font-weight: 800;
-  font-size: 0.86rem;
-  text-decoration: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-  transition: transform 0.15s ease, background 0.15s ease;
-}
-
-.btn-dash-primary:hover {
-  transform: translateY(-1px);
-  background: #f0f9ff;
-}
-
-.btn-dash-pro-teaser {
-  display: inline-flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 0.35rem;
-  padding: 0.58rem 0.92rem;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 0.84rem;
-  text-decoration: none;
 }
 
-.btn-dash-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.58rem 0.92rem;
-  border-radius: 9px;
-  background: rgba(15, 23, 42, 0.4);
-  border: 1px solid rgba(186, 230, 253, 0.32);
-  color: #e0f2fe;
+.countdown-eyebrow {
+  font-size: 0.68rem;
   font-weight: 600;
-  font-size: 0.84rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--color-hero-muted);
+}
+
+.countdown-units {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.cd-unit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.18rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--color-hero-border);
+}
+
+.cd-num {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-hero-text);
+}
+
+.cd-lbl {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--color-hero-muted);
+}
+
+.hero-cta-wrap {
+  display: flex;
+}
+
+.btn-hero-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.72rem 1.25rem;
+  border-radius: 10px;
+  background: var(--color-cyan);
+  color: #061322;
+  font-size: 0.9rem;
+  font-weight: 700;
   text-decoration: none;
+  transition: transform 0.15s ease, filter 0.15s ease;
 }
 
-.btn-dash-secondary:hover {
-  background: rgba(15, 23, 42, 0.6);
+.btn-hero-primary:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
 }
 
-.next-comp-empty {
+.btn-hero-primary.is-live {
+  background: var(--color-live);
+  color: #ffffff;
+}
+
+.hero-empty {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-  color: #e0f2fe;
 }
 
-.next-comp-empty p {
+.hero-empty p {
   margin: 0;
-  font-size: 0.9rem;
+  color: var(--color-hero-muted);
+  font-size: 0.92rem;
 }
 
-/* SHARED PANEL HEADER */
+/* Surface Panels (czysta powierzchnia danych, zero ciężkich ramek wewnętrznych) */
+.dash-surface {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 14px;
+  padding: 1.2rem 1.3rem;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+
+.dash-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
 .panel-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
-  margin-bottom: 0.9rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  margin-bottom: 0.5rem;
 }
 
 .panel-header h2 {
   margin: 0;
-  font-size: 1.08rem;
-  font-weight: 800;
-  color: #0f172a;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--color-text);
 }
 
 .panel-desc {
-  margin: 0.18rem 0 0;
+  margin: 0.2rem 0 0;
   font-size: 0.8rem;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .panel-link {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #0284c7;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-primary);
   text-decoration: none;
   white-space: nowrap;
 }
 
 .panel-link:hover {
-  text-decoration: underline;
+  color: var(--color-primary-hover);
 }
 
-/* 2. DRAFT ALERTS & LEAGUES */
+/* 2. Podium ostatnich zawodów */
+.recent-sessions-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.session-block {
+  padding: 0.95rem 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.session-block:last-child {
+  border-bottom: none;
+  padding-bottom: 0.15rem;
+}
+
+.session-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.session-place-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.session-place-link {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.session-place-link:hover {
+  color: var(--color-primary);
+}
+
+.meta-pill {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.session-date {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.session-submeta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.35rem;
+}
+
+.type-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.type-pill-comp {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.cat-label,
+.sub-title {
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
+}
+
+.podium-rows {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.65rem;
+}
+
+.podium-row {
+  display: grid;
+  grid-template-columns: 24px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.48rem 0.55rem 0.48rem 0.6rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-left: 3px solid transparent;
+  transition: background-color 0.14s ease;
+}
+
+.podium-row:last-child {
+  border-bottom: none;
+}
+
+.podium-row:hover {
+  background: var(--color-surface-subtle);
+}
+
+.podium-rank-1 {
+  border-left-color: var(--color-gold);
+}
+
+.podium-rank-2 {
+  border-left-color: #94a3b8;
+}
+
+.podium-rank-3 {
+  border-left-color: #b45309;
+}
+
+.podium-pos {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.podium-rank-1 .podium-pos {
+  background: rgba(217, 119, 6, 0.16);
+  color: var(--color-gold);
+}
+
+.podium-rank-2 .podium-pos {
+  background: rgba(148, 163, 184, 0.22);
+  color: var(--color-text-secondary);
+}
+
+.podium-rank-3 .podium-pos {
+  background: rgba(180, 83, 9, 0.16);
+  color: #b45309;
+}
+
+:root[data-theme="dark"] .podium-rank-3 .podium-pos {
+  color: #fdba74;
+}
+
+.podium-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.podium-name:hover {
+  color: var(--color-primary);
+}
+
+.podium-pts {
+  font-size: 0.85rem;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.pts-unit {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  margin-left: 0.2rem;
+  font-weight: 500;
+}
+
+.session-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.65rem;
+}
+
+.text-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.text-action-link:hover {
+  color: var(--color-primary-hover);
+}
+
+.btn-weekend-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.68rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.btn-weekend-sm:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+/* 3. Top 5 klasyfikacji generalnej (czysty arkusz statystyk) */
+.top5-sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.72rem 0.35rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  transition: background-color 0.14s ease;
+}
+
+.sheet-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0.2rem;
+}
+
+.sheet-row:hover {
+  background: var(--color-surface-subtle);
+}
+
+.sheet-left {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.rank-num {
+  width: 24px;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.rank-accent-1 {
+  color: var(--color-gold);
+}
+
+.rank-accent-2 {
+  color: var(--color-text-secondary);
+}
+
+.rank-accent-3 {
+  color: #b45309;
+}
+
+:root[data-theme="dark"] .rank-accent-3 {
+  color: #fdba74;
+}
+
+.sheet-name-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sheet-athlete-link {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.sheet-athlete-link:hover {
+  color: var(--color-primary);
+}
+
+.sheet-meta {
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+}
+
+.sheet-points {
+  display: flex;
+  align-items: baseline;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  color: var(--color-text);
+}
+
+/* 4. Draft section */
 .draft-alerts-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  margin-bottom: 0.9rem;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 
 .draft-alert-bar {
@@ -985,445 +1577,147 @@ onMounted(loadDashboard)
   flex-wrap: wrap;
   padding: 0.65rem 0.85rem;
   border-radius: 10px;
-  border: 1px solid #fde68a;
-  background: #fffbeb;
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  font-size: 0.84rem;
 }
 
 .draft-alert-bar.alert-turn {
-  border-color: #f59e0b;
-  background: linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%);
-}
-
-.draft-alert-bar.alert-invite {
-  border-color: #93c5fd;
-  background: #eff6ff;
-}
-
-.draft-alert-bar.alert-launch {
-  border-color: #6ee7b7;
-  background: #ecfdf5;
+  background: rgba(217, 119, 6, 0.14);
 }
 
 .draft-alert-copy {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-}
-
-.alert-badge {
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 0.18rem 0.5rem;
-  border-radius: 999px;
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  color: #0f172a;
-}
-
-.alert-msg {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: #1e293b;
+  gap: 0.45rem;
+  font-weight: 500;
 }
 
 .btn-alert-cta {
-  padding: 0.38rem 0.75rem;
-  border-radius: 7px;
-  background: #0284c7;
-  color: #ffffff;
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.draft-leagues-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
-  gap: 0.75rem;
-}
-
-.draft-league-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.85rem 0.95rem;
-  border-radius: 11px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  text-decoration: none;
-  color: inherit;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
-}
-
-.draft-league-tile:hover {
-  border-color: #38bdf8;
-  background: #ffffff;
-  box-shadow: 0 6px 14px -8px rgba(2, 132, 199, 0.3);
-  transform: translateY(-1px);
-}
-
-.tile-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.tile-title {
-  font-size: 0.92rem;
-  color: #0f172a;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.status-pill {
-  font-size: 0.68rem;
-  font-weight: 800;
-  padding: 0.16rem 0.5rem;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.pill-amber {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.pill-green {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.pill-blue {
-  background: #dbeafe;
-  color: #1e40af;
-}
-
-.pill-slate {
-  background: #e2e8f0;
-  color: #475569;
-}
-
-.tile-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.76rem;
-  color: #64748b;
-}
-
-.tile-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.15rem;
-  padding-top: 0.45rem;
-  border-top: 1px dashed #e2e8f0;
-  font-size: 0.8rem;
-}
-
-.turn-highlight {
-  color: #b45309;
-  font-weight: 800;
-}
-
-.invite-highlight {
-  color: #1d4ed8;
-  font-weight: 700;
-}
-
-.standing-chip {
-  color: #0f172a;
-  font-variant-numeric: tabular-nums;
-}
-
-.points-chip {
-  color: #0284c7;
-  font-variant-numeric: tabular-nums;
-}
-
-.tile-muted {
-  color: #64748b;
-  font-size: 0.78rem;
-}
-
-.dash-empty-box {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.65rem;
-  padding: 0.9rem 1rem;
-  border-radius: 10px;
-  border: 1px dashed #cbd5e1;
-  background: #f8fafc;
-}
-
-.dash-empty-box p {
-  margin: 0;
-  font-size: 0.85rem;
-  color: #64748b;
-}
-
-.btn-dash-primary-sm {
   display: inline-flex;
   align-items: center;
-  padding: 0.45rem 0.85rem;
-  border-radius: 8px;
-  background: #0284c7;
-  color: #ffffff;
-  font-size: 0.82rem;
+  gap: 0.2rem;
+  font-size: 0.8rem;
   font-weight: 700;
+  color: var(--color-primary);
   text-decoration: none;
 }
 
-/* 3. DWUKOLUMNOWA SEKCJA: WYNIKI + TOP 5 */
-.dash-two-col {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-  gap: 1.15rem;
-  align-items: start;
-}
-
-.recent-sessions-list {
+.draft-sheet {
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
 }
 
-.recent-session-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.8rem 0.9rem;
-  border-radius: 11px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  text-decoration: none;
-  color: inherit;
-  transition: border-color 0.16s ease, background 0.16s ease;
-}
-
-.recent-session-card:hover {
-  border-color: #38bdf8;
-  background: #ffffff;
-}
-
-.rs-header {
+.draft-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 1rem;
+  padding: 0.78rem 0.35rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-decoration: none;
+  color: inherit;
+  transition: background-color 0.14s ease;
 }
 
-.rs-place-wrap {
+.draft-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0.15rem;
+}
+
+.draft-row:hover {
+  background: var(--color-surface-subtle);
+}
+
+.draft-row-main {
   display: flex;
-  align-items: center;
-  gap: 0.45rem;
+  flex-direction: column;
+  gap: 0.2rem;
   min-width: 0;
 }
 
-.rs-place {
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.rs-hs {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #475569;
-  background: #e2e8f0;
-  padding: 0.1rem 0.4rem;
-  border-radius: 5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.rs-date {
-  font-size: 0.76rem;
-  color: #64748b;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.rs-tags {
+.draft-row-title-wrap {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
 }
 
-.rs-badge {
-  font-size: 0.68rem;
+.draft-name {
+  font-size: 0.92rem;
   font-weight: 700;
-  padding: 0.12rem 0.45rem;
-  border-radius: 999px;
-  background: #e2e8f0;
-  color: #334155;
+  color: var(--color-text);
 }
 
-.rs-badge-comp {
-  background: #e0f2fe;
-  color: #0369a1;
+.draft-meta {
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
 }
 
-.rs-cat {
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: #64748b;
-}
-
-.rs-sub-title {
-  font-size: 0.74rem;
-  color: #64748b;
-}
-
-.rs-podium {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding-top: 0.4rem;
-  border-top: 1px dashed #e2e8f0;
-}
-
-.rs-podium-row {
+.draft-row-right {
   display: flex;
   align-items: center;
-  gap: 0.42rem;
+  gap: 0.75rem;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.row-muted {
+  color: var(--color-text-muted);
   font-size: 0.8rem;
 }
 
-.medal-badge {
-  width: 20px;
-  text-align: center;
-  font-size: 0.85rem;
+.row-chevron {
+  color: var(--color-text-muted);
 }
 
-.podium-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-  color: #1e293b;
-}
-
-.podium-pts {
-  font-size: 0.78rem;
+.turn-highlight {
+  color: var(--color-warning);
   font-weight: 700;
-  color: #0284c7;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  font-size: 0.82rem;
 }
 
-/* TOP 5 KLASYFIKACJA */
-.top5-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+.invite-highlight {
+  color: var(--color-primary);
+  font-weight: 600;
+  font-size: 0.82rem;
 }
 
-.top5-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.62rem 0.75rem;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
+.draft-standing,
+.draft-points {
+  color: var(--color-text-secondary);
 }
 
-.top5-left {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-width: 0;
-}
-
-.rank-circle {
-  width: 26px;
-  height: 26px;
+.status-pill {
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 0.16rem 0.5rem;
   border-radius: 999px;
-  background: #e2e8f0;
-  color: #334155;
-  font-size: 0.78rem;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
-.rank-top-1 {
-  background: #fef08a;
-  color: #854d0e;
+.pill-amber {
+  background: rgba(217, 119, 6, 0.15);
+  color: var(--color-warning);
 }
 
-.rank-top-2 {
-  background: #e2e8f0;
-  color: #1e293b;
+.pill-green {
+  background: rgba(22, 163, 74, 0.14);
+  color: var(--color-success);
 }
 
-.rank-top-3 {
-  background: #fed7aa;
-  color: #9a3412;
+.pill-blue {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
-.top5-name-col {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.pill-slate {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
 }
 
-.top5-athlete-link {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: #0f172a;
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.top5-athlete-link:hover {
-  color: #0284c7;
-  text-decoration: underline;
-}
-
-.top5-meta {
-  font-size: 0.72rem;
-  color: #64748b;
-  font-variant-numeric: tabular-nums;
-}
-
-.top5-points {
-  display: flex;
-  align-items: baseline;
-  gap: 0.22rem;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.top5-points strong {
-  font-size: 0.96rem;
-  color: #0284c7;
-  font-weight: 800;
-}
-
-.top5-points span {
-  font-size: 0.72rem;
-  color: #64748b;
-  font-weight: 600;
-}
-
-/* 4. MÓJ SKŁAD ESM */
+/* 5. ESM section */
 .esm-header-actions {
   display: flex;
   align-items: center;
@@ -1431,200 +1725,117 @@ onMounted(loadDashboard)
   flex-wrap: wrap;
 }
 
-.btn-dash-secondary-sm {
-  padding: 0.38rem 0.72rem;
-  border-radius: 8px;
-  border: 1px solid #bae6fd;
-  background: #f0f9ff;
-  color: #0369a1;
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.esm-kpi-row {
+.esm-kpi-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
-  margin-bottom: 0.85rem;
-}
-
-.esm-kpi-box {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.65rem 0.8rem;
-  border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-}
-
-.esm-kpi-label {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: #64748b;
-}
-
-.esm-kpi-val {
-  font-size: 0.96rem;
-  font-weight: 800;
-  color: #0f172a;
-  font-variant-numeric: tabular-nums;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
 }
 
 .esm-starters-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  margin-top: 0.9rem;
 }
 
 .esm-player-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.42rem;
-  padding: 0.42rem 0.68rem;
-  border-radius: 9px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #0f172a;
-  text-decoration: none;
+  gap: 0.45rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
   font-size: 0.82rem;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 a.esm-player-chip:hover {
-  border-color: #0284c7;
-  background: #f0f9ff;
-}
-
-.esm-player-name {
-  font-weight: 600;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 .esm-player-price {
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  color: #0369a1;
-  background: #e0f2fe;
-  padding: 0.08rem 0.38rem;
-  border-radius: 5px;
-  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
 }
 
-@media (max-width: 900px) {
+.dash-empty-box {
+  padding: 1.25rem 0.5rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+}
+
+.dash-empty-box p {
+  margin: 0;
+}
+
+/* Responsive: 768px & 390px */
+@media (max-width: 960px) {
   .dash-two-col {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 768px) {
-  .dashboard-page {
-    gap: 0.85rem;
+  .matchday-hero {
+    padding: 1.15rem 1.15rem;
+    border-radius: 14px;
   }
 
-  .dash-welcome h1 {
-    font-size: 1.25rem;
+  .hero-grid {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.1rem;
   }
 
-  .dash-subtitle {
-    font-size: 0.8rem;
+  .hero-side {
+    align-items: flex-start;
+    width: 100%;
   }
 
-  .quick-chip {
-    font-size: 0.75rem;
-    padding: 0.34rem 0.62rem;
+  .hero-countdown {
+    align-items: flex-start;
   }
 
-  .dash-panel {
-    padding: 0.9rem 0.95rem;
+  .hero-cta-wrap,
+  .btn-hero-primary {
+    width: 100%;
+    justify-content: center;
   }
 
-  .next-comp-title {
-    font-size: 1.18rem;
-  }
-
-  .next-comp-sub {
-    font-size: 0.78rem;
-  }
-
-  .schedule-label {
-    font-size: 0.64rem;
-  }
-
-  .schedule-val {
-    font-size: 0.8rem;
-  }
-
-  .btn-dash-primary,
-  .btn-dash-secondary,
-  .btn-dash-pro-teaser {
-    font-size: 0.78rem;
-    padding: 0.5rem 0.78rem;
-  }
-
-  .panel-header h2 {
-    font-size: 0.96rem;
-  }
-
-  .panel-desc,
-  .panel-link {
-    font-size: 0.74rem;
-  }
-
-  .draft-leagues-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .tile-title {
-    font-size: 0.86rem;
-  }
-
-  .tile-meta,
-  .tile-bottom {
-    font-size: 0.74rem;
-  }
-
-  .rs-place {
-    font-size: 0.84rem;
-  }
-
-  .rs-podium-row {
-    font-size: 0.76rem;
-  }
-
-  .top5-athlete-link {
-    font-size: 0.82rem;
-  }
-
-  .top5-meta {
-    font-size: 0.68rem;
-  }
-
-  .top5-points strong {
-    font-size: 0.88rem;
-  }
-
-  .esm-kpi-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .draft-row {
+    flex-direction: column;
+    align-items: flex-start;
     gap: 0.45rem;
   }
 
-  .esm-kpi-box {
-    padding: 0.5rem 0.55rem;
+  .draft-row-right {
+    width: 100%;
+    justify-content: space-between;
   }
 
-  .esm-kpi-label {
-    font-size: 0.66rem;
+  .esm-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-page {
+    gap: 1rem;
   }
 
-  .esm-kpi-val {
-    font-size: 0.82rem;
+  .dash-surface {
+    padding: 1rem;
   }
 
-  .esm-player-chip {
-    font-size: 0.76rem;
-    padding: 0.34rem 0.56rem;
+  .esm-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

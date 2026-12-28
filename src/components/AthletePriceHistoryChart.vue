@@ -345,7 +345,7 @@ const toggleActive = (idx: number) => {
               :y1="tick.y"
               :x2="SVG_W - PAD_RIGHT"
               :y2="tick.y"
-              stroke="#e2e8f0"
+              stroke="var(--color-border)"
               stroke-dasharray="3 3"
               stroke-width="1"
             />
@@ -552,11 +552,11 @@ const toggleActive = (idx: number) => {
 
 <style scoped>
 .price-history-card {
-  margin-top: 22px;
+  margin-top: 4px;
   padding: 18px 20px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
 }
 
 .card-header {
@@ -572,7 +572,7 @@ const toggleActive = (idx: number) => {
   margin: 0;
   font-size: 1.05em;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .season-filter {
@@ -583,51 +583,51 @@ const toggleActive = (idx: number) => {
 
 .season-label {
   font-size: 0.8em;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 500;
 }
 
 .season-select {
   padding: 4px 8px;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  background: #ffffff;
-  color: #1e293b;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: 0.84em;
 }
 
 .state-box {
   padding: 18px;
   text-align: center;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.9em;
-  background: #ffffff;
-  border: 1px dashed #cbd5e1;
-  border-radius: 6px;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
 }
 
 .state-error {
-  color: #b91c1c;
-  border-color: #fecaca;
-  background: #fef2f2;
+  color: var(--color-danger);
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.08);
 }
 
 .empty-title {
   margin: 0 0 4px 0;
   font-weight: 600;
-  color: #334155;
+  color: var(--color-text-secondary);
 }
 
 .empty-desc {
   margin: 0;
   font-size: 0.85em;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .single-point-info {
   margin: 10px 0 0 0;
   font-size: 0.88em;
-  color: #0f172a;
+  color: var(--color-text);
   font-family: var(--font-mono);
 }
 
@@ -639,9 +639,9 @@ const toggleActive = (idx: number) => {
 }
 
 .summary-tile {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -652,35 +652,35 @@ const toggleActive = (idx: number) => {
   font-size: 0.72em;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 500;
 }
 
 .tile-value {
   font-size: 1.15em;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
 .delta-up {
-  color: #16a34a;
+  color: var(--color-success);
 }
 
 .delta-down {
-  color: #dc2626;
+  color: var(--color-danger);
 }
 
 .delta-neutral {
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .chart-wrapper {
   position: relative;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
   padding: 8px 6px 2px 6px;
 }
 
@@ -693,7 +693,7 @@ const toggleActive = (idx: number) => {
 
 .axis-text {
   font-size: 11px;
-  fill: #64748b;
+  fill: var(--color-text-muted);
   font-family: var(--font-mono, monospace);
 }
 
@@ -709,12 +709,13 @@ const toggleActive = (idx: number) => {
   min-width: 148px;
   max-width: 220px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #0f172a;
   color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.2);
   font-size: 0.78em;
   line-height: 1.35;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+  box-shadow: var(--shadow-elevated);
 }
 
 .tt-date {
@@ -780,7 +781,7 @@ const toggleActive = (idx: number) => {
   gap: 14px;
   margin-top: 10px;
   font-size: 0.78em;
-  color: #475569;
+  color: var(--color-text-secondary);
 }
 
 .legend-item {
@@ -797,15 +798,15 @@ const toggleActive = (idx: number) => {
 }
 
 .dot-up {
-  background: #16a34a;
+  background: var(--color-success);
 }
 
 .dot-down {
-  background: #dc2626;
+  background: var(--color-danger);
 }
 
 .dot-flat {
-  background: #0284c7;
+  background: var(--color-primary);
 }
 
 .dot-injured {
@@ -826,16 +827,16 @@ const toggleActive = (idx: number) => {
   padding: 6px 12px;
   font-size: 0.84em;
   font-weight: 500;
-  color: #334155;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background 0.15s;
 }
 
 .toggle-details-btn:hover {
-  background: #f1f5f9;
+  background: var(--color-surface-subtle);
 }
 
 .chevron {
@@ -853,9 +854,9 @@ const toggleActive = (idx: number) => {
 
 .table-scroll {
   overflow-x: auto;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
 }
 
 .history-table {
@@ -868,16 +869,17 @@ const toggleActive = (idx: number) => {
 .history-table td {
   padding: 8px 10px;
   text-align: left;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--color-border-subtle);
   white-space: nowrap;
+  color: var(--color-text);
 }
 
 .history-table th {
   font-size: 0.78em;
   text-transform: uppercase;
   letter-spacing: 0.3px;
-  color: #64748b;
-  background: #f8fafc;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
   font-weight: 600;
 }
 
@@ -903,17 +905,17 @@ const toggleActive = (idx: number) => {
 }
 
 .badge-injured {
-  background: #ffedd5;
+  background: rgba(234, 88, 12, 0.16);
   color: #c2410c;
 }
 
 .badge-disabled {
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
 }
 
 .badge-ok {
-  color: #94a3b8;
+  color: var(--color-text-muted);
 }
 
 .mobile-only {
@@ -927,9 +929,9 @@ const toggleActive = (idx: number) => {
 }
 
 .m-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
 }
 
@@ -942,12 +944,12 @@ const toggleActive = (idx: number) => {
 
 .m-date {
   font-size: 0.82em;
-  color: #475569;
+  color: var(--color-text-muted);
 }
 
 .m-price {
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .m-card-bottom {
@@ -959,7 +961,12 @@ const toggleActive = (idx: number) => {
 }
 
 .m-event {
-  color: #475569;
+  color: var(--color-text-secondary);
+}
+
+:global(:root[data-theme="dark"]) .badge-injured {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fdba74;
 }
 
 @media (max-width: 640px) {

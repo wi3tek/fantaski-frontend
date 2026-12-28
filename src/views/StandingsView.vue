@@ -5,6 +5,7 @@ import CountryFlag from '@/components/CountryFlag.vue'
 import { api } from '@/api/client'
 import { useI18n } from '@/i18n'
 import { buildFisSeasonOptions, getCurrentFisSeason, getFisSeasonRangeLabel } from '@/utils/season'
+import { useTableDensity } from '@/composables/useTableDensity'
 
 interface StandingAthlete {
   rank: number
@@ -27,6 +28,7 @@ const selectedSeason = ref(getCurrentFisSeason())
 const selectedCategory = ref('WC')
 
 const { t, formatCategory, formatStarts } = useI18n()
+const { density, isCompact, setDensity } = useTableDensity()
 
 const CATEGORY_CODES = ['WC', 'COC', 'FC', 'GP', 'OWG', 'WSC', 'SFWC', 'WJC', 'FESA']
 
@@ -94,9 +96,29 @@ onMounted(() => {
 
     <div class="standings-header">
       <h2>{{ t('nav.standings') }}</h2>
-      <p v-if="!isLoading && totalEvents > 0" class="events-count">
-        {{ t('standings.processed') }} <strong>{{ totalEvents }}</strong>
-      </p>
+      <div class="standings-header-meta">
+        <div class="density-toggle" role="group" :aria-label="t('common.densityLabel')">
+          <button
+            type="button"
+            class="density-btn"
+            :class="{ active: density === 'comfortable' }"
+            @click="setDensity('comfortable')"
+          >
+            {{ t('common.densityComfortable') }}
+          </button>
+          <button
+            type="button"
+            class="density-btn"
+            :class="{ active: density === 'compact' }"
+            @click="setDensity('compact')"
+          >
+            {{ t('common.densityCompact') }}
+          </button>
+        </div>
+        <p v-if="!isLoading && totalEvents > 0" class="events-count">
+          {{ t('standings.processed') }} <strong>{{ totalEvents }}</strong>
+        </p>
+      </div>
     </div>
 
     <div class="filters-container">
@@ -132,7 +154,7 @@ onMounted(() => {
     <div v-if="!isLoading">
       <div v-if="filteredStandings.length > 0">
         <div class="table-responsive desktop-only">
-          <table class="results-table">
+          <table class="results-table" :class="{ 'density-compact': isCompact }">
             <thead>
               <tr>
                 <th style="width: 70px; text-align: center">{{ t('common.rank') }}</th>
@@ -222,10 +244,11 @@ onMounted(() => {
 
 <style scoped>
 .page {
-  background: white;
+  background: var(--color-surface);
   padding: 20px 24px;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  border: none;
 }
 
 .standings-header {
@@ -233,23 +256,29 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 14px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border-subtle);
   padding-bottom: 10px;
   flex-wrap: wrap;
   gap: 10px;
 }
 .standings-header h2 {
   margin: 0;
-  color: #0f172a;
+  color: var(--color-text);
   font-size: 1.45em;
   font-weight: 800;
 }
+.standings-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .events-count {
   margin: 0;
-  background: #e0f2fe;
-  color: #0369a1;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
   padding: 4px 10px;
-  border-radius: 12px;
+  border-radius: 999px;
   font-size: 0.8em;
   font-weight: 600;
 }
@@ -258,11 +287,11 @@ onMounted(() => {
 .filters-container {
   display: flex;
   gap: 10px;
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
   padding: 12px 14px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   margin-bottom: 16px;
-  border: 1px solid #e2e8f0;
+  border: none;
   align-items: flex-end;
   flex-wrap: wrap;
 }
@@ -277,9 +306,9 @@ onMounted(() => {
   flex: 2 1 200px;
 }
 .filter-box label {
-  font-size: 0.75em;
-  color: #64748b;
-  font-weight: 500;
+  font-size: 0.72em;
+  color: var(--color-text-muted);
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   height: 16px;
@@ -287,17 +316,17 @@ onMounted(() => {
 }
 .filter-input {
   padding: 6px 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   font-size: 0.88em;
-  background: white;
+  background: var(--color-surface);
   width: 100%;
   box-sizing: border-box;
-  color: #1e293b;
+  color: var(--color-text);
 }
 .filter-input:focus {
   outline: none;
-  border-color: #0284c7;
+  border-color: var(--color-primary);
 }
 
 /* TABELA WYNIKÓW */
@@ -308,30 +337,39 @@ onMounted(() => {
   font-size: 0.88em;
 }
 .results-table th {
-  background-color: #f1f5f9;
-  color: #475569;
-  padding: 8px 10px;
-  font-size: 0.75em;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  padding: 9px 10px;
+  font-size: 0.72em;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  font-weight: 600;
+  font-weight: 700;
+  border-bottom: 1px solid var(--color-border);
 }
 .results-table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid #e2e8f0;
-  color: #334155;
+  padding: 10px 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+}
+.results-table.density-compact th,
+.results-table.density-compact td {
+  padding: 4px 8px;
+}
+.results-table.density-compact .rank-badge {
+  padding: 1px 5px;
+  font-size: 0.8em;
 }
 .results-table tbody tr {
-  transition: background-color 0.15s;
+  transition: background-color 0.12s ease;
 }
 .results-table tbody tr:hover {
-  background-color: #f8fafc;
+  background-color: var(--color-surface-subtle);
 }
 
 /* Podium Highlights */
-.podium-gold { background-color: rgba(254, 243, 199, 0.4); }
-.podium-silver { background-color: rgba(241, 245, 249, 0.6); }
-.podium-bronze { background-color: rgba(254, 237, 213, 0.3); }
+.podium-gold { background-color: var(--color-warning-soft); }
+.podium-silver { background-color: var(--color-surface-subtle); }
+.podium-bronze { background-color: rgba(234, 88, 12, 0.1); }
 
 .rank-badge {
   display: inline-flex;
@@ -340,38 +378,38 @@ onMounted(() => {
   gap: 2px;
   flex-shrink: 0;
   white-space: nowrap;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-weight: 600;
-  font-size: 0.85em;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.84em;
 }
 .rank-badge.gold {
-  background: #fef3c7;
-  color: #b45309;
-  border: 1px solid #fde68a;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
 }
 .rank-badge.silver {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
 }
 .rank-badge.bronze {
-  background: #ffedd5;
+  background: rgba(234, 88, 12, 0.14);
   color: #c2410c;
-  border: 1px solid #fed7aa;
+}
+:global(:root[data-theme="dark"]) .rank-badge.bronze {
+  color: #fb923c;
 }
 .rank-badge.normal {
-  color: #475569;
+  color: var(--color-text-muted);
 }
 
 .athlete-link {
-  color: #0284c7;
+  color: var(--color-primary);
   text-decoration: none;
-  font-weight: 500;
+  font-weight: 600;
 }
 .athlete-link:hover {
   text-decoration: underline;
-  color: #0284c7;
+  color: var(--color-primary-hover);
 }
 
 .country-chip {
@@ -386,22 +424,21 @@ onMounted(() => {
 }
 
 .starts-col {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 500;
 }
 .points-col {
   font-size: 0.95em;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 /* PUSTY STAN */
 .no-results {
   text-align: center;
   padding: 35px 20px;
-  color: #64748b;
-  background: #f8fafc;
-  border-radius: 6px;
-  border: 1px dashed #cbd5e1;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-md);
 }
 .no-results .icon {
   font-size: 2.2em;
@@ -412,7 +449,7 @@ onMounted(() => {
   margin: 0 0 6px 0;
   font-weight: 700;
   font-size: 1em;
-  color: #334155;
+  color: var(--color-text-secondary);
 }
 
 .starts-col,
@@ -452,30 +489,42 @@ onMounted(() => {
   }
   .standings-mobile-list {
     flex-direction: column;
-    gap: 6px;
+    gap: 0;
   }
   .standing-m-card {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 10px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 9px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    padding: 10px 6px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--color-border-subtle);
+    border-radius: 0;
+  }
+  .standing-m-card:last-child {
+    border-bottom: none;
   }
   .standing-m-card.podium-gold {
-    background: rgba(254, 243, 199, 0.45);
-    border-color: #fde68a;
+    background: var(--color-warning-soft);
+    border-radius: var(--radius-md);
+    padding: 10px;
+    margin-bottom: 4px;
+    border-bottom: none;
   }
   .standing-m-card.podium-silver {
-    background: rgba(241, 245, 249, 0.8);
-    border-color: #cbd5e1;
+    background: var(--color-surface-subtle);
+    border-radius: var(--radius-md);
+    padding: 10px;
+    margin-bottom: 4px;
+    border-bottom: none;
   }
   .standing-m-card.podium-bronze {
-    background: rgba(254, 237, 213, 0.45);
-    border-color: #fed7aa;
+    background: rgba(234, 88, 12, 0.1);
+    border-radius: var(--radius-md);
+    padding: 10px;
+    margin-bottom: 4px;
+    border-bottom: none;
   }
   .st-m-left {
     display: flex;
@@ -487,11 +536,12 @@ onMounted(() => {
   .st-rank-num {
     min-width: 26px;
     text-align: center;
-    background: #f1f5f9;
+    background: var(--color-surface-subtle);
     padding: 2px 5px;
     border-radius: 5px;
     font-weight: 700;
     font-size: 0.76rem;
+    color: var(--color-text-secondary);
   }
   .st-m-identity {
     display: flex;
@@ -507,7 +557,7 @@ onMounted(() => {
   }
   .st-m-meta {
     font-size: 0.7rem;
-    color: #64748b;
+    color: var(--color-text-muted);
   }
   .st-m-points {
     display: flex;
@@ -516,18 +566,17 @@ onMounted(() => {
     flex-shrink: 0;
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-subtle);
     padding: 3px 8px;
     border-radius: 7px;
   }
   .st-m-points strong {
     font-size: 0.88rem;
-    color: #0f172a;
+    color: var(--color-text);
   }
   .st-m-points small {
     font-size: 0.68rem;
-    color: #64748b;
+    color: var(--color-text-muted);
   }
 }
 </style>

@@ -1,8 +1,10 @@
 :root {
+    color-scheme: light;
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --touch-target-min: 44px;
     --header-height: 56px;
+    --bottom-tab-height: 60px;
 
     /* Skala typografii (Minor Third 1.2) */
     --text-xs: 0.72rem;
@@ -11,15 +13,16 @@
     --text-md: 0.9375rem;
     --text-lg: 1.125rem;
 
-    /* Spójna paleta kolorów FantaSKI (Winter / Alpine Sky Theme) */
+    /* Spójna paleta kolorów FantaSKI (Alpine Telemetry) */
     --color-primary: #0284c7;
     --color-primary-hover: #0369a1;
     --color-primary-soft: #e0f2fe;
     --color-accent: #2563eb;
-    --color-bg: #f8fafc;
+    --color-bg: #f6f8fb;
     --color-surface: #ffffff;
     --color-surface-subtle: #f1f5f9;
     --color-border: #e2e8f0;
+    --color-border-subtle: #eef2f6;
     --color-border-strong: #cbd5e1;
     --color-text: #0f172a;
     --color-text-secondary: #334155;
@@ -27,11 +30,88 @@
     --color-success: #16a34a;
     --color-warning: #d97706;
     --color-danger: #dc2626;
+
+    /* Semantyczne tła statusów i zmian cen (Alpine Telemetry) */
+    --color-success-soft: #dcfce7;
+    --color-success-text: #166534;
+    --color-success-border: #bbf7d0;
+    --color-warning-soft: #fef3c7;
+    --color-warning-text: #92400e;
+    --color-warning-border: #fde68a;
+    --color-danger-soft: #fee2e2;
+    --color-danger-text: #991b1b;
+    --color-danger-border: #fecaca;
+    --color-info-soft: #dbeafe;
+    --color-info-text: #1e40af;
+    --color-info-border: #bfdbfe;
+
+    /* Tokeny „Alpine Telemetry” */
+    --color-hero-bg: linear-gradient(135deg, #0b1526 0%, #112240 60%, #16325b 100%);
+    --color-hero-text: #f8fafc;
+    --color-hero-muted: #94a3b8;
+    --color-hero-border: rgba(148, 163, 184, 0.2);
+    --color-live: #e11d48;
+    --color-cyan: #0ea5e9;
+    --color-gold: #d97706;
+    --color-header-bg: rgba(255, 255, 255, 0.92);
+    --color-bottom-nav-bg: rgba(255, 255, 255, 0.88);
+
     --radius-sm: 6px;
     --radius-md: 8px;
     --radius-lg: 12px;
     --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
     --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-elevated: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+/* Motyw ciemny „Floodlights” */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-primary: #38bdf8;
+    --color-primary-hover: #7dd3fc;
+    --color-primary-soft: #0c2c4a;
+    --color-accent: #38bdf8;
+    --color-bg: #0b1220;
+    --color-surface: #111a2e;
+    --color-surface-subtle: #182338;
+    --color-border: rgba(148, 163, 184, 0.16);
+    --color-border-subtle: rgba(148, 163, 184, 0.1);
+    --color-border-strong: rgba(148, 163, 184, 0.28);
+    --color-text: #f1f5f9;
+    --color-text-secondary: #cbd5e1;
+    --color-text-muted: #94a3b8;
+    --color-success: #22c55e;
+    --color-warning: #f59e0b;
+    --color-danger: #f43f5e;
+
+    --color-success-soft: rgba(34, 197, 94, 0.16);
+    --color-success-text: #4ade80;
+    --color-success-border: rgba(34, 197, 94, 0.28);
+    --color-warning-soft: rgba(245, 158, 11, 0.16);
+    --color-warning-text: #fbbf24;
+    --color-warning-border: rgba(245, 158, 11, 0.3);
+    --color-danger-soft: rgba(244, 63, 94, 0.16);
+    --color-danger-text: #fb7185;
+    --color-danger-border: rgba(244, 63, 94, 0.3);
+    --color-info-soft: rgba(56, 189, 248, 0.16);
+    --color-info-text: #7dd3fc;
+    --color-info-border: rgba(56, 189, 248, 0.28);
+
+    --color-hero-bg: linear-gradient(135deg, #060d1b 0%, #0f1f3a 60%, #163056 100%);
+    --color-hero-text: #f8fafc;
+    --color-hero-muted: #94a3b8;
+    --color-hero-border: rgba(148, 163, 184, 0.22);
+    --color-live: #f43f5e;
+    --color-cyan: #38bdf8;
+    --color-gold: #f59e0b;
+    --color-header-bg: rgba(11, 18, 32, 0.9);
+    --color-bottom-nav-bg: rgba(11, 18, 32, 0.86);
+
+    --shadow-sm: 0 1px 3px rgba(2, 6, 23, 0.4);
+    --shadow-md: 0 4px 12px rgba(2, 6, 23, 0.5);
+    --shadow-card: 0 1px 2px rgba(2, 6, 23, 0.35);
+    --shadow-elevated: 0 8px 24px rgba(2, 6, 23, 0.55);
 }
 
 /* 1. Zerowanie marginesów i ustawienie poprawnego liczenia wielkości (box-sizing) */
@@ -119,8 +199,15 @@ button,
 label {
     font-size: 0.78rem;
     font-weight: 500;
-    color: #475569;
+    color: var(--color-text-secondary);
     letter-spacing: 0.01em;
+}
+
+/* Natywne kontrolki w trybie ciemnym */
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea {
+    color-scheme: dark;
 }
 
 /* 2. GLOBALNY RESET DLA LINKÓW - od teraz każdy RouterLink/link w aplikacji
@@ -225,25 +312,25 @@ th:hover {
 
 /* Karty (Cards) */
 .card {
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+    background: var(--color-surface);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
     padding: 20px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--color-border);
 }
 .card-header {
-    border-bottom: 2px solid #f1f5f9;
+    border-bottom: 1px solid var(--color-border-subtle);
     padding-bottom: 10px;
     margin-bottom: 20px;
 }
 .card-header h3, .card-header h2 {
     margin: 0 0 5px 0;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 1.3em;
 }
 .subtitle {
     margin: 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: 0.9em;
 }
 
@@ -280,27 +367,29 @@ th:hover {
     gap: 8px;
     cursor: pointer;
     font-weight: normal;
-    color: #1e293b;
+    color: var(--color-text);
 }
 .toggle-label input[type='checkbox'] {
     width: 16px;
     height: 16px;
     cursor: pointer;
-    accent-color: #0284c7;
+    accent-color: var(--color-primary);
 }
 .filter-group {
     display: flex;
     flex-direction: column;
     font-size: 0.85em;
-    color: #475569;
+    color: var(--color-text-secondary);
     font-weight: 500;
     gap: 6px;
 }
 .filter-group input,
 .filter-group select {
     padding: 8px 12px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--color-border-strong);
     border-radius: 6px;
+    background-color: var(--color-surface);
+    color: var(--color-text);
     font-size: 0.95em;
     font-family: inherit;
     box-sizing: border-box;
@@ -418,17 +507,17 @@ th:hover {
     position: sticky;
     left: 0;
     z-index: 5;
-    background-color: #ffffff;
+    background-color: var(--color-surface);
 }
 .table-sticky-col th:first-child {
     z-index: 10;
-    background-color: #f1f5f9;
+    background-color: var(--color-surface-subtle);
 }
 .table-sticky-col tr:nth-child(even) td:first-child {
-    background-color: #f8fafc;
+    background-color: var(--color-bg);
 }
 .table-sticky-col tr:hover td:first-child {
-    background-color: #f1f5f9;
+    background-color: var(--color-surface-subtle);
 }
 .table-sticky-col th:first-child::after,
 .table-sticky-col td:first-child::after {
@@ -531,13 +620,61 @@ th:hover {
     height: 6px;
 }
 ::-webkit-scrollbar-track {
-    background: #f1f5f9;
+    background: var(--color-surface-subtle);
     border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb {
-    background: #94a3b8;
+    background: var(--color-border-strong);
     border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-    background: #0284c7;
+    background: var(--color-primary);
+}
+:root[data-theme="dark"] ::-webkit-scrollbar-track {
+    background: #0f172a;
+}
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb {
+    background: #334155;
+}
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-primary);
+}
+
+/* =========================================
+   PRZEŁĄCZNIK GĘSTOŚCI TABELI (Etap 5)
+   ========================================= */
+.density-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: var(--color-surface-subtle);
+    border-radius: var(--radius-md);
+    padding: 2px;
+    gap: 2px;
+    flex-shrink: 0;
+}
+.density-btn {
+    border: none;
+    background: transparent;
+    color: var(--color-text-muted);
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 26px;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.density-btn:hover {
+    color: var(--color-text);
+}
+.density-btn.active {
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-card);
+}
+
+@media (max-width: 768px) {
+    .density-toggle {
+        display: none;
+    }
 }

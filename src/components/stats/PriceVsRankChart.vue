@@ -802,13 +802,13 @@ const showQuadrantLabels = computed(() => {
 
 .prc-tip-text {
   font-size: 0.74rem;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .prc-mobile-toggle {
-  border: 1px solid #0284c7;
-  background: #e0f2fe;
-  color: #0369a1;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
   font-size: 0.76rem;
   font-weight: 700;
   padding: 6px 12px;
@@ -821,8 +821,8 @@ const showQuadrantLabels = computed(() => {
   width: 100%;
   max-width: 880px;
   margin: 0 auto;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--color-border-subtle);
   border-radius: 10px;
   padding: 12px;
 }
@@ -841,14 +841,14 @@ const showQuadrantLabels = computed(() => {
 .prc-axis-tick {
   font-size: 11px;
   font-weight: 600;
-  fill: #64748b;
+  fill: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .prc-axis-title {
   font-size: 12px;
   font-weight: 700;
-  fill: #334155;
+  fill: var(--color-text-secondary);
 }
 
 .prc-quad-text {
@@ -1055,12 +1055,12 @@ const showQuadrantLabels = computed(() => {
   align-items: center;
   padding: 6px 2px;
   font-size: 0.84rem;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .prc-count-pill {
-  background: #e2e8f0;
-  color: #334155;
+  background: var(--color-border);
+  color: var(--color-text-secondary);
   font-size: 0.72rem;
   font-weight: 800;
   padding: 2px 8px;
@@ -1074,8 +1074,8 @@ const showQuadrantLabels = computed(() => {
 }
 
 .prc-value-row {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border-subtle);
   border-radius: 9px;
   padding: 10px 11px;
   display: flex;

@@ -6,6 +6,8 @@ import { useNotice } from '@/stores/notice'
 import { useFeedback } from '@/composables/useFeedback'
 import { useNotifications } from '@/stores/notifications'
 import { useI18n, type LocaleCode } from '@/i18n'
+import { useTheme } from '@/composables/useTheme'
+import AppIcon from '@/components/AppIcon.vue'
 import { api, clearApiCache } from '@/api/client'
 
 const auth = useAuth()
@@ -14,6 +16,7 @@ const feedback = useFeedback()
 const route = useRoute()
 const router = useRouter()
 const { locale, currentOption, locales, setLocale, t } = useI18n()
+const { isDark, toggleTheme } = useTheme()
 const isLangDropdownOpen = ref<boolean>(false)
 const {
   unreadCount,
@@ -434,7 +437,8 @@ onUnmounted(() => {
           </div>
 
           <RouterLink v-if="auth.isAuthenticated.value" to="/dashboard" @click="closeNavigation">
-            {{ t('nav.dashboard') }}
+            <AppIcon name="home" :size="15" />
+            <span>{{ t('nav.dashboard') }}</span>
           </RouterLink>
           <RouterLink
             v-if="auth.isAuthenticated.value && liveStatus.enabled"
@@ -455,13 +459,23 @@ onUnmounted(() => {
           </RouterLink>
 
           <div class="drawer-section-label">{{ t('nav.dbSection') }}</div>
-          <RouterLink to="/athletes" @click="closeNavigation">{{ t('nav.athletes') }}</RouterLink>
-          <RouterLink to="/sessions" @click="closeNavigation">{{ t('nav.sessions') }}</RouterLink>
-          <RouterLink to="/hills" @click="closeNavigation">{{ t('nav.hills') }}</RouterLink>
+          <RouterLink to="/athletes" @click="closeNavigation">
+            <AppIcon name="users" :size="15" />
+            <span>{{ t('nav.athletes') }}</span>
+          </RouterLink>
+          <RouterLink to="/sessions" @click="closeNavigation">
+            <AppIcon name="calendar" :size="15" />
+            <span>{{ t('nav.sessions') }}</span>
+          </RouterLink>
+          <RouterLink to="/hills" @click="closeNavigation">
+            <AppIcon name="mountain" :size="15" />
+            <span>{{ t('nav.hills') }}</span>
+          </RouterLink>
 
           <div class="drawer-section-label">{{ t('nav.eventsSection') }}</div>
           <RouterLink to="/standings" @click="closeNavigation" :title="t('nav.titleStandings')">
-            {{ t('nav.standings') }}
+            <AppIcon name="trophy" :size="15" />
+            <span>{{ t('nav.standings') }}</span>
           </RouterLink>
           <RouterLink
             to="/draft"
@@ -469,7 +483,8 @@ onUnmounted(() => {
             :class="{ 'nav-locked': !auth.isAuthenticated.value }"
             :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleDraft')"
           >
-            {{ t('nav.draft') }}
+            <AppIcon name="table" :size="15" />
+            <span>{{ t('nav.draft') }}</span>
             <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
           </RouterLink>
 
@@ -480,7 +495,8 @@ onUnmounted(() => {
               @click.stop="isStatsDropdownOpen = !isStatsDropdownOpen"
               :class="{ 'nav-locked': !auth.isAuthenticated.value }"
             >
-              {{ t('nav.tools') }}
+              <AppIcon name="sliders" :size="15" />
+              <span>{{ t('nav.tools') }}</span>
               <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
               <span class="arrow" :class="{ up: isStatsDropdownOpen }">▼</span>
             </button>
@@ -491,7 +507,8 @@ onUnmounted(() => {
                 :class="{ 'nav-locked': !auth.isAuthenticated.value }"
                 :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleStats')"
               >
-                {{ t('nav.stats') }}
+                <AppIcon name="bar-chart" :size="15" />
+                <span>{{ t('nav.stats') }}</span>
                 <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
               </RouterLink>
               <RouterLink
@@ -500,7 +517,8 @@ onUnmounted(() => {
                 :class="{ 'nav-locked': !auth.isPro.value }"
                 :title="!auth.isPro.value ? t('nav.titlePredLocked') : t('nav.predictions')"
               >
-                {{ t('nav.predictions') }}
+                <AppIcon name="sparkles" :size="15" />
+                <span>{{ t('nav.predictions') }}</span>
                 <span v-if="!auth.isPro.value" class="lock-icon">🔒</span>
                 <span class="badge-pro-mini">PRO</span>
               </RouterLink>
@@ -511,7 +529,8 @@ onUnmounted(() => {
           <template v-if="auth.isAdmin.value">
             <div class="drawer-section-label">{{ t('nav.adminSection') }}</div>
             <RouterLink to="/admin" class="admin-link" @click="closeNavigation">
-              {{ t('nav.admin') }}
+              <AppIcon name="sliders" :size="15" />
+              <span>{{ t('nav.admin') }}</span>
             </RouterLink>
           </template>
 
@@ -519,10 +538,12 @@ onUnmounted(() => {
           <div v-if="auth.isAuthenticated.value" class="mobile-only-account">
             <div class="drawer-section-label">{{ t('nav.accountSection') }}</div>
             <RouterLink to="/profile" @click="closeNavigation">
-              {{ t('nav.profile') }}
+              <AppIcon name="users" :size="15" />
+              <span>{{ t('nav.profile') }}</span>
             </RouterLink>
             <button class="logout-menu-btn" @click="handleLogout">
-              {{ t('nav.logout') }}
+              <AppIcon name="external-link" :size="15" />
+              <span>{{ t('nav.logout') }}</span>
             </button>
           </div>
 
@@ -581,13 +602,16 @@ onUnmounted(() => {
                 <div class="user-info-role">Plan: <strong>{{ getRoleFullLabel(auth.user.value?.role) }}</strong></div>
               </div>
               <RouterLink to="/profile" @click="closeNavigation">
-                {{ t('nav.profile') }}
+                <AppIcon name="users" :size="15" />
+                <span>{{ t('nav.profile') }}</span>
               </RouterLink>
               <RouterLink v-if="auth.isAdmin.value" to="/admin" @click="closeNavigation">
-                {{ t('nav.admin') }}
+                <AppIcon name="sliders" :size="15" />
+                <span>{{ t('nav.admin') }}</span>
               </RouterLink>
               <button class="logout-menu-btn" @click="handleLogout">
-                {{ t('nav.logout') }}
+                <AppIcon name="external-link" :size="15" />
+                <span>{{ t('nav.logout') }}</span>
               </button>
             </div>
           </div>
@@ -598,6 +622,17 @@ onUnmounted(() => {
             @click="auth.isAuthModalOpen.value = true; closeNavigation()"
           >
             {{ t('nav.login') }}
+          </button>
+
+          <!-- PRZEŁĄCZNIK MOTYWU (JASNY / CIEMNY) -->
+          <button
+            type="button"
+            class="theme-toggle-btn"
+            :title="isDark ? t('nav.themeToLight') : t('nav.themeToDark')"
+            :aria-label="isDark ? t('nav.themeToLight') : t('nav.themeToDark')"
+            @click="toggleTheme"
+          >
+            <AppIcon :name="isDark ? 'sun' : 'moon'" :size="17" />
           </button>
 
           <!-- WYBÓR JĘZYKA (DESKTOP) -->
@@ -699,6 +734,73 @@ onUnmounted(() => {
     <main class="app-content">
       <RouterView />
     </main>
+
+    <!-- DOLNY PASEK NAWIGACJI (TYLKO MOBILE <= 768px) -->
+    <nav class="bottom-tab-bar" :aria-label="t('nav.bottomNavAria')">
+      <RouterLink
+        to="/"
+        class="bottom-tab-item"
+        :class="{ active: route.path === '/' || route.path === '/dashboard' }"
+        @click="closeNavigation"
+      >
+        <AppIcon name="home" :size="20" />
+        <span class="bottom-tab-label">{{ t('nav.tab.home') }}</span>
+      </RouterLink>
+
+      <RouterLink
+        v-if="auth.isAuthenticated.value && liveStatus.enabled"
+        to="/live"
+        class="bottom-tab-item bottom-tab-live"
+        :class="[`live-${liveStatus.pulse_level}`, { active: route.path.startsWith('/live') }]"
+        @click="closeNavigation"
+      >
+        <span class="bottom-tab-icon-wrap">
+          <AppIcon name="radio" :size="20" />
+          <span class="live-nav-dot bottom-live-dot" aria-hidden="true"></span>
+        </span>
+        <span class="bottom-tab-label">{{ t('nav.tab.live') }}</span>
+      </RouterLink>
+      <RouterLink
+        v-else
+        to="/athletes"
+        class="bottom-tab-item"
+        :class="{ active: route.path.startsWith('/athletes') }"
+        @click="closeNavigation"
+      >
+        <AppIcon name="users" :size="20" />
+        <span class="bottom-tab-label">{{ t('nav.tab.athletes') }}</span>
+      </RouterLink>
+
+      <RouterLink
+        to="/sessions"
+        class="bottom-tab-item"
+        :class="{ active: route.path.startsWith('/sessions') || route.path.startsWith('/weekend') }"
+        @click="closeNavigation"
+      >
+        <AppIcon name="calendar" :size="20" />
+        <span class="bottom-tab-label">{{ t('nav.tab.sessions') }}</span>
+      </RouterLink>
+
+      <RouterLink
+        to="/stats"
+        class="bottom-tab-item"
+        :class="{ active: route.path.startsWith('/stats') }"
+        @click="closeNavigation"
+      >
+        <AppIcon name="bar-chart" :size="20" />
+        <span class="bottom-tab-label">{{ t('nav.tab.stats') }}</span>
+      </RouterLink>
+
+      <RouterLink
+        to="/draft"
+        class="bottom-tab-item"
+        :class="{ active: route.path.startsWith('/draft') }"
+        @click="closeNavigation"
+      >
+        <AppIcon name="trophy" :size="20" />
+        <span class="bottom-tab-label">{{ t('nav.tab.draft') }}</span>
+      </RouterLink>
+    </nav>
 
     <!-- MODAL LOGOWANIA GOOGLE & DEV -->
     <div
@@ -990,22 +1092,25 @@ onUnmounted(() => {
   max-width: 100%;
   overflow-x: clip;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* --- STICKY HEADER (NOWOCZESNY, ALPEJSKI) --- */
+/* --- STICKY HEADER (ALPINE TELEMETRY) --- */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 10000;
-  background-color: #0f172a;
-  border-bottom: 1px solid #1e293b;
-  color: white;
+  background-color: var(--color-header-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
   padding: 10px 0;
   width: 100%;
   max-width: 100%;
-  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.25);
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .header-container {
@@ -1029,7 +1134,7 @@ onUnmounted(() => {
 
 .brand-link {
   text-decoration: none;
-  color: white;
+  color: var(--color-text);
   flex-shrink: 0;
 }
 
@@ -1069,12 +1174,12 @@ onUnmounted(() => {
 }
 
 .logo-text strong {
-  color: #38bdf8;
+  color: var(--color-primary);
 }
 
 .nav-links {
   display: flex;
-  gap: 2px;
+  gap: 4px;
   align-items: center;
   margin-left: 10px;
   flex: 1 1 auto;
@@ -1083,27 +1188,40 @@ onUnmounted(() => {
 }
 
 .nav-links a {
-  color: #cbd5e1;
+  position: relative;
+  color: var(--color-text-secondary);
   text-decoration: none;
-  font-size: 0.8em;
+  font-size: 0.82em;
   font-weight: 500;
-  padding: 6px 6px;
-  border-radius: 6px;
-  transition: all 0.2s;
+  padding: 6px 9px;
+  border-radius: 7px;
+  transition: color 0.18s ease, background-color 0.18s ease;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   white-space: nowrap;
 }
 
 .nav-links a:hover {
-  color: white;
-  background-color: #1e293b;
+  color: var(--color-text);
+  background-color: var(--color-surface-subtle);
 }
 
 .nav-links a.router-link-active {
-  color: #38bdf8;
-  background-color: rgba(56, 189, 248, 0.12);
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  font-weight: 600;
+}
+
+.nav-links a.router-link-active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 999px;
+  background-color: var(--color-primary);
 }
 
 /* --- ZAKŁADKA LIVE W MENU --- */
@@ -1119,50 +1237,52 @@ onUnmounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #64748b;
+  background: var(--color-text-muted);
   flex-shrink: 0;
 }
 
 .nav-live-link.live-strong {
-  color: #fecaca !important;
-  background-color: rgba(239, 68, 68, 0.16);
-  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: var(--color-live) !important;
+  background-color: rgba(225, 29, 72, 0.1);
+  border: 1px solid rgba(225, 29, 72, 0.35);
 }
 
 .nav-live-link.live-strong .live-nav-dot {
-  background: #ef4444;
+  background: var(--color-live);
   animation: navLivePulseStrong 1.35s ease-in-out infinite;
 }
 
 .nav-live-link.live-soft {
-  color: #fde68a !important;
+  color: var(--color-warning) !important;
+  background-color: rgba(217, 119, 6, 0.08);
 }
 
 .nav-live-link.live-soft .live-nav-dot {
-  background: #f59e0b;
+  background: var(--color-warning);
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
 }
 
 .nav-live-link.live-none .live-nav-dot {
-  background: #64748b;
+  background: var(--color-text-muted);
   opacity: 0.7;
 }
 
 @keyframes navLivePulseStrong {
   0%, 100% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75);
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.65);
   }
   50% {
     transform: scale(1.18);
-    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+    box-shadow: 0 0 0 6px rgba(225, 29, 72, 0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav-live-link.live-strong .live-nav-dot {
+  .nav-live-link.live-strong .live-nav-dot,
+  .bottom-tab-live.live-strong .bottom-live-dot {
     animation: none !important;
-    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35);
+    box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.35);
   }
 }
 
@@ -1198,13 +1318,13 @@ onUnmounted(() => {
 }
 
 .nav-locked {
-  opacity: 0.88;
-  color: #cbd5e1 !important;
+  opacity: 0.82;
+  color: var(--color-text-muted) !important;
   transition: opacity 0.2s, filter 0.2s;
 }
 
 .nav-locked:hover {
-  opacity: 0.95;
+  opacity: 1;
 }
 
 .lock-icon {
@@ -1213,7 +1333,7 @@ onUnmounted(() => {
 }
 
 .admin-link {
-  color: #cbd5e1 !important;
+  color: var(--color-text-secondary) !important;
 }
 
 .login-btn {
@@ -1241,9 +1361,9 @@ onUnmounted(() => {
 }
 
 .user-btn {
-  background: #1e293b;
-  border: 1px solid #334155;
-  color: white;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   padding: 4px 10px;
   border-radius: 20px;
   cursor: pointer;
@@ -1251,11 +1371,11 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   font-size: 0.85em;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, background-color 0.2s;
 }
 
 .user-btn:hover {
-  border-color: #64748b;
+  border-color: var(--color-border-strong);
 }
 
 .user-avatar {
@@ -1313,12 +1433,12 @@ onUnmounted(() => {
 
 .user-info-box {
   padding: 8px 14px;
-  border-bottom: 1px solid #334155;
+  border-bottom: 1px solid var(--color-border-subtle);
   font-size: 0.8em;
 }
 
 .user-info-email {
-  color: #94a3b8;
+  color: var(--color-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1326,15 +1446,16 @@ onUnmounted(() => {
 
 .user-info-role {
   margin-top: 4px;
-  color: #cbd5e1;
+  color: var(--color-text-secondary);
 }
 
 .logout-menu-btn {
   width: 100%;
   text-align: left;
+  justify-content: flex-start;
   background: none;
   border: none;
-  color: #f87171;
+  color: var(--color-danger);
   padding: 8px 14px;
   font-size: 0.85em;
   cursor: pointer;
@@ -1342,7 +1463,7 @@ onUnmounted(() => {
 }
 
 .logout-menu-btn:hover {
-  background-color: #1e293b;
+  background-color: var(--color-surface-subtle);
 }
 
 .notif-menu-container {
@@ -1351,9 +1472,9 @@ onUnmounted(() => {
 
 .notif-bell-btn {
   position: relative;
-  background: #1e293b;
-  border: 1px solid #334155;
-  color: #ffffff;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   border-radius: 999px;
   padding: 5px 10px;
   cursor: pointer;
@@ -1361,10 +1482,11 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: border-color 0.2s;
 }
 
 .notif-bell-btn:hover {
-  border-color: #64748b;
+  border-color: var(--color-border-strong);
 }
 
 .notif-badge {
@@ -1561,22 +1683,22 @@ onUnmounted(() => {
 .dropdown-btn {
   background: none;
   border: none;
-  color: #94a3b8;
-  font-size: 0.88em;
+  color: var(--color-text-secondary);
+  font-size: 0.82em;
   font-weight: 500;
   cursor: pointer;
-  padding: 6px 10px;
-  border-radius: 6px;
+  padding: 6px 9px;
+  border-radius: 7px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   white-space: nowrap;
-  transition: all 0.2s;
+  transition: color 0.18s ease, background-color 0.18s ease;
 }
 
 .dropdown-btn:hover {
-  color: white;
-  background-color: #1e293b;
+  color: var(--color-text);
+  background-color: var(--color-surface-subtle);
 }
 
 .arrow {
@@ -1591,28 +1713,33 @@ onUnmounted(() => {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  background-color: #0f172a;
-  border: 1px solid #334155;
-  border-radius: 6px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
   padding: 6px 0;
   display: flex;
   flex-direction: column;
-  min-width: 170px;
-  box-shadow: 0 10px 20px -3px rgba(0, 0, 0, 0.5);
+  min-width: 185px;
+  box-shadow: var(--shadow-elevated);
   z-index: 10001;
 }
 
 .dropdown-menu a {
   padding: 8px 14px;
-  color: #cbd5e1;
+  color: var(--color-text-secondary);
   display: flex;
   align-items: center;
+  gap: 8px;
   font-size: 0.85em;
 }
 
 .dropdown-menu a:hover {
-  background-color: #1e293b;
-  color: #38bdf8;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-primary);
+}
+
+.dropdown-menu a.router-link-active::after {
+  display: none;
 }
 
 /* --- KONTENER GŁÓWNY --- */
@@ -1651,9 +1778,140 @@ onUnmounted(() => {
   display: block;
   width: 100%;
   height: 2px;
-  background-color: #cbd5e1;
+  background-color: var(--color-text-secondary);
   border-radius: 2px;
   transition: all 0.2s;
+}
+
+/* --- BOTTOM TAB BAR (ONLY MOBILE <= 768px) --- */
+.bottom-tab-bar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .bottom-tab-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    background: var(--color-bottom-nav-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--color-border);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
+  }
+
+  .bottom-tab-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: var(--bottom-tab-height);
+    padding: 6px 4px;
+    color: var(--color-text-muted);
+    text-decoration: none;
+    transition: color 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bottom-tab-item::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 2.5px;
+    border-radius: 0 0 999px 999px;
+    background: var(--color-primary);
+    opacity: 0;
+    transform: scaleX(0.4);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+
+  .bottom-tab-item.active {
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+
+  .bottom-tab-item.active::before {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  .bottom-tab-label {
+    font-size: 10.5px;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .bottom-tab-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .bottom-live-dot {
+    position: absolute;
+    top: -2px;
+    right: -5px;
+    width: 7px;
+    height: 7px;
+  }
+
+  .bottom-tab-live.live-strong {
+    color: var(--color-live);
+  }
+
+  .bottom-tab-live.live-strong::before {
+    background: var(--color-live);
+  }
+
+  .bottom-tab-live.live-strong .bottom-live-dot {
+    background: var(--color-live);
+    animation: navLivePulseStrong 1.35s ease-in-out infinite;
+  }
+
+  .bottom-tab-live.live-soft {
+    color: var(--color-warning);
+  }
+
+  .bottom-tab-live.live-soft::before {
+    background: var(--color-warning);
+  }
+
+  .bottom-tab-live.live-soft .bottom-live-dot {
+    background: var(--color-warning);
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+  }
+
+  .bottom-tab-live.live-none .bottom-live-dot {
+    background: var(--color-text-muted);
+    opacity: 0.7;
+  }
+
+  .app-content {
+    padding-bottom: calc(var(--bottom-tab-height) + env(safe-area-inset-bottom, 0px) + 16px) !important;
+  }
+
+  .app-footer {
+    padding-bottom: calc(var(--bottom-tab-height) + env(safe-area-inset-bottom, 0px) + 14px);
+  }
+
+  .live-toast {
+    bottom: calc(var(--bottom-tab-height) + env(safe-area-inset-bottom, 0px) + 12px);
+  }
 }
 
 .menu-overlay {
@@ -1683,13 +1941,14 @@ onUnmounted(() => {
 }
 
 .auth-modal {
-  background: white;
-  color: #0f172a;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
   border-radius: 12px;
   max-width: 440px;
   width: 100%;
   padding: 28px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-elevated);
   position: relative;
   animation: modalIn 0.2s ease-out;
 }
@@ -1730,7 +1989,7 @@ onUnmounted(() => {
 }
 
 .notice-desc {
-  color: #475569;
+  color: var(--color-text-secondary);
   font-size: 0.9em;
   line-height: 1.5;
   margin: 8px 0 20px;
@@ -1761,9 +2020,9 @@ onUnmounted(() => {
 .btn-notice-close {
   width: 100%;
   padding: 8px;
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-strong);
   border-radius: 6px;
   font-weight: 500;
   font-size: 0.88em;
@@ -1771,7 +2030,7 @@ onUnmounted(() => {
   transition: background 0.2s;
 }
 .btn-notice-close:hover {
-  background: #e2e8f0;
+  background: var(--color-border);
 }
 
 .auth-close-btn {
@@ -1782,11 +2041,11 @@ onUnmounted(() => {
   border: none;
   font-size: 1.6em;
   line-height: 1;
-  color: #94a3b8;
+  color: var(--color-text-muted);
   cursor: pointer;
 }
 .auth-close-btn:hover {
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .auth-modal-header {
@@ -1802,12 +2061,12 @@ onUnmounted(() => {
   margin: 6px 0 4px;
   font-size: 1.3em;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .auth-modal-header p {
   margin: 0;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.85em;
 }
 
@@ -1815,7 +2074,7 @@ onUnmounted(() => {
   display: block;
   font-size: 0.85em;
   font-weight: 600;
-  color: #334155;
+  color: var(--color-text-secondary);
   margin-bottom: 8px;
 }
 
@@ -1849,14 +2108,14 @@ onUnmounted(() => {
   top: 50%;
   left: 0;
   right: 0;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--color-border);
 }
 .auth-separator span {
   position: relative;
-  background: white;
+  background: var(--color-surface);
   padding: 0 10px;
   font-size: 0.75em;
-  color: #94a3b8;
+  color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -1869,22 +2128,24 @@ onUnmounted(() => {
   display: block;
   font-size: 0.8em;
   font-weight: 600;
-  color: #475569;
+  color: var(--color-text-secondary);
   margin-bottom: 4px;
 }
 
 .auth-input {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border-strong);
   border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: 0.9em;
   box-sizing: border-box;
   transition: border-color 0.2s;
 }
 .auth-input:focus {
   outline: none;
-  border-color: #0284c7;
+  border-color: var(--color-primary);
 }
 
 .dev-login-btn {
@@ -1917,8 +2178,8 @@ onUnmounted(() => {
 
 .roles-explanation {
   margin-top: 20px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 12px;
 }
@@ -1926,7 +2187,7 @@ onUnmounted(() => {
 .roles-explanation h4 {
   margin: 0 0 6px;
   font-size: 0.8em;
-  color: #475569;
+  color: var(--color-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -1935,7 +2196,7 @@ onUnmounted(() => {
   margin: 0;
   padding-left: 18px;
   font-size: 0.78em;
-  color: #64748b;
+  color: var(--color-text-muted);
   line-height: 1.4;
 }
 
@@ -1958,15 +2219,15 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  color: #334155;
+  color: var(--color-text-secondary);
   font-size: 0.88rem;
   line-height: 1.45;
 }
 
 .support-ctx-pill {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1e40af;
+  background: var(--color-primary-soft);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: var(--color-primary-hover);
   font-size: 0.78rem;
   font-weight: 700;
   padding: 5px 10px;
@@ -1983,19 +2244,20 @@ onUnmounted(() => {
 .support-textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border-strong);
   border-radius: 9px;
   padding: 10px 12px;
   font-family: inherit;
   font-size: 0.9rem;
-  color: #0f172a;
+  background: var(--color-surface);
+  color: var(--color-text);
   resize: vertical;
 }
 
 .support-textarea:focus {
   outline: none;
-  border-color: #0284c7;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 }
 
 .support-success-box {
@@ -2044,9 +2306,9 @@ onUnmounted(() => {
     bottom: 0;
     width: min(320px, 86vw);
     height: 100vh;
-    background-color: #0f172a;
-    border-left: 1px solid #1e293b;
-    box-shadow: -12px 0 35px rgba(0, 0, 0, 0.5);
+    background-color: var(--color-surface);
+    border-left: 1px solid var(--color-border);
+    box-shadow: -12px 0 35px rgba(15, 23, 42, 0.2);
     padding: 14px 16px 28px;
     box-sizing: border-box;
     display: flex;
@@ -2068,7 +2330,7 @@ onUnmounted(() => {
   .menu-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.65);
+    background: rgba(15, 23, 42, 0.55);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
     z-index: 9998;
@@ -2080,7 +2342,7 @@ onUnmounted(() => {
     justify-content: space-between;
     padding-bottom: 12px;
     margin-bottom: 10px;
-    border-bottom: 1px solid #1e293b;
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
   .drawer-logo {
@@ -2088,7 +2350,7 @@ onUnmounted(() => {
     align-items: center;
     gap: 8px;
     font-size: 1.15em;
-    color: white;
+    color: var(--color-text);
   }
 
   .drawer-logo-img {
@@ -2101,21 +2363,21 @@ onUnmounted(() => {
   .drawer-close-btn {
     background: none;
     border: none;
-    color: #94a3b8;
+    color: var(--color-text-muted);
     font-size: 1.8rem;
     line-height: 1;
     padding: 6px 10px;
     cursor: pointer;
   }
   .drawer-close-btn:hover {
-    color: white;
+    color: var(--color-text);
   }
 
   .drawer-user-card-mobile {
     display: flex;
     align-items: center;
     gap: 10px;
-    background: #1e293b;
+    background: var(--color-surface-subtle);
     padding: 10px 12px;
     border-radius: 8px;
     margin-bottom: 10px;
@@ -2128,7 +2390,7 @@ onUnmounted(() => {
   }
 
   .drawer-user-name {
-    color: white;
+    color: var(--color-text);
     font-weight: 600;
     font-size: 0.9em;
     white-space: nowrap;
@@ -2138,7 +2400,7 @@ onUnmounted(() => {
 
   .drawer-user-plan {
     font-size: 0.75em;
-    color: #94a3b8;
+    color: var(--color-text-muted);
   }
 
   .drawer-guest-card-mobile {
@@ -2149,7 +2411,7 @@ onUnmounted(() => {
   .drawer-login-btn {
     width: 100%;
     padding: 12px;
-    background: #0284c7;
+    background: var(--color-primary);
     color: white;
     border: none;
     border-radius: 8px;
@@ -2163,7 +2425,7 @@ onUnmounted(() => {
     font-size: 0.7rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-weight: 700;
     padding: 10px 8px 4px;
   }
@@ -2173,29 +2435,39 @@ onUnmounted(() => {
     padding: 10px 14px;
     font-size: 0.95em;
     border-radius: 8px;
-    color: #cbd5e1;
+    color: var(--color-text-secondary);
+    gap: 10px;
   }
 
   .nav-links a:hover,
   .nav-links a.router-link-active {
-    background-color: #1e293b;
-    color: #38bdf8;
+    background-color: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+
+  .nav-links a.router-link-active::after {
+    display: none;
   }
 
   .dropdown-btn {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 10px;
     padding: 10px 14px;
     min-height: 44px;
     font-size: 0.95em;
     border-radius: 8px;
   }
 
+  .dropdown-btn .arrow {
+    margin-left: auto;
+  }
+
   .dropdown-menu {
     position: static;
     transform: none;
-    background-color: #0b1329;
-    border: 1px solid #1e293b;
+    background-color: var(--color-surface-subtle);
+    border: 1px solid var(--color-border);
     box-shadow: none;
     margin-top: 4px;
     padding: 4px 6px;
@@ -2211,7 +2483,7 @@ onUnmounted(() => {
     position: static;
     transform: none;
     width: 100%;
-    background-color: #0b1329;
+    background-color: var(--color-surface-subtle);
     box-shadow: none;
     margin-top: 6px;
   }
@@ -2291,14 +2563,34 @@ onUnmounted(() => {
   display: none;
 }
 
+.theme-toggle-btn {
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-primary);
+}
+
 .lang-menu-container {
   position: relative;
 }
 
 .lang-btn {
-  background: #1e293b;
-  border: 1px solid #334155;
-  color: #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   padding: 5px 9px;
   border-radius: 999px;
   cursor: pointer;
@@ -2307,10 +2599,11 @@ onUnmounted(() => {
   gap: 5px;
   font-size: 0.78em;
   font-weight: 700;
+  transition: border-color 0.2s;
 }
 
 .lang-btn:hover {
-  border-color: #64748b;
+  border-color: var(--color-border-strong);
 }
 
 .lang-dropdown {
@@ -2325,7 +2618,7 @@ onUnmounted(() => {
   width: 100%;
   border: none;
   background: transparent;
-  color: #cbd5e1;
+  color: var(--color-text-secondary);
   padding: 7px 10px;
   border-radius: 6px;
   font-size: 0.84em;
@@ -2340,8 +2633,8 @@ onUnmounted(() => {
 
 .lang-option-btn:hover,
 .lang-option-btn.active {
-  background: #1e293b;
-  color: #38bdf8;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 /* Globalny Confirm Dialog i Toasty (useFeedback) */
@@ -2375,11 +2668,11 @@ onUnmounted(() => {
 .feedback-confirm-header h3 {
   margin: 0 0 8px;
   font-size: 1.15rem;
-  color: #0f172a;
+  color: var(--color-text);
 }
 .feedback-confirm-msg {
   margin: 0;
-  color: #475569;
+  color: var(--color-text-secondary);
   font-size: 0.92rem;
   line-height: 1.5;
   white-space: pre-line;
@@ -2402,12 +2695,12 @@ onUnmounted(() => {
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .btn-fb-cancel {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #334155;
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-secondary);
 }
 .btn-fb-cancel:hover {
-  background: #e2e8f0;
+  background: var(--color-border);
 }
 .btn-fb-confirm {
   background: #0284c7;
@@ -2503,7 +2796,7 @@ onUnmounted(() => {
   .feedback-toast-stack {
     left: 12px;
     right: 12px;
-    bottom: 12px;
+    bottom: calc(var(--bottom-tab-height) + env(safe-area-inset-bottom, 0px) + 12px);
     max-width: none;
   }
 }
