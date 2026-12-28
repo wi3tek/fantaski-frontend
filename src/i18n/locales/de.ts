@@ -2269,6 +2269,12 @@ const de: Record<I18nKey, string> = {
   'live.optionsBtn': 'Optionen',
   'live.squadToolsBtn': 'Kadervergleich',
   'live.lastJumpShort': 'Letzt.',
+  'live.finishSessionBtn': 'Session beenden (PROVISIONAL)',
+  'live.allJumpedHint': 'Alle Springer haben gesprungen (oder DNS/DSQ). Die Session kann beendet werden.',
+  'live.finishSuccess': 'Session als PROVISIONAL gespeichert — Warten auf den nächsten Wettkampf.',
+  'live.finishAlreadyOfficial': 'Diese Session hat bereits offizielle Ergebnisse.',
+  'live.finishDone': 'LIVE-Session abgeschlossen.',
+  'live.finishError': 'LIVE-Session konnte nicht beendet werden.',
   'live.drawerTitle': '📊 Live-Teamvergleich ({place})',
   'live.drawerSub':
     'Dein ESM-Team, Freundesteams und gespeicherte Aufstellungen live aktualisiert.',

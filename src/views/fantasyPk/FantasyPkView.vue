@@ -431,6 +431,23 @@ const handleSwapBenchSlots = ({ fromIdx, toIdx }: { fromIdx: number; toIdx: numb
   draftBench.value = next
 }
 
+const handleSwapStarterSlots = ({ fromIdx, toIdx }: { fromIdx: number; toIdx: number }) => {
+  if (
+    fromIdx === toIdx ||
+    fromIdx < 0 ||
+    toIdx < 0 ||
+    fromIdx >= draftStarters.value.length ||
+    toIdx >= draftStarters.value.length
+  ) {
+    return
+  }
+  const next = [...draftStarters.value]
+  const tmp = next[fromIdx] ?? null
+  next[fromIdx] = next[toIdx] ?? null
+  next[toIdx] = tmp
+  draftStarters.value = next
+}
+
 const handleSwapStarterBench = ({ starterIdx, benchIdx }: { starterIdx: number; benchIdx: number }) => {
   const sCode = draftStarters.value[starterIdx] ?? null
   const bCode = draftBench.value[benchIdx] ?? null
@@ -794,6 +811,7 @@ onUnmounted(() => {
             @set-captain="handleSetCaptain"
             @move-bench="handleMoveBench"
             @swap-bench-slots="handleSwapBenchSlots"
+            @swap-starter-slots="handleSwapStarterSlots"
             @swap-starter-bench="handleSwapStarterBench"
             @remove-slot="handleRemoveSlot"
           />

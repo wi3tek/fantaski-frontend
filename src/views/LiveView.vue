@@ -133,13 +133,14 @@ const autoRefresh = ref(true)
 const lastClientUpdatedAt = ref<Date | null>(null)
 const isTabVisible = ref(typeof document !== 'undefined' ? document.visibilityState === 'visible' : true)
 
-// ADMIN ręczny codex + przełączanie sesji weekendu + lekkie zwijane opcje
+// ADMIN ręczny codex + lekkie zwijane opcje
 const codexPanelOpen = ref(false)
 const codexInput = ref('')
 const activeCodexOverride = ref<string | null>(null)
-const selectedSessionId = ref<string | null>(null)
 const optionsOpen = ref(false)
 const showSquadTools = ref(false)
+const isFinishingSession = ref(false)
+const finishMessage = ref('')
 
 // Tryby tabeli LIVE
 type FisTab = 'ranking' | 'speed' | 'judges' | 'distance' | 'startlist'
@@ -224,9 +225,6 @@ const syncPolling = () => {
 
 const buildLiveResultsEndpoint = (): string => {
   const params = new URLSearchParams()
-  if (selectedSessionId.value && !activeCodexOverride.value) {
-    params.set('session_id', selectedSessionId.value)
-  }
   if (auth.isAdmin.value && activeCodexOverride.value) {
     params.set('codex_override', activeCodexOverride.value)
   }
@@ -234,11 +232,43 @@ const buildLiveResultsEndpoint = (): string => {
   return qs ? `/stats/live-results?${qs}` : '/stats/live-results'
 }
 
-const selectLiveSession = (sid: string) => {
-  if (!sid || sid === selectedSessionId.value) return
-  activeCodexOverride.value = null
-  selectedSessionId.value = sid
-  fetchLiveSnapshot({ silent: false })
+const allJumpersFinished = computed<boolean>(() => {
+  if (!hasSessionJumps.value || liveEntries.value.length === 0) return false
+  return liveEntries.value.every(
+    (e) =>
+      e.total_points != null ||
+      ['DNS', 'DSQ', 'DNF', 'NPS'].includes(String(e.status || '').toUpperCase()),
+  )
+})
+
+const handleFinishLiveSession = async () => {
+  if (!auth.isAdmin.value || isFinishingSession.value) return
+  isFinishingSession.value = true
+  finishMessage.value = ''
+  try {
+    const params = new URLSearchParams()
+    if (snapshot.value?.session_id) params.set('session_id', snapshot.value.session_id)
+    if (activeCodexOverride.value) params.set('codex_override', activeCodexOverride.value)
+    const qs = params.toString()
+    const res = await api.post<{ status?: string; saved?: boolean }>(
+      qs ? `/stats/live-results/finish?${qs}` : '/stats/live-results/finish',
+      {},
+    )
+    activeCodexOverride.value = null
+    if (res?.saved) {
+      finishMessage.value = t('live.finishSuccess')
+    } else if (res?.status === 'skipped_official') {
+      finishMessage.value = t('live.finishAlreadyOfficial')
+    } else {
+      finishMessage.value = t('live.finishDone')
+    }
+    await fetchLiveStatus()
+    await fetchLiveSnapshot({ silent: false })
+  } catch (e: any) {
+    fetchError.value = e?.message || t('live.finishError')
+  } finally {
+    isFinishingSession.value = false
+  }
 }
 
 const fetchLiveStatus = async () => {
@@ -685,6 +715,16 @@ onUnmounted(() => {
           {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
         </button>
 
+        <button
+          v-if="auth.isAdmin.value && snapshot && !isIdleView"
+          type="button"
+          class="lo-chip-btn finish"
+          :disabled="isFinishingSession"
+          @click="handleFinishLiveSession"
+        >
+          {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
+        </button>
+
         <RouterLink
           v-if="snapshot?.session_id"
           :to="`/sessions/${snapshot.session_id}`"
@@ -791,24 +831,21 @@ onUnmounted(() => {
 
     <!-- AKTYWNY WIDOK LIVE / STARTING_SOON / FINISHED -->
     <template v-else-if="snapshot">
-      <!-- PASEK PRZEŁĄCZANIA SESJI WEEKENDU (osobno każda sesja) -->
-      <nav v-if="availableSessions.length > 1" class="live-sessions-bar" :aria-label="t('live.sessionsBarAria')">
+      <div v-if="finishMessage" class="live-finish-banner">
+        ✓ {{ finishMessage }}
+      </div>
+
+      <div v-if="auth.isAdmin.value && allJumpersFinished" class="live-finish-cta">
+        <span>{{ t('live.allJumpedHint') }}</span>
         <button
-          v-for="(sess, sIdx) in availableSessions"
-          :key="sess.id"
           type="button"
-          class="live-sess-pill"
-          :class="{
-            active: (selectedSessionId || snapshot.session_id) === sess.id,
-            done: sess.has_results,
-          }"
-          @click="selectLiveSession(sess.id)"
+          class="lo-chip-btn finish"
+          :disabled="isFinishingSession"
+          @click="handleFinishLiveSession"
         >
-          <span class="ls-type">{{ formatSessionChipLabel(sess, sIdx) }}</span>
-          <small v-if="sess.time" class="ls-time">{{ sess.time }}</small>
-          <span v-if="sess.has_results" class="ls-dot" aria-hidden="true"></span>
+          {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
         </button>
-      </nav>
+      </div>
 
       <!-- AUTORSKI LEKKI TICKER FANTASKI (inspirowany przejrzystością FIS, własny styl alpejski) -->
       <section class="alpine-ticker" role="region" :aria-label="t('live.scoreboardAria')">
@@ -3488,6 +3525,37 @@ tr.row-last-jumped td:first-child {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
   color: var(--color-primary-hover);
+}
+
+.lo-chip-btn.finish {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.live-finish-banner {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.live-finish-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
 }
 
 .lo-meta {

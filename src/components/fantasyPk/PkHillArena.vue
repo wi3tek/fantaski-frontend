@@ -32,6 +32,7 @@ const emit = defineEmits<{
   (e: 'set-captain', fisCode: number): void
   (e: 'move-bench', payload: { index: number; direction: -1 | 1 }): void
   (e: 'swap-bench-slots', payload: { fromIdx: number; toIdx: number }): void
+  (e: 'swap-starter-slots', payload: { fromIdx: number; toIdx: number }): void
   (e: 'swap-starter-bench', payload: { starterIdx: number; benchIdx: number }): void
   (e: 'remove-slot', payload: { zone: 'starter' | 'bench'; index: number }): void
 }>()
@@ -87,9 +88,8 @@ const parseSlotElement = (el: Element | null): SelectedSlotState | null => {
 
 const isValidDragTarget = (source: SelectedSlotState, target: SelectedSlotState): boolean => {
   if (source.zone === target.zone && source.index === target.index) return false
-  if (source.zone === 'starter') return target.zone === 'bench'
-  if (source.zone === 'bench') return target.zone === 'starter' || target.zone === 'bench'
-  return false
+  // Pozwala przeciągać dowolnie: podstawa <-> ławka, ławka <-> ławka oraz podstawa <-> podstawa!
+  return true
 }
 
 const findDropSlotAt = (clientX: number, clientY: number): SelectedSlotState | null => {
@@ -189,6 +189,8 @@ const onWindowPointerUp = (ev: PointerEvent) => {
       emit('swap-starter-bench', { starterIdx: dropSlot.index, benchIdx: source.index })
     } else if (source.zone === 'bench' && dropSlot.zone === 'bench' && source.index !== dropSlot.index) {
       emit('swap-bench-slots', { fromIdx: source.index, toIdx: dropSlot.index })
+    } else if (source.zone === 'starter' && dropSlot.zone === 'starter' && source.index !== dropSlot.index) {
+      emit('swap-starter-slots', { fromIdx: source.index, toIdx: dropSlot.index })
     }
   }
 }
@@ -300,6 +302,10 @@ const handleTileClick = (zone: 'starter' | 'bench', index: number, player: PkMar
       emit('swap-bench-slots', { fromIdx: from.index, toIdx: index })
       return
     }
+    if (from.zone === 'starter' && zone === 'starter' && from.index !== index) {
+      emit('swap-starter-slots', { fromIdx: from.index, toIdx: index })
+      return
+    }
   }
 
   if (!player) {
@@ -342,9 +348,7 @@ const handleRemoveFromModal = () => {
 
 const isSwapTarget = (zone: 'starter' | 'bench', index: number): boolean => {
   if (!pendingSwapFrom.value) return false
-  if (pendingSwapFrom.value.zone === 'starter') return zone === 'bench'
-  if (pendingSwapFrom.value.zone === 'bench') return zone === 'starter' || (zone === 'bench' && index !== pendingSwapFrom.value.index)
-  return false
+  return !(pendingSwapFrom.value.zone === zone && pendingSwapFrom.value.index === index)
 }
 
 const startersValue = computed(() =>

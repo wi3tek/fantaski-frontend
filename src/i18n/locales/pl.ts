@@ -2360,6 +2360,12 @@ export const pl = {
   'live.optionsBtn': 'Opcje',
   'live.squadToolsBtn': 'Porównywarka składów',
   'live.lastJumpShort': 'Ost.',
+  'live.finishSessionBtn': 'Zakończ sesję (PROVISIONAL)',
+  'live.allJumpedHint': 'Wszyscy skoczkowie oddali już skok (lub DNS/DSQ). Możesz zakończyć sesję.',
+  'live.finishSuccess': 'Sesja zapisana jako PROVISIONAL — oczekiwanie na kolejne zawody.',
+  'live.finishAlreadyOfficial': 'Ta sesja ma już oficjalne wyniki w bazie.',
+  'live.finishDone': 'Zakończono obsługę sesji LIVE.',
+  'live.finishError': 'Nie udało się zakończyć sesji LIVE.',
   'live.drawerTitle': '📊 Porównanie składów na żywo ({place})',
   'live.drawerSub':
     'Twój skład ESM, składy znajomych oraz zapisane zestawy aktualizowane na bieżąco.',

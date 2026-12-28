@@ -226,6 +226,39 @@ const catalogList = ref<AthleteCatalogItem[]>([])
 const catalogByFis = ref<Record<string, AthleteCatalogItem>>({})
 const catalogByName = ref<Record<string, AthleteCatalogItem>>({})
 const nextComp = ref<NextCompetition>({ found: false })
+const upcomingStartListCodes = ref<Set<number>>(new Set())
+const upcomingStartListLabel = ref('')
+
+const fetchUpcomingStartList = async () => {
+  const place = nextComp.value.place
+  const dateStr = nextComp.value.qualification?.date || nextComp.value.date
+  if (!nextComp.value.found || !place || !dateStr) {
+    upcomingStartListCodes.value = new Set()
+    upcomingStartListLabel.value = ''
+    return
+  }
+  try {
+    const qs = new URLSearchParams({
+      hill_place: place,
+      date: String(dateStr).slice(0, 10),
+      competition_type: 'WC',
+    })
+    const res = await api.get<{ found?: boolean; fis_codes?: number[]; source_label?: string }>(
+      `/prediction/start-list?${qs.toString()}`,
+      { cacheTtlMs: 120000 },
+    )
+    if (res?.found && Array.isArray(res.fis_codes) && res.fis_codes.length > 0) {
+      upcomingStartListCodes.value = new Set(res.fis_codes.map((c) => Number(c)).filter((n) => Number.isFinite(n)))
+      upcomingStartListLabel.value = res.source_label || 'Start List PDF'
+    } else {
+      upcomingStartListCodes.value = new Set()
+      upcomingStartListLabel.value = ''
+    }
+  } catch {
+    upcomingStartListCodes.value = new Set()
+    upcomingStartListLabel.value = ''
+  }
+}
 const liveStatus = ref<{ enabled: boolean; state: 'LIVE' | 'STARTING_SOON' | 'IDLE'; pulse_level?: string }>({
   enabled: false,
   state: 'IDLE',
@@ -1036,6 +1069,7 @@ const transferSuggestions = computed(() => {
   const pool = catalogList.value
     .filter((a) => {
       if (a.isInjured || a.isDisabled) return false
+      if ((a as any).status && String((a as any).status) !== 'Active') return false
       if (a.discipline_card?.card === 'red') return false
       if (a.fis_code != null && squadCodes.has(String(a.fis_code))) return false
       if (squadNames.has(normalizeAthName(a.full_name))) return false
@@ -1048,16 +1082,22 @@ const transferSuggestions = computed(() => {
       const isWcMode = transferScope.value === 'wc'
       const activeRanks = isWcMode ? wcRanks : (a.recent_ranks || [])
       const activeForm = isWcMode ? wcForm : (a.recent_form || [])
+      const onStartList =
+        upcomingStartListCodes.value.size > 0 && a.fis_code != null
+          ? upcomingStartListCodes.value.has(Number(a.fis_code))
+          : true
       return {
         ...a,
         display_ranks: activeRanks,
         display_form: activeForm,
         hasWcStarts: wcRanks.length > 0,
+        onStartList,
         formScore: computeFormScore(activeRanks),
         hot: isHotForm(wcRanks),
       }
     })
     .filter((a) => (transferScope.value === 'wc' ? a.hasWcStarts : true))
+    .filter((a) => (upcomingStartListCodes.value.size > 0 ? a.onStartList : true))
 
   let eligible = maxPrice != null ? pool.filter((a) => (a.price ?? 0) <= maxPrice) : pool
   if (eligible.length < 3 && maxPrice != null) {
@@ -1575,6 +1615,7 @@ const loadAllData = async (options?: {
 
     if (dashRes.status === 'fulfilled' && dashRes.value?.next_competition) {
       nextComp.value = dashRes.value.next_competition
+      fetchUpcomingStartList()
     }
 
     if (sessionsRes.status === 'fulfilled' && Array.isArray(sessionsRes.value)) {
@@ -2853,6 +2894,9 @@ onUnmounted(() => {
                     </div>
                     <span class="tsb-hint">
                       {{ t('mySquad.transferBuyFor', { name: transferSuggestions.target.name }) }}
+                    </span>
+                    <span v-if="upcomingStartListCodes.size > 0" class="tsb-sl-pill" :title="upcomingStartListLabel">
+                      PDF: {{ upcomingStartListCodes.size }}
                     </span>
                   </div>
 
