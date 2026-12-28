@@ -130,6 +130,89 @@ const tournamentBadgeLabel = (tag?: string | null) => {
   return ''
 }
 
+interface TcsKoJumper {
+  qua_rank: number
+  fis_code: number | null
+  name: string
+  country: string
+  qua_points: number | null
+  qua_distance: number | null
+  price: number | null
+  recent_ranks: Array<number | string | null>
+}
+
+interface TcsKoPair {
+  pair_no: number
+  seed_no: number
+  challenger: TcsKoJumper
+  favorite: TcsKoJumper
+  qua_pts_gap: number | null
+  is_close_duel: boolean
+  lucky_loser_watch: boolean
+}
+
+interface TcsKoResponse {
+  ready: boolean
+  place: string
+  country?: string
+  qua_session_id?: string
+  qua_date?: string
+  message?: string
+  pairs: TcsKoPair[]
+}
+
+const koModalOpen = ref(false)
+const koModalLoading = ref(false)
+const koModalError = ref<string | null>(null)
+const koModalEvent = ref<any>(null)
+const koModalData = ref<TcsKoResponse | null>(null)
+const koSortMode = ref<'jump_order' | 'seed_order'>('jump_order')
+const koOnlyClose = ref(false)
+const koSearch = ref('')
+
+const openTcsKoModal = async (ev: any) => {
+  koModalEvent.value = ev
+  koModalOpen.value = true
+  koModalLoading.value = true
+  koModalError.value = null
+  koModalData.value = null
+  koOnlyClose.value = false
+  koSearch.value = ''
+  try {
+    const params = new URLSearchParams()
+    if (ev?.place) params.set('place', String(ev.place))
+    if (ev?.end_date) params.set('date', String(ev.end_date))
+    if (ev?.season) params.set('season', String(ev.season))
+    if (ev?.event_id) params.set('event_id', String(ev.event_id))
+    const data = await api.get<TcsKoResponse>(`/stats/tcs-ko-pairings?${params.toString()}`)
+    koModalData.value = data
+  } catch (e: any) {
+    koModalError.value = e?.message || t('sessions.koErrLoad')
+  } finally {
+    koModalLoading.value = false
+  }
+}
+
+const closeTcsKoModal = () => {
+  koModalOpen.value = false
+}
+
+const filteredKoPairs = computed<TcsKoPair[]>(() => {
+  const list = [...(koModalData.value?.pairs || [])]
+  if (koSortMode.value === 'seed_order') {
+    list.sort((a, b) => a.seed_no - b.seed_no)
+  } else {
+    list.sort((a, b) => a.pair_no - b.pair_no)
+  }
+  const q = koSearch.value.trim().toLowerCase()
+  return list.filter((p) => {
+    if (koOnlyClose.value && !p.is_close_duel) return false
+    if (!q) return true
+    const hay = `${p.challenger.name} ${p.challenger.country} ${p.favorite.name} ${p.favorite.country}`.toLowerCase()
+    return hay.includes(q)
+  })
+})
+
 // Filtry
 const filters = ref({
   date_from: '',
@@ -258,7 +341,7 @@ const groupedSessionWeekends = computed(() => {
     let target: WeekendBucket | undefined
     if (evId && byEventId.has(evId)) {
       target = byEventId.get(evId)
-    } else if (!evId) {
+    } else {
       target = buckets.find((b) => {
         if (b.place.toLowerCase() !== place.toLowerCase() || b.category_code !== cat) return false
         if (!dStr || !b.minDate) return true
@@ -282,7 +365,10 @@ const groupedSessionWeekends = computed(() => {
         sessions: [],
       }
       buckets.push(target)
-      if (evId) byEventId.set(evId, target)
+    }
+    if (evId) {
+      if (!target.eventId) target.eventId = evId
+      if (!byEventId.has(evId)) byEventId.set(evId, target)
     }
 
     target.sessions.push(s)
@@ -485,7 +571,7 @@ onMounted(() => {
                 <th style="width: 170px">{{ t('sessions.calThDate') }}</th>
                 <th>{{ t('sessions.calThPlace') }}</th>
                 <th style="width: 160px">{{ t('sessions.calThStatus') }}</th>
-                <th style="width: 190px; text-align: right">{{ t('sessions.calThActions') }}</th>
+                <th style="width: 240px; text-align: right">{{ t('sessions.calThActions') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -533,6 +619,15 @@ onMounted(() => {
                   </td>
                   <td style="text-align: right">
                     <div class="cal-actions">
+                      <button
+                        v-if="ev.tournament_tag === 'TCS'"
+                        type="button"
+                        class="btn-cal-ko"
+                        :title="t('sessions.koBtnTitle')"
+                        @click.stop="openTcsKoModal(ev)"
+                      >
+                        ⚔️ {{ t('sessions.koBtnLabel') }}
+                      </button>
                       <button
                         v-if="ev.sessions && ev.sessions.length > 0"
                         type="button"
@@ -655,6 +750,15 @@ onMounted(() => {
             </div>
 
             <div class="smc-actions">
+              <button
+                v-if="ev.tournament_tag === 'TCS'"
+                type="button"
+                class="btn-cal-ko smc-ko-btn"
+                :title="t('sessions.koBtnTitle')"
+                @click.stop="openTcsKoModal(ev)"
+              >
+                ⚔️ {{ t('sessions.koBtnLabel') }}
+              </button>
               <button
                 v-if="ev.sessions && ev.sessions.length > 0"
                 type="button"
@@ -1036,6 +1140,208 @@ onMounted(() => {
       </div>
     </div>
     </template>
+
+    <!-- Modal: Pary systemu KO (Turniej Czterech Skoczni) -->
+    <div v-if="koModalOpen" class="ko-modal-backdrop" @click.self="closeTcsKoModal">
+      <div class="ko-modal" role="dialog" aria-modal="true">
+        <div class="ko-modal-header">
+          <div class="ko-modal-title-wrap">
+            <CountryFlag
+              v-if="koModalData?.country || (koModalEvent?.country && koModalEvent.country !== 'FIS')"
+              :code="koModalData?.country || koModalEvent?.country"
+              size="sm"
+            />
+            <div>
+              <h3>{{ t('sessions.koModalTitle') }}</h3>
+              <p class="ko-modal-sub">
+                {{ koModalData?.place || koModalEvent?.place }}
+                <template v-if="koModalData?.qua_date">
+                  · {{ t('sessions.koQuaRef', { date: koModalData.qua_date }) }}
+                </template>
+              </p>
+            </div>
+          </div>
+          <button type="button" class="ko-modal-close" @click="closeTcsKoModal" aria-label="Zamknij">
+            ✕
+          </button>
+        </div>
+
+        <div class="ko-rules-banner">
+          {{ t('sessions.koRulesBanner') }}
+        </div>
+
+        <div v-if="koModalLoading" class="ko-modal-state">
+          <SkiLoader size="md" :text="t('common.loading')" />
+        </div>
+
+        <div v-else-if="koModalError" class="ko-modal-state ko-modal-err">
+          {{ koModalError }}
+        </div>
+
+        <div v-else-if="koModalData && !koModalData.ready" class="ko-modal-state ko-modal-not-ready">
+          <span class="ko-pending-icon">⏳</span>
+          <p>{{ koModalData.message }}</p>
+        </div>
+
+        <div v-else-if="koModalData?.ready" class="ko-modal-body">
+          <div class="ko-controls-bar">
+            <div class="ko-sort-pills">
+              <button
+                type="button"
+                class="ko-sort-btn"
+                :class="{ active: koSortMode === 'jump_order' }"
+                @click="koSortMode = 'jump_order'"
+              >
+                {{ t('sessions.koSortJumpOrder') }}
+              </button>
+              <button
+                type="button"
+                class="ko-sort-btn"
+                :class="{ active: koSortMode === 'seed_order' }"
+                @click="koSortMode = 'seed_order'"
+              >
+                {{ t('sessions.koSortSeedOrder') }}
+              </button>
+            </div>
+
+            <div class="ko-filter-right">
+              <label class="ko-close-toggle">
+                <input v-model="koOnlyClose" type="checkbox" />
+                <span>{{ t('sessions.koFilterClose') }}</span>
+              </label>
+              <input
+                v-model="koSearch"
+                type="search"
+                class="ko-search-input"
+                :placeholder="t('sessions.koSearchPlaceholder')"
+              />
+            </div>
+          </div>
+
+          <div v-if="filteredKoPairs.length === 0" class="ko-modal-state">
+            {{ t('sessions.koEmptyFiltered') }}
+          </div>
+
+          <div v-else class="ko-pairs-list">
+            <div
+              v-for="pair in filteredKoPairs"
+              :key="pair.pair_no"
+              class="ko-pair-card"
+              :class="{ 'is-close': pair.is_close_duel }"
+            >
+              <div class="ko-pair-head">
+                <div class="ko-pair-tags">
+                  <span class="ko-pair-num">{{ t('sessions.koPairLabel', { num: pair.pair_no }) }}</span>
+                  <span class="ko-seed-num">{{ t('sessions.koSeedLabel', { seed: pair.seed_no }) }}</span>
+                </div>
+                <div class="ko-pair-hints">
+                  <span v-if="pair.is_close_duel" class="ko-hint-badge close">
+                    ⚖️ {{ t('sessions.koCloseDuelBadge') }}
+                  </span>
+                  <span v-if="pair.lucky_loser_watch" class="ko-hint-badge ll">
+                    🍀 {{ t('sessions.koLuckyLoserHint') }}
+                  </span>
+                  <span v-if="pair.qua_pts_gap != null" class="ko-gap-chip">
+                    {{ t('sessions.koGapLabel', { gap: Math.abs(pair.qua_pts_gap).toFixed(1) }) }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="ko-duel-grid">
+                <!-- Challenger (#26..#50 - 1. na belce) -->
+                <div class="ko-jumper-box challenger">
+                  <div class="ko-jumper-top">
+                    <span class="ko-qua-rank">#{{ pair.challenger.qua_rank }}</span>
+                    <CountryFlag
+                      v-if="pair.challenger.country"
+                      :code="pair.challenger.country"
+                      size="sm"
+                      :title="countries[pair.challenger.country] || pair.challenger.country"
+                    />
+                    <RouterLink
+                      v-if="pair.challenger.fis_code"
+                      :to="`/athletes/${pair.challenger.fis_code}`"
+                      class="ko-jumper-name"
+                      @click="closeTcsKoModal"
+                    >
+                      {{ pair.challenger.name }}
+                    </RouterLink>
+                    <span v-else class="ko-jumper-name">{{ pair.challenger.name }}</span>
+                    <span class="ko-order-tag">{{ t('sessions.koFirstInPair') }}</span>
+                  </div>
+                  <div class="ko-jumper-stats">
+                    <span v-if="pair.challenger.qua_distance != null" class="ko-stat-pill">
+                      {{ pair.challenger.qua_distance.toFixed(1) }} m
+                    </span>
+                    <span v-if="pair.challenger.qua_points != null" class="ko-stat-pill pts">
+                      {{ pair.challenger.qua_points.toFixed(1) }} pkt
+                    </span>
+                    <span v-if="pair.challenger.price != null" class="ko-stat-pill price">
+                      ESM {{ Number(pair.challenger.price).toFixed(1) }}
+                    </span>
+                    <span
+                      v-if="pair.challenger.recent_ranks && pair.challenger.recent_ranks.length"
+                      class="ko-form-mini"
+                    >
+                      <span
+                        v-for="(rk, rIdx) in pair.challenger.recent_ranks"
+                        :key="rIdx"
+                        class="ko-form-dot"
+                      >{{ rk }}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="ko-vs-divider">VS</div>
+
+                <!-- Favorite (#25..#1 - 2. na belce) -->
+                <div class="ko-jumper-box favorite">
+                  <div class="ko-jumper-top">
+                    <span class="ko-qua-rank fav">#{{ pair.favorite.qua_rank }}</span>
+                    <CountryFlag
+                      v-if="pair.favorite.country"
+                      :code="pair.favorite.country"
+                      size="sm"
+                      :title="countries[pair.favorite.country] || pair.favorite.country"
+                    />
+                    <RouterLink
+                      v-if="pair.favorite.fis_code"
+                      :to="`/athletes/${pair.favorite.fis_code}`"
+                      class="ko-jumper-name"
+                      @click="closeTcsKoModal"
+                    >
+                      {{ pair.favorite.name }}
+                    </RouterLink>
+                    <span v-else class="ko-jumper-name">{{ pair.favorite.name }}</span>
+                  </div>
+                  <div class="ko-jumper-stats">
+                    <span v-if="pair.favorite.qua_distance != null" class="ko-stat-pill">
+                      {{ pair.favorite.qua_distance.toFixed(1) }} m
+                    </span>
+                    <span v-if="pair.favorite.qua_points != null" class="ko-stat-pill pts">
+                      {{ pair.favorite.qua_points.toFixed(1) }} pkt
+                    </span>
+                    <span v-if="pair.favorite.price != null" class="ko-stat-pill price">
+                      ESM {{ Number(pair.favorite.price).toFixed(1) }}
+                    </span>
+                    <span
+                      v-if="pair.favorite.recent_ranks && pair.favorite.recent_ranks.length"
+                      class="ko-form-mini"
+                    >
+                      <span
+                        v-for="(rk, rIdx) in pair.favorite.recent_ranks"
+                        :key="rIdx"
+                        class="ko-form-dot"
+                      >{{ rk }}</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -2040,5 +2346,388 @@ select.filter-input-sm {
 :global([data-theme="dark"]) .btn-details-sm,
 :global([data-theme="dark"]) .btn-cal-expand.active {
   color: var(--color-bg);
+}
+
+/* TCS KO Pairings Button & Modal */
+.btn-cal-ko {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-warning);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.btn-cal-ko:hover {
+  transform: translateY(-1px);
+  opacity: 0.92;
+}
+
+.ko-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(8, 13, 24, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ko-modal {
+  width: min(920px, 100%);
+  max-height: 90vh;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ko-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-subtle);
+}
+
+.ko-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ko-modal-title-wrap h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.ko-modal-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.ko-modal-close {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ko-rules-banner {
+  padding: 10px 18px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.ko-modal-state {
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--color-text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ko-modal-err {
+  color: var(--color-danger-text);
+}
+
+.ko-pending-icon {
+  font-size: 1.7rem;
+}
+
+.ko-modal-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex: 1;
+}
+
+.ko-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.ko-sort-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ko-sort-btn {
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ko-sort-btn.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+:global([data-theme="dark"]) .ko-sort-btn.active {
+  color: var(--color-bg);
+}
+
+.ko-filter-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ko-close-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.ko-search-input {
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font-size: 0.8rem;
+  min-width: 185px;
+}
+
+.ko-pairs-list {
+  overflow-y: auto;
+  padding: 12px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ko-pair-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  padding: 10px 12px;
+}
+
+.ko-pair-card.is-close {
+  border-color: var(--color-warning);
+}
+
+.ko-pair-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ko-pair-tags,
+.ko-pair-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ko-pair-num {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.ko-seed-num {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.ko-hint-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.ko-hint-badge.close {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+}
+
+.ko-hint-badge.ll {
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+}
+
+.ko-gap-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.ko-duel-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.ko-vs-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.ko-jumper-box {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ko-jumper-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ko-qua-rank {
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--color-border);
+  color: var(--color-text);
+}
+
+.ko-qua-rank.fav {
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+}
+
+.ko-jumper-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.ko-jumper-name:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.ko-order-tag {
+  margin-left: auto;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.ko-jumper-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.ko-stat-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.ko-stat-pill.pts {
+  color: var(--color-text);
+}
+
+.ko-stat-pill.price {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.ko-form-mini {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 3px;
+}
+
+.ko-form-dot {
+  font-size: 0.68rem;
+  font-weight: 700;
+  min-width: 18px;
+  text-align: center;
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: var(--color-border-subtle);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 720px) {
+  .ko-duel-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .ko-vs-divider {
+    padding: 0;
+    justify-content: flex-start;
+  }
+  .ko-search-input {
+    width: 100%;
+  }
 }
 </style>

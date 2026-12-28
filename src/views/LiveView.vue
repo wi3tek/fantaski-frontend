@@ -103,6 +103,8 @@ interface LiveSnapshot {
 interface LiveSessionSummary {
   id?: string | null
   event_place?: string | null
+  event_country?: string | null
+  category_code?: string | null
   title?: string | null
   session_type?: string | null
   date?: string | null
@@ -122,7 +124,7 @@ interface LiveStatusPayload {
 const POLL_INTERVAL_MS = 4000
 
 const auth = useAuth()
-const { t, bcp47Locale, formatSessionType, formatJumpersCount } = useI18n()
+const { t, bcp47Locale, formatSessionType, formatJumpersCount, formatCategory } = useI18n()
 
 const snapshot = ref<LiveSnapshot | null>(null)
 const liveStatus = ref<LiveStatusPayload | null>(null)
@@ -806,7 +808,17 @@ onUnmounted(() => {
       <div v-if="upcomingSession" class="idle-next-event">
         <span class="idle-next-eyebrow">{{ t('live.nextEventLabel') }}</span>
         <div class="idle-next-main">
-          <strong>{{ upcomingSession.event_place || t('common.noPlace') }}</strong>
+          <div class="idle-place-row">
+            <CountryFlag
+              v-if="upcomingSession.event_country"
+              :code="upcomingSession.event_country"
+              size="sm"
+            />
+            <strong>{{ upcomingSession.event_place || t('common.noPlace') }}</strong>
+            <span v-if="upcomingSession.category_code" class="idle-cat-chip">
+              {{ formatCategory(upcomingSession.category_code) }}
+            </span>
+          </div>
           <span v-if="upcomingSession.title" class="idle-next-title">{{ upcomingSession.title }}</span>
         </div>
         <div class="idle-next-meta">
@@ -1786,9 +1798,28 @@ onUnmounted(() => {
 .idle-next-main {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   font-size: 1.05rem;
   color: var(--color-text);
+}
+
+.idle-place-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.idle-cat-chip {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .idle-next-title {
