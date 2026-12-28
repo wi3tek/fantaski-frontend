@@ -222,6 +222,34 @@ const athleteHillStats = ref<Record<string, Record<string, { starts: number; avg
 
 // Mobile-friendly collapsible module states (open by default on desktop)
 const isDesktop = () => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true)
+const ROSTER_VIEW_STORAGE_KEY = 'fantaski_my_squad_roster_view'
+const loadStoredRosterView = (): 'hill' | 'list' => {
+  try {
+    const saved = localStorage.getItem(ROSTER_VIEW_STORAGE_KEY)
+    if (saved === 'list' || saved === 'hill') return saved
+  } catch {
+    // ignore storage errors
+  }
+  return 'hill'
+}
+const rosterViewMode = ref<'hill' | 'list'>(loadStoredRosterView())
+const setRosterViewMode = (mode: 'hill' | 'list') => {
+  rosterViewMode.value = mode
+  try {
+    localStorage.setItem(ROSTER_VIEW_STORAGE_KEY, mode)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const selectedArenaPlayer = ref<ResolvedSquadPlayer | null>(null)
+const openArenaPlayerModal = (player: ResolvedSquadPlayer) => {
+  selectedArenaPlayer.value = player
+}
+const closeArenaPlayerModal = () => {
+  selectedArenaPlayer.value = null
+}
+
 const openModules = ref<Record<string, boolean>>({
   optimal: isDesktop(),
   friends: true,
@@ -331,6 +359,31 @@ const fmtPts = (val: number | null | undefined): string => {
   if (val == null || !Number.isFinite(val)) return '0'
   const r = Math.round(val * 10) / 10
   return Number.isInteger(r) ? String(r) : r.toFixed(1)
+}
+
+const toTitleWord = (word: string): string =>
+  word
+    .split('-')
+    .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1).toLowerCase() : ''))
+    .join('-')
+
+const formatShortSurname = (fullName: string): string => {
+  const tokens = String(fullName || '').trim().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return ''
+  if (tokens.length === 1) return toTitleWord(tokens[0] || '')
+  const upperTokens = tokens.filter((tok) => tok.length >= 2 && tok === tok.toUpperCase() && /[A-ZĄĆĘŁŃÓŚŹŻ]/.test(tok))
+  const hasLowerToken = tokens.some((tok) => tok !== tok.toUpperCase())
+  if (upperTokens.length > 0 && hasLowerToken) {
+    return upperTokens.map(toTitleWord).join(' ')
+  }
+  return toTitleWord(tokens[tokens.length - 1] || '')
+}
+
+const getPlayerInitials = (fullName: string): string => {
+  const tokens = String(fullName || '').trim().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return '?'
+  if (tokens.length === 1) return (tokens[0] || '').slice(0, 2).toUpperCase()
+  return `${tokens[0]?.[0] || ''}${tokens[tokens.length - 1]?.[0] || ''}`.toUpperCase()
 }
 
 const formatSyncedTime = (iso?: string | null): string => {
@@ -1301,14 +1354,26 @@ watch(selectedSquadSource, async () => {
   }
 })
 
+const handleWindowKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && selectedArenaPlayer.value) {
+    closeArenaPlayerModal()
+  }
+}
+
 onMounted(() => {
   loadAllData()
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', handleWindowKeydown)
+  }
   clockTimer = setInterval(() => {
     nowMs.value = Date.now()
   }, 1000)
 })
 
 onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', handleWindowKeydown)
+  }
   if (clockTimer) clearInterval(clockTimer)
   cleanupPackages()
 })
@@ -1545,10 +1610,192 @@ onUnmounted(() => {
               <h2>{{ t('mySquad.rosterTitle') }}</h2>
               <p class="section-sub">{{ t('mySquad.rosterSub') }}</p>
             </div>
+            <div class="roster-view-toggle" role="tablist" :aria-label="t('mySquad.rosterTitle')">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="rosterViewMode === 'hill'"
+                class="rv-btn"
+                :class="{ active: rosterViewMode === 'hill' }"
+                @click="setRosterViewMode('hill')"
+              >
+                <AppIcon name="mountain" :size="14" />
+                <span>{{ t('mySquad.viewHill') }}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="rosterViewMode === 'list'"
+                class="rv-btn"
+                :class="{ active: rosterViewMode === 'list' }"
+                @click="setRosterViewMode('list')"
+              >
+                <AppIcon name="table" :size="14" />
+                <span>{{ t('mySquad.viewList') }}</span>
+              </button>
+            </div>
           </div>
 
-          <!-- Pitch-style Starters block -->
-          <div class="roster-block starters-block">
+          <!-- FPL-STYLE NIGHT SKI HILL FORMATION (ALL 8 VISIBLE ON 1 SCREEN) -->
+          <div
+            v-if="rosterViewMode === 'hill'"
+            class="hill-arena"
+            role="region"
+            :aria-label="t('mySquad.arenaAria')"
+          >
+            <svg
+              class="hill-arena-svg"
+              viewBox="0 0 400 320"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <radialGradient id="floodlightLeft" cx="12%" cy="4%" r="55%">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28" />
+                  <stop offset="100%" stop-color="#0b1526" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="floodlightRight" cx="88%" cy="4%" r="55%">
+                  <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.24" />
+                  <stop offset="100%" stop-color="#0b1526" stop-opacity="0" />
+                </radialGradient>
+                <linearGradient id="inrunGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.22" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02" />
+                </linearGradient>
+              </defs>
+              <rect x="0" y="0" width="400" height="320" fill="url(#floodlightLeft)" />
+              <rect x="0" y="0" width="400" height="320" fill="url(#floodlightRight)" />
+              <!-- Stylized inrun & takeoff perspective tracks -->
+              <polygon points="150,0 250,0 325,186 75,186" fill="url(#inrunGlow)" />
+              <line x1="150" y1="0" x2="75" y2="186" stroke="#38bdf8" stroke-opacity="0.2" stroke-width="1" />
+              <line x1="250" y1="0" x2="325" y2="186" stroke="#38bdf8" stroke-opacity="0.2" stroke-width="1" />
+              <line x1="200" y1="0" x2="200" y2="186" stroke="#7dd3fc" stroke-opacity="0.14" stroke-dasharray="4 6" stroke-width="1" />
+              <!-- K-point and HS hill distance arcs -->
+              <path d="M 18 112 Q 200 138 382 112" fill="none" stroke="#94a3b8" stroke-opacity="0.2" stroke-dasharray="3 5" stroke-width="1" />
+              <path d="M 10 176 Q 200 206 390 176" fill="none" stroke="#38bdf8" stroke-opacity="0.34" stroke-dasharray="6 4" stroke-width="1.3" />
+              <!-- Outrun / coaching zone boundary -->
+              <line x1="14" y1="196" x2="386" y2="196" stroke="#94a3b8" stroke-opacity="0.18" stroke-width="1" />
+            </svg>
+
+            <div class="arena-layer">
+              <div class="arena-zone-head">
+                <span class="az-title">
+                  <span class="rb-dot dot-starter" aria-hidden="true"></span>
+                  {{ t('mySquad.startersTitle') }}
+                </span>
+                <span class="az-sum tabular-nums">
+                  {{ fmtPts(startersPointsSum) }} {{ t('common.ptsWc') }}
+                </span>
+              </div>
+
+              <div class="arena-row">
+                <button
+                  v-for="player in resolvedStarters"
+                  :key="`arena-s-${player.slotIndex}-${player.name}`"
+                  type="button"
+                  class="arena-tile is-starter"
+                  :class="{
+                    'tile-injured': player.readinessStatus === 'injured' || player.readinessStatus === 'dsq',
+                    'tile-warn': player.readinessStatus === 'dns' || player.readinessStatus === 'dnq',
+                  }"
+                  :title="player.name"
+                  :aria-label="`${player.name} — ${fmtPts(player.displayPts)} ${t('common.ptsWc')}`"
+                  @click="openArenaPlayerModal(player)"
+                >
+                  <div class="at-top">
+                    <div class="at-flag-wrap">
+                      <CountryFlag v-if="player.country" :code="player.country" size="xs" />
+                      <span class="at-status-dot" :class="`dot-${player.readinessStatus}`" aria-hidden="true"></span>
+                    </div>
+                    <span v-if="player.isCaptain" class="at-cap-pill">{{ t('mySquad.captainShort') }}</span>
+                    <span v-else-if="player.badge === 'hot'" class="at-mini-badge mb-hot">HOT</span>
+                    <span v-else-if="player.badge === 'value'" class="at-mini-badge mb-val">VAL</span>
+                  </div>
+
+                  <div class="at-bib-wrap" aria-hidden="true">
+                    <svg class="at-bib-svg" viewBox="0 0 44 36">
+                      <path
+                        d="M11 4 L17 2 C19 6 25 6 27 2 L33 4 L41 11 L36 18 L32 15 L32 34 L12 34 L12 15 L8 18 L3 11 Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                    <span class="at-bib-initials">{{ getPlayerInitials(player.name) }}</span>
+                  </div>
+
+                  <div class="at-nameplate">
+                    <span class="at-name">{{ formatShortSurname(player.name) }}</span>
+                  </div>
+
+                  <div class="at-scorebar tabular-nums">
+                    <span class="at-pts" :class="{ 'is-live': isLiveSessionActive && player.livePts != null }">
+                      {{ fmtPts(player.displayPts) }}
+                    </span>
+                    <span class="at-price">{{ fmtPrice(player.price) }}</span>
+                  </div>
+                </button>
+              </div>
+
+              <div v-if="resolvedBench.length > 0" class="arena-divider">
+                <span class="arena-divider-pill tabular-nums">
+                  <span class="rb-dot dot-bench" aria-hidden="true"></span>
+                  {{ t('mySquad.benchTitle') }} · {{ fmtPts(benchPointsSum) }} {{ t('common.ptsWc') }}
+                </span>
+              </div>
+
+              <div v-if="resolvedBench.length > 0" class="arena-row arena-bench-row">
+                <button
+                  v-for="player in resolvedBench"
+                  :key="`arena-b-${player.slotIndex}-${player.name}`"
+                  type="button"
+                  class="arena-tile is-bench"
+                  :class="{
+                    'tile-injured': player.readinessStatus === 'injured' || player.readinessStatus === 'dsq',
+                    'tile-warn': player.readinessStatus === 'dns' || player.readinessStatus === 'dnq',
+                  }"
+                  :title="player.name"
+                  :aria-label="`${player.name} — ${fmtPts(player.displayPts)} ${t('common.ptsWc')}`"
+                  @click="openArenaPlayerModal(player)"
+                >
+                  <div class="at-top">
+                    <div class="at-flag-wrap">
+                      <CountryFlag v-if="player.country" :code="player.country" size="xs" />
+                      <span class="at-status-dot" :class="`dot-${player.readinessStatus}`" aria-hidden="true"></span>
+                    </div>
+                    <span v-if="player.badge === 'hot'" class="at-mini-badge mb-hot">HOT</span>
+                    <span v-else-if="player.badge === 'value'" class="at-mini-badge mb-val">VAL</span>
+                  </div>
+
+                  <div class="at-bib-wrap" aria-hidden="true">
+                    <svg class="at-bib-svg" viewBox="0 0 44 36">
+                      <path
+                        d="M11 4 L17 2 C19 6 25 6 27 2 L33 4 L41 11 L36 18 L32 15 L32 34 L12 34 L12 15 L8 18 L3 11 Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                    <span class="at-bib-initials">{{ getPlayerInitials(player.name) }}</span>
+                  </div>
+
+                  <div class="at-nameplate">
+                    <span class="at-name">{{ formatShortSurname(player.name) }}</span>
+                  </div>
+
+                  <div class="at-scorebar tabular-nums">
+                    <span class="at-pts" :class="{ 'is-live': isLiveSessionActive && player.livePts != null }">
+                      {{ fmtPts(player.displayPts) }}
+                    </span>
+                    <span class="at-price">{{ fmtPrice(player.price) }}</span>
+                  </div>
+                </button>
+              </div>
+
+              <p class="arena-hint">{{ t('mySquad.tapDetailsHint') }}</p>
+            </div>
+          </div>
+
+          <!-- DETAILED LIST VIEW (EXISTING 4+4 CARDS) -->
+          <template v-else>
+            <!-- Pitch-style Starters block -->
+            <div class="roster-block starters-block">
             <div class="roster-block-head">
               <span class="rb-title">
                 <span class="rb-dot dot-starter" aria-hidden="true"></span>
@@ -1723,6 +1970,7 @@ onUnmounted(() => {
               </article>
             </div>
           </div>
+          </template>
         </section>
 
         <!-- 3. ANALYTICS MODULES (FPL-STYLE, COLLAPSIBLE ON MOBILE) -->
@@ -1979,6 +2227,110 @@ onUnmounted(() => {
               </RouterLink>
             </div>
           </section>
+        </div>
+
+        <!-- PLAYER DETAIL MODAL / BOTTOM SHEET (FROM SKI HILL ARENA) -->
+        <div
+          v-if="selectedArenaPlayer"
+          class="arena-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="selectedArenaPlayer.name"
+          @click.self="closeArenaPlayerModal"
+        >
+          <div class="arena-modal-sheet">
+            <div class="ams-handle" aria-hidden="true"></div>
+            <div class="ams-head">
+              <div class="ams-identity">
+                <CountryFlag v-if="selectedArenaPlayer.country" :code="selectedArenaPlayer.country" size="md" />
+                <div>
+                  <h3 class="ams-name">{{ selectedArenaPlayer.name }}</h3>
+                  <div class="ams-pills">
+                    <span class="ams-role-pill" :class="selectedArenaPlayer.isStarter ? 'role-starter' : 'role-bench'">
+                      {{ selectedArenaPlayer.isStarter ? t('mySquad.modalRoleStarter') : t('mySquad.modalRoleBench') }}
+                    </span>
+                    <span v-if="selectedArenaPlayer.isCaptain" class="captain-badge" :title="t('mySquad.captainTitle')">
+                      {{ t('mySquad.captainShort') }}
+                    </span>
+                    <span class="status-pill" :class="`st-${selectedArenaPlayer.readinessStatus}`">
+                      {{ getStatusLabel(selectedArenaPlayer.readinessStatus) }}
+                    </span>
+                    <span
+                      v-if="selectedArenaPlayer.badge === 'hot'"
+                      class="signal-badge badge-hot"
+                      :title="t('mySquad.badgeHotTitle')"
+                    >
+                      {{ t('mySquad.badgeHot') }}
+                    </span>
+                    <span
+                      v-else-if="selectedArenaPlayer.badge === 'value'"
+                      class="signal-badge badge-value"
+                      :title="t('mySquad.badgeValueTitle')"
+                    >
+                      {{ t('mySquad.badgeValue') }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="ams-close-btn"
+                :aria-label="t('common.close')"
+                @click="closeArenaPlayerModal"
+              >
+                <AppIcon name="x" :size="18" />
+              </button>
+            </div>
+
+            <div class="ams-stats-grid">
+              <div class="ams-stat-box">
+                <span class="ams-stat-lbl">
+                  {{ isLiveSessionActive && selectedArenaPlayer.livePts != null ? t('mySquad.colLivePts') : t('mySquad.colWeekendPts') }}
+                </span>
+                <strong class="ams-stat-val tabular-nums">
+                  {{ fmtPts(selectedArenaPlayer.displayPts) }} {{ t('common.ptsWc') }}
+                </strong>
+              </div>
+              <div class="ams-stat-box">
+                <span class="ams-stat-lbl">{{ t('mySquad.colPrice') }}</span>
+                <div class="ams-price-wrap tabular-nums">
+                  <strong class="ams-stat-val">{{ fmtPrice(selectedArenaPlayer.price) }}</strong>
+                  <span
+                    v-if="selectedArenaPlayer.priceDelta != null && selectedArenaPlayer.priceDelta !== 0"
+                    class="pc-delta"
+                    :class="selectedArenaPlayer.priceDelta > 0 ? 'delta-up' : 'delta-down'"
+                  >
+                    {{ fmtDelta(selectedArenaPlayer.priceDelta) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="ams-form-row">
+              <span class="ams-stat-lbl">{{ t('mySquad.colForm5') }}</span>
+              <FormStrip
+                v-if="buildFormStripItems(selectedArenaPlayer.recentForm, selectedArenaPlayer.recentRanks).length > 0"
+                :items="buildFormStripItems(selectedArenaPlayer.recentForm, selectedArenaPlayer.recentRanks)"
+                :max="5"
+              />
+              <span v-else class="pc-no-form">–</span>
+            </div>
+
+            <div class="ams-actions">
+              <RouterLink
+                v-if="selectedArenaPlayer.fis_code != null"
+                :to="`/athletes/${selectedArenaPlayer.fis_code}`"
+                class="ams-profile-btn"
+                @click="closeArenaPlayerModal"
+              >
+                <AppIcon name="external-link" :size="15" />
+                <span>{{ t('mySquad.openProfileBtn') }}</span>
+              </RouterLink>
+              <button type="button" class="ams-cancel-btn" @click="closeArenaPlayerModal">
+                {{ t('common.close') }}
+              </button>
+            </div>
+          </div>
         </div>
       </template>
     </template>
@@ -2508,6 +2860,14 @@ onUnmounted(() => {
   gap: 18px;
 }
 
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .section-head h2 {
   margin: 0;
   font-size: 1.2rem;
@@ -2519,6 +2879,490 @@ onUnmounted(() => {
   margin: 3px 0 0;
   font-size: 0.84rem;
   color: var(--color-text-muted);
+}
+
+.roster-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.rv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.rv-btn.active {
+  background: var(--color-surface);
+  color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+/* --- FPL-STYLE NIGHT SKI HILL ARENA --- */
+.hill-arena {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #071124 0%, #0d1d3a 52%, #11274a 100%);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--shadow-md);
+  color: #f8fafc;
+}
+
+.hill-arena-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.arena-layer {
+  position: relative;
+  z-index: 1;
+  padding: 12px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.arena-zone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.az-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #cbd5e1;
+}
+
+.az-sum {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+
+.arena-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.arena-tile {
+  position: relative;
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(6px);
+  padding: 6px 5px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  color: #f8fafc;
+  cursor: pointer;
+  min-width: 0;
+  text-align: center;
+  transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.arena-tile:hover {
+  transform: translateY(-2px);
+  border-color: #38bdf8;
+  background: rgba(15, 23, 42, 0.82);
+}
+
+.arena-tile.is-starter {
+  border-top: 2px solid #38bdf8;
+}
+
+.arena-tile.is-bench {
+  background: rgba(15, 23, 42, 0.45);
+  border-color: rgba(148, 163, 184, 0.16);
+}
+
+.arena-tile.tile-injured {
+  border-color: rgba(244, 63, 94, 0.55);
+  background: rgba(127, 29, 29, 0.28);
+}
+
+.arena-tile.tile-warn {
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.at-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  min-height: 16px;
+}
+
+.at-flag-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.at-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dot-active {
+  background: #22c55e;
+}
+
+.dot-injured,
+.dot-dsq {
+  background: #f43f5e;
+}
+
+.dot-dns,
+.dot-dnq {
+  background: #f59e0b;
+}
+
+.at-cap-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 0.6rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.at-mini-badge {
+  font-size: 0.56rem;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+.mb-hot {
+  background: rgba(234, 88, 12, 0.28);
+  color: #fdba74;
+  border: 1px solid rgba(251, 146, 60, 0.45);
+}
+
+.mb-val {
+  background: rgba(14, 165, 233, 0.24);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+.at-bib-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  color: #0284c7;
+}
+
+.arena-tile.is-bench .at-bib-wrap {
+  color: #475569;
+}
+
+.arena-tile.tile-injured .at-bib-wrap {
+  color: #be123c;
+}
+
+.at-bib-svg {
+  width: 40px;
+  height: 32px;
+  filter: drop-shadow(0 2px 4px rgba(2, 6, 23, 0.45));
+}
+
+.at-bib-initials {
+  position: absolute;
+  top: 54%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+.at-nameplate {
+  background: #f8fafc;
+  color: #0f172a;
+  border-radius: 5px;
+  padding: 2px 4px;
+  min-width: 0;
+}
+
+.at-name {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.at-scorebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  background: rgba(2, 6, 23, 0.46);
+  border-radius: 5px;
+  padding: 2px 5px;
+  font-size: 0.68rem;
+}
+
+.at-pts {
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.at-pts.is-live {
+  color: #fda4af;
+}
+
+.at-price {
+  font-weight: 600;
+  color: #94a3b8;
+  font-size: 0.64rem;
+}
+
+.arena-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px 0;
+}
+
+.arena-divider-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.arena-hint {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+/* --- ARENA PLAYER MODAL / BOTTOM SHEET --- */
+.arena-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(2, 6, 23, 0.65);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.arena-modal-sheet {
+  width: 100%;
+  max-width: 440px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  padding: 16px 18px 18px;
+  box-shadow: var(--shadow-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ams-handle {
+  display: none;
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-border-strong);
+  margin: -4px auto 2px;
+}
+
+.ams-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ams-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ams-name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+.ams-pills {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ams-role-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.role-starter {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.role-bench {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.ams-close-btn {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ams-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ams-stat-box {
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ams-stat-lbl {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.ams-stat-val {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.ams-price-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ams-form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+}
+
+.ams-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ams-profile-btn {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--color-accent);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.ams-cancel-btn {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .roster-block {
@@ -3257,14 +4101,66 @@ onUnmounted(() => {
 
 @media (max-width: 560px) {
   .my-squad-page {
-    padding: 12px 10px 32px;
-    gap: 14px;
+    padding: 10px 8px 32px;
+    gap: 12px;
   }
   .squad-hero {
-    padding: 16px 14px;
+    padding: 14px 12px;
+    gap: 10px;
+  }
+  .hero-identity {
+    flex: 0 0 auto;
+    width: 100%;
   }
   .squad-section-card {
-    padding: 14px 12px;
+    padding: 12px 10px;
+    gap: 12px;
+  }
+  .section-sub {
+    display: none;
+  }
+  .arena-layer {
+    padding: 10px 6px 8px;
+    gap: 7px;
+  }
+  .arena-row {
+    gap: 5px;
+  }
+  .arena-tile {
+    padding: 5px 4px 4px;
+    gap: 4px;
+    border-radius: 9px;
+  }
+  .at-bib-wrap {
+    height: 26px;
+  }
+  .at-bib-svg {
+    width: 34px;
+    height: 26px;
+  }
+  .at-bib-initials {
+    font-size: 0.6rem;
+  }
+  .at-name {
+    font-size: 0.66rem;
+  }
+  .at-scorebar {
+    padding: 2px 3px;
+    font-size: 0.62rem;
+  }
+  .at-price {
+    font-size: 0.58rem;
+  }
+  .arena-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .arena-modal-sheet {
+    border-radius: 20px 20px 0 0;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+  .ams-handle {
+    display: block;
   }
   .roster-block {
     padding: 10px;
@@ -3274,6 +4170,10 @@ onUnmounted(() => {
   }
   .hero-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .hero-kpi-card {
+    padding: 9px 10px;
   }
   .hero-actions {
     width: 100%;
