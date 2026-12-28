@@ -65,7 +65,9 @@ const nowMs = ref(Date.now())
 let clockTimer: ReturnType<typeof setInterval> | null = null
 
 const maxPerCountry = computed(() => config.value.max_per_country ?? 3)
-const freeTransfersLimit = computed(() => config.value.free_transfers_per_gw ?? 2)
+const freeTransfersLimit = computed(
+  () => clubResp.value?.free_transfers_per_gw ?? config.value.free_transfers_per_gw ?? 2,
+)
 const budgetStart = computed(() => config.value.budget_start ?? 4.0)
 const bonusLimits = computed<Record<PkBonusKey, number>>(() => ({
   FULL_SQUAD: clubResp.value?.bonus_limits?.FULL_SQUAD ?? config.value.bonus_limits?.FULL_SQUAD ?? 4,
@@ -75,7 +77,12 @@ const bonusLimits = computed<Record<PkBonusKey, number>>(() => ({
 
 const hasClub = computed(() => Boolean(clubResp.value?.has_club && clubResp.value?.club))
 const savedClub = computed<PkClub | null>(() => clubResp.value?.club ?? null)
-const isLocked = computed(() => Boolean(clubResp.value?.is_locked))
+const isRoundInProgress = computed(() => Boolean(clubResp.value?.is_locked))
+const canEditClub = computed(() => {
+  if (typeof clubResp.value?.can_edit_club === 'boolean') return clubResp.value.can_edit_club
+  return !clubResp.value?.is_locked
+})
+const isLocked = computed(() => !canEditClub.value)
 const lockReason = computed(() => clubResp.value?.lock_reason || '')
 const clubHistory = computed<PkHistoryEntry[]>(() => clubResp.value?.history || [])
 
@@ -556,6 +563,15 @@ onUnmounted(() => {
           <div class="hero-id">
             <h1>{{ savedClub?.name || draftName.trim() || t('fantasyPk.title') }}</h1>
             <p v-if="isLocked && lockReason" class="hero-lock-msg">{{ lockReason }}</p>
+            <p v-else-if="isRoundInProgress && clubResp?.next_gameweek" class="hero-lock-msg">
+              {{
+                t('fantasyPk.starterBannerDesc', {
+                  place: clubResp.next_gameweek.place,
+                  date: formatLocaleDate(clubResp.next_gameweek.start_date),
+                  budget: fmtPkPrice(budgetStart),
+                })
+              }}
+            </p>
             <p v-else class="hero-sub">{{ t('fantasyPk.heroSub') }}</p>
           </div>
 

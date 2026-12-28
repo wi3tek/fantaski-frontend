@@ -1363,7 +1363,86 @@ watch(activeTab, (newVal) => {
   if (newVal === 'review') fetchReviews()
   if (newVal === 'users') loadUsers()
   if (newVal === 'neural') loadModelInfo()
+  if (newVal === 'fantasy') loadFantasyPkSettings()
 })
+
+// ========================================================
+// --- METODY: OPCJE FANTASY PK ---
+// ========================================================
+const isLoadingPkSettings = ref(false)
+const isSavingPkSettings = ref(false)
+const pkSettingsLoaded = ref(false)
+const pkSettingsError = ref('')
+const pkSettingsSuccess = ref('')
+const pkSettingsDisabled = ref(false)
+const pkTransferPolicy = ref<'1_bank_2' | '2_no_bank' | '2_bank_3'>('2_no_bank')
+const pkBonusFullSquad = ref(4)
+const pkBonusCaptain = ref(4)
+const pkBonusWildcard = ref(2)
+
+const loadFantasyPkSettings = async () => {
+  isLoadingPkSettings.value = true
+  pkSettingsError.value = ''
+  pkSettingsSuccess.value = ''
+  pkSettingsDisabled.value = false
+  try {
+    const res = await fetch(`${API_BASE_URL}/fantasy-pk/admin/settings`, { headers: getHeaders() })
+    if (res.status === 404 || res.status === 503) {
+      pkSettingsDisabled.value = true
+      return
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      pkSettingsError.value = err?.detail || `HTTP ${res.status}`
+      return
+    }
+    const data = await res.json()
+    pkTransferPolicy.value = data.transfer_policy || '2_no_bank'
+    pkBonusFullSquad.value = Number(data.bonus_limits?.FULL_SQUAD ?? 4)
+    pkBonusCaptain.value = Number(data.bonus_limits?.CAPTAIN ?? 4)
+    pkBonusWildcard.value = Number(data.bonus_limits?.WILDCARD ?? 2)
+    pkSettingsLoaded.value = true
+  } catch (e: any) {
+    pkSettingsError.value = e?.message || t('admin.fantasyLoadError')
+  } finally {
+    isLoadingPkSettings.value = false
+  }
+}
+
+const saveFantasyPkSettings = async () => {
+  isSavingPkSettings.value = true
+  pkSettingsError.value = ''
+  pkSettingsSuccess.value = ''
+  try {
+    const res = await fetch(`${API_BASE_URL}/fantasy-pk/admin/settings`, {
+      method: 'PUT',
+      headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        transfer_policy: pkTransferPolicy.value,
+        bonus_limits: {
+          FULL_SQUAD: Math.max(0, Math.min(50, Number(pkBonusFullSquad.value) || 0)),
+          CAPTAIN: Math.max(0, Math.min(50, Number(pkBonusCaptain.value) || 0)),
+          WILDCARD: Math.max(0, Math.min(50, Number(pkBonusWildcard.value) || 0)),
+        },
+      }),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      pkSettingsError.value = err?.detail || `HTTP ${res.status}`
+      return
+    }
+    const data = await res.json()
+    pkTransferPolicy.value = data.transfer_policy || pkTransferPolicy.value
+    pkBonusFullSquad.value = Number(data.bonus_limits?.FULL_SQUAD ?? pkBonusFullSquad.value)
+    pkBonusCaptain.value = Number(data.bonus_limits?.CAPTAIN ?? pkBonusCaptain.value)
+    pkBonusWildcard.value = Number(data.bonus_limits?.WILDCARD ?? pkBonusWildcard.value)
+    pkSettingsSuccess.value = t('admin.fantasySaveSuccess', { count: data.updated_clubs_count ?? 0 })
+  } catch (e: any) {
+    pkSettingsError.value = e?.message || t('admin.fantasySaveError')
+  } finally {
+    isSavingPkSettings.value = false
+  }
+}
 
 // ========================================================
 // --- METODY: SIEĆ NEURONOWA (TRENING MODELU) ---
@@ -1797,6 +1876,9 @@ onUnmounted(() => {
       >
         <span>💬</span> {{ t('admin.tabMessages') }}
         <span v-if="supportUnreadCount > 0" class="badge-counter">{{ supportUnreadCount }}</span>
+      </button>
+      <button :class="{ active: activeTab === 'fantasy' }" @click="activeTab = 'fantasy'">
+        <span>⚙️</span> {{ t('admin.tabFantasy') }}
       </button>
     </div>
 
@@ -4257,6 +4339,84 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- ZAKŁADKA: OPCJE FANTASY -->
+    <div v-if="activeTab === 'fantasy'" class="tab-content">
+      <div class="admin-card">
+        <div class="admin-card-header">
+          <h3>⚙️ {{ t('admin.fantasyTitle') }}</h3>
+          <p class="subtitle">{{ t('admin.fantasySubtitle') }}</p>
+        </div>
+
+        <div v-if="isLoadingPkSettings" class="pk-admin-msg">
+          {{ t('common.loading') }}
+        </div>
+        <div v-else-if="pkSettingsDisabled" class="pk-admin-alert warn">
+          {{ t('admin.fantasyDisabledMsg') }}
+        </div>
+        <form v-else class="pk-options-form" @submit.prevent="saveFantasyPkSettings">
+          <div class="pk-opt-section">
+            <h4>{{ t('admin.fantasyTransfersHeading') }}</h4>
+            <div class="pk-policy-grid">
+              <label class="pk-policy-card" :class="{ active: pkTransferPolicy === '1_bank_2' }">
+                <input v-model="pkTransferPolicy" type="radio" value="1_bank_2" />
+                <div>
+                  <strong>{{ t('admin.fantasyPolicy1Bank2Title') }}</strong>
+                  <small>{{ t('admin.fantasyPolicy1Bank2Desc') }}</small>
+                </div>
+              </label>
+
+              <label class="pk-policy-card" :class="{ active: pkTransferPolicy === '2_no_bank' }">
+                <input v-model="pkTransferPolicy" type="radio" value="2_no_bank" />
+                <div>
+                  <strong>{{ t('admin.fantasyPolicy2NoBankTitle') }}</strong>
+                  <small>{{ t('admin.fantasyPolicy2NoBankDesc') }}</small>
+                </div>
+              </label>
+
+              <label class="pk-policy-card" :class="{ active: pkTransferPolicy === '2_bank_3' }">
+                <input v-model="pkTransferPolicy" type="radio" value="2_bank_3" />
+                <div>
+                  <strong>{{ t('admin.fantasyPolicy2Bank3Title') }}</strong>
+                  <small>{{ t('admin.fantasyPolicy2Bank3Desc') }}</small>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="pk-opt-section">
+            <h4>{{ t('admin.fantasyBonusesHeading') }}</h4>
+            <div class="pk-bonus-inputs">
+              <label class="pk-bonus-field">
+                <span>{{ t('fantasyPk.bonusFullSquad') }}</span>
+                <input v-model.number="pkBonusFullSquad" type="number" min="0" max="50" />
+              </label>
+              <label class="pk-bonus-field">
+                <span>{{ t('fantasyPk.bonusCaptain') }}</span>
+                <input v-model.number="pkBonusCaptain" type="number" min="0" max="50" />
+              </label>
+              <label class="pk-bonus-field">
+                <span>{{ t('fantasyPk.bonusWildcard') }}</span>
+                <input v-model.number="pkBonusWildcard" type="number" min="0" max="50" />
+              </label>
+            </div>
+          </div>
+
+          <div v-if="pkSettingsError" class="pk-admin-alert err">
+            ⚠️ {{ pkSettingsError }}
+          </div>
+          <div v-if="pkSettingsSuccess" class="pk-admin-alert ok">
+            ✓ {{ pkSettingsSuccess }}
+          </div>
+
+          <div class="pk-opt-actions">
+            <button type="submit" class="btn btn-primary" :disabled="isSavingPkSettings">
+              {{ isSavingPkSettings ? t('common.saving') : t('admin.fantasySaveBtn') }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -4314,6 +4474,118 @@ onUnmounted(() => {
   padding: 2px 7px;
   border-radius: 10px;
   font-weight: 600;
+}
+
+.pk-options-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pk-opt-section h4 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.pk-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pk-policy-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.pk-policy-card.active {
+  border-color: #0284c7;
+  background: rgba(2, 132, 199, 0.1);
+}
+
+.pk-policy-card strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--color-text);
+  margin-bottom: 3px;
+}
+
+.pk-policy-card small {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
+  line-height: 1.35;
+}
+
+.pk-bonus-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pk-bonus-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.pk-bonus-field input {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.pk-admin-alert {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.pk-admin-alert.warn {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--color-warning-text);
+}
+
+.pk-admin-alert.err {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #dc2626;
+}
+
+.pk-admin-alert.ok {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #059669;
+}
+
+.pk-opt-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .pk-policy-grid,
+  .pk-bonus-inputs {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Karty sekcji */

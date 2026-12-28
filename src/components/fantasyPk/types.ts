@@ -6,6 +6,7 @@ export interface PkConfig {
   enabled: boolean
   beta?: boolean
   season?: string
+  competition_mode?: string
   budget_start?: number
   price_min?: number
   price_max?: number
@@ -14,7 +15,11 @@ export interface PkConfig {
   starters_count?: number
   bench_count?: number
   max_per_country?: number
+  transfer_policy?: '1_bank_2' | '2_no_bank' | '2_bank_3' | string
   free_transfers_per_gw?: number
+  max_banked_transfers?: number
+  bank_enabled?: boolean
+  available_transfer_policies?: string[]
   max_private_leagues?: number
   bonus_limits?: Record<PkBonusKey, number>
 }
@@ -109,6 +114,11 @@ export interface PkMyClubResponse {
   club: PkClub | null
   history?: PkHistoryEntry[]
   is_locked: boolean
+  can_edit_club?: boolean
+  transfer_policy?: string
+  free_transfers_per_gw?: number
+  max_banked_transfers?: number
+  bank_enabled?: boolean
   lock_reason: string
   next_gameweek: PkGameweek | null
   active_locked_gameweek: PkGameweek | null

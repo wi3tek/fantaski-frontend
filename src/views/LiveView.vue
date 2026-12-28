@@ -133,13 +133,15 @@ const autoRefresh = ref(true)
 const lastClientUpdatedAt = ref<Date | null>(null)
 const isTabVisible = ref(typeof document !== 'undefined' ? document.visibilityState === 'visible' : true)
 
-// ADMIN ręczny codex + przełączanie sesji weekendu
+// ADMIN ręczny codex + przełączanie sesji weekendu + lekkie zwijane opcje
 const codexPanelOpen = ref(false)
 const codexInput = ref('')
 const activeCodexOverride = ref<string | null>(null)
 const selectedSessionId = ref<string | null>(null)
+const optionsOpen = ref(false)
+const showSquadTools = ref(false)
 
-// FIS-LIVE tryby tabeli
+// Tryby tabeli LIVE
 type FisTab = 'ranking' | 'speed' | 'judges' | 'distance' | 'startlist'
 const fisTab = ref<FisTab>('ranking')
 
@@ -622,22 +624,50 @@ onUnmounted(() => {
 
 <template>
   <div class="live-page" :class="{ 'has-floating-bar': selectedAthletes.length > 0 }">
-    <!-- GÓRNY PASEK STEROWANIA LIVE -->
-    <section class="live-topbar">
+    <!-- LEKKI GÓRNY PASEK LIVE (wszystkie opcje domyślnie zwinięte) -->
+    <section class="live-topbar lite">
       <div class="live-topbar-left">
         <div class="live-state-pill" :class="`st-${(snapshot?.state || 'IDLE').toLowerCase()}`">
           <span class="state-dot" :class="{ pulsing: snapshot?.state === 'LIVE' }"></span>
           <span>{{ stateBadgeLabel }}</span>
         </div>
-        <span v-if="lastUpdatedLabel" class="live-updated-label">
-          {{ t('live.lastUpdated', { time: lastUpdatedLabel }) }}
-        </span>
-        <span v-if="snapshot?.state && isLivePollingState && !isTabVisible" class="live-paused-chip">
-          {{ t('live.pausedBg') }}
-        </span>
+        <template v-if="snapshot && !isIdleView">
+          <span class="tb-title-inline">
+            <strong>{{ snapshot.event_place || t('live.defaultTitle') }}</strong>
+            <span class="tb-round-chip">{{ formattedRoundLabel }}</span>
+            <small v-if="snapshot.time" class="tb-time-inline">{{ snapshot.time }}</small>
+          </span>
+        </template>
       </div>
 
       <div class="live-topbar-controls">
+        <button
+          type="button"
+          class="btn-live-icon"
+          :disabled="isRefreshing"
+          :title="t('live.refreshNow')"
+          :aria-label="t('live.refreshNow')"
+          @click="handleManualRefresh"
+        >
+          <span :class="{ spin: isRefreshing }" aria-hidden="true">↻</span>
+        </button>
+
+        <button
+          type="button"
+          class="btn-live-options"
+          :class="{ open: optionsOpen }"
+          @click="optionsOpen = !optionsOpen"
+        >
+          <span>⚙</span>
+          <span>{{ t('live.optionsBtn') }}</span>
+          <span class="opt-caret">{{ optionsOpen ? '▴' : '▾' }}</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ZWINIĘTY PANEL OPCJI & NARZĘDZI (domyślnie zamknięty) -->
+    <section v-if="optionsOpen" class="live-options-drawer">
+      <div class="lo-row">
         <label class="auto-refresh-toggle">
           <input type="checkbox" v-model="autoRefresh" />
           <span class="toggle-track" aria-hidden="true">
@@ -648,43 +678,70 @@ onUnmounted(() => {
 
         <button
           type="button"
-          class="btn-live-refresh"
-          :disabled="isRefreshing"
-          @click="handleManualRefresh"
+          class="lo-chip-btn"
+          :class="{ active: showSquadTools }"
+          @click="showSquadTools = !showSquadTools"
         >
-          <span :class="{ spin: isRefreshing }" aria-hidden="true">↻</span>
-          <span>{{ isRefreshing ? t('common.refreshing') : t('live.refreshNow') }}</span>
+          {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
         </button>
-      </div>
-    </section>
 
-    <!-- ADMIN: ZWIJANE POLE RĘCZNY CODEX -->
-    <details v-if="auth.isAdmin.value" class="admin-codex-box" :open="codexPanelOpen || Boolean(activeCodexOverride)">
-      <summary @click.prevent="codexPanelOpen = !codexPanelOpen">
-        <span>🛠️ {{ t('live.adminCodexTitle') }}</span>
-        <span v-if="activeCodexOverride" class="codex-active-tag">
-          {{ t('live.adminCodexActive', { codex: activeCodexOverride }) }}
-        </span>
-      </summary>
-      <form class="admin-codex-form" @submit.prevent="applyCodexOverride">
-        <input
-          v-model="codexInput"
-          type="text"
-          inputmode="numeric"
-          class="codex-input"
-          :placeholder="t('live.adminCodexPh')"
-        />
-        <button type="submit" class="btn-codex-apply">{{ t('live.adminCodexApply') }}</button>
-        <button
-          v-if="activeCodexOverride"
-          type="button"
-          class="btn-codex-reset"
-          @click="resetCodexOverride"
+        <RouterLink
+          v-if="snapshot?.session_id"
+          :to="`/sessions/${snapshot.session_id}`"
+          class="lo-chip-link"
         >
-          {{ t('live.adminCodexReset') }}
-        </button>
-      </form>
-    </details>
+          {{ t('live.openSessionDetails') }}
+        </RouterLink>
+        <RouterLink to="/sessions" class="lo-chip-link">
+          {{ t('live.goToSessions') }}
+        </RouterLink>
+      </div>
+
+      <div class="lo-meta">
+        <span v-if="lastUpdatedLabel" class="live-updated-label">
+          {{ t('live.lastUpdated', { time: lastUpdatedLabel }) }}
+        </span>
+        <span v-if="snapshot?.codex" class="live-updated-label">
+          #{{ snapshot.codex }}
+        </span>
+        <span v-if="snapshot?.date" class="live-updated-label">
+          {{ snapshot.date }}
+        </span>
+        <span v-if="jumperCount > 0" class="live-updated-label">
+          {{ formatJumpersCount(jumperCount) }}
+        </span>
+        <span v-if="snapshot?.state && isLivePollingState && !isTabVisible" class="live-paused-chip">
+          {{ t('live.pausedBg') }}
+        </span>
+      </div>
+
+      <details v-if="auth.isAdmin.value" class="admin-codex-box nested" :open="codexPanelOpen || Boolean(activeCodexOverride)">
+        <summary @click.prevent="codexPanelOpen = !codexPanelOpen">
+          <span>🛠️ {{ t('live.adminCodexTitle') }}</span>
+          <span v-if="activeCodexOverride" class="codex-active-tag">
+            {{ t('live.adminCodexActive', { codex: activeCodexOverride }) }}
+          </span>
+        </summary>
+        <form class="admin-codex-form" @submit.prevent="applyCodexOverride">
+          <input
+            v-model="codexInput"
+            type="text"
+            inputmode="numeric"
+            class="codex-input"
+            :placeholder="t('live.adminCodexPh')"
+          />
+          <button type="submit" class="btn-codex-apply">{{ t('live.adminCodexApply') }}</button>
+          <button
+            v-if="activeCodexOverride"
+            type="button"
+            class="btn-codex-reset"
+            @click="resetCodexOverride"
+          >
+            {{ t('live.adminCodexReset') }}
+          </button>
+        </form>
+      </details>
+    </section>
 
     <div v-if="fetchError" class="live-error-banner">
       <span>⚠️ {{ fetchError }}</span>
@@ -734,41 +791,6 @@ onUnmounted(() => {
 
     <!-- AKTYWNY WIDOK LIVE / STARTING_SOON / FINISHED -->
     <template v-else-if="snapshot">
-      <!-- NAGŁÓWEK SESJI LIVE -->
-      <header class="live-header-card">
-        <div class="live-header-main">
-          <div class="live-header-place-row">
-            <h1>{{ snapshot.event_place || t('live.defaultTitle') }}</h1>
-            <span class="live-round-badge">{{ formattedRoundLabel }}</span>
-            <span v-if="snapshot.codex" class="live-meta-badge">
-              #{{ snapshot.codex }}
-            </span>
-          </div>
-          <div class="live-header-meta">
-            <span v-if="snapshot.date">📅 {{ snapshot.date }}</span>
-            <span v-if="snapshot.time">🕒 {{ snapshot.time }}</span>
-            <span>🎿 {{ formatJumpersCount(jumperCount) }}</span>
-            <span v-if="snapshot.raceinfo?.discipline">{{ snapshot.raceinfo.discipline }}</span>
-            <span v-if="snapshot.raceinfo?.team" class="live-team-chip">{{ t('live.teamBadge') }}</span>
-            <span v-if="snapshot.raceinfo?.mvalue != null">
-              m: {{ formatNumber(snapshot.raceinfo.mvalue, 2) }}
-            </span>
-          </div>
-        </div>
-        <div class="live-header-links">
-          <RouterLink
-            v-if="snapshot.session_id"
-            :to="`/sessions/${snapshot.session_id}`"
-            class="btn-session-link"
-          >
-            {{ t('live.openSessionDetails') }}
-          </RouterLink>
-          <RouterLink to="/sessions" class="btn-session-link ghost">
-            {{ t('live.goToSessions') }}
-          </RouterLink>
-        </div>
-      </header>
-
       <!-- PASEK PRZEŁĄCZANIA SESJI WEEKENDU (osobno każda sesja) -->
       <nav v-if="availableSessions.length > 1" class="live-sessions-bar" :aria-label="t('live.sessionsBarAria')">
         <button
@@ -788,133 +810,96 @@ onUnmounted(() => {
         </button>
       </nav>
 
-      <!-- TABLICA WYNIKÓW FIS-LIVE (Next / Last / To beat / Speed-Wind-Gate / Judges) -->
-      <section class="fis-board" role="region" :aria-label="t('live.scoreboardAria')">
-        <div class="fis-board-head">
-          <span class="fb-lbl"></span>
-          <span class="fb-bib">{{ t('sessionDetail.thBib') }}</span>
-          <span class="fb-name">{{ t('sessionDetail.thName') }}</span>
-          <span class="fb-nsa">{{ t('common.country') }}</span>
-          <span class="fb-num">{{ t('live.distShort') }}</span>
-          <span class="fb-num">{{ t('common.points') }}</span>
-          <span class="fb-rk">{{ t('common.rankShort') }}</span>
-        </div>
-
-        <!-- NEXT -->
-        <div v-if="nextJumpRef" class="fis-board-row row-next">
-          <span class="fb-lbl next">{{ t('live.nextLabelShort') }}</span>
-          <span class="fb-bib font-mono">{{ nextJumpRef.bib ?? '—' }}</span>
-          <span class="fb-name">
+      <!-- AUTORSKI LEKKI TICKER FANTASKI (inspirowany przejrzystością FIS, własny styl alpejski) -->
+      <section class="alpine-ticker" role="region" :aria-label="t('live.scoreboardAria')">
+        <div class="at-main">
+          <!-- NEXT -->
+          <div v-if="nextJumpRef" class="at-row is-next">
+            <span class="at-tag">{{ t('live.nextLabelShort') }}</span>
+            <span class="at-bib font-mono">{{ nextJumpRef.bib ?? '—' }}</span>
+            <CountryFlag v-if="nextJumpRef.country" :code="nextJumpRef.country" size="xs" />
             <RouterLink
               v-if="nextJumpRef.fis_code"
               :to="`/athletes/${nextJumpRef.fis_code}`"
-              class="fb-link"
+              class="at-name"
             >
               {{ nextJumpRef.name || '-' }}
             </RouterLink>
-            <strong v-else>{{ nextJumpRef.name || '-' }}</strong>
-          </span>
-          <span class="fb-nsa">
-            <CountryFlag v-if="nextJumpRef.country" :code="nextJumpRef.country" size="xs" />
-            <span>{{ nextJumpRef.country || '' }}</span>
-          </span>
-          <span class="fb-num font-mono">—</span>
-          <span class="fb-num font-mono">—</span>
-          <span class="fb-rk font-mono">—</span>
-        </div>
+            <span v-else class="at-name">{{ nextJumpRef.name || '-' }}</span>
+            <span class="at-nsa">{{ nextJumpRef.country || '' }}</span>
+            <span v-if="snapshot.to_beat != null && hasSessionJumps" class="at-tobeat font-mono">
+              <span class="tb-dot-sky" aria-hidden="true"></span>
+              {{ formatNumber(snapshot.to_beat, 1) }} m
+            </span>
+          </div>
 
-        <!-- LAST JUMP (tylko dla bieżącej sesji, nigdy stary skok z poprzedniego treningu!) -->
-        <div v-if="lastJumpRef" class="fis-board-row row-last">
-          <span class="fb-lbl last" :title="t('live.lastJumpLabel')">🎿</span>
-          <span class="fb-bib font-mono">{{ lastJumpRef.bib ?? '—' }}</span>
-          <span class="fb-name">
+          <!-- LAST JUMP (wyłącznie dla bieżącej sesji) -->
+          <div v-if="lastJumpRef" class="at-row is-last">
+            <span class="at-tag last">{{ t('live.lastJumpShort') }}</span>
+            <span class="at-bib font-mono">{{ lastJumpRef.bib ?? '—' }}</span>
+            <CountryFlag v-if="lastJumpRef.country" :code="lastJumpRef.country" size="xs" />
             <RouterLink
               v-if="lastJumpRef.fis_code"
               :to="`/athletes/${lastJumpRef.fis_code}`"
-              class="fb-link"
+              class="at-name strong"
             >
               {{ lastJumpRef.name || '-' }}
             </RouterLink>
-            <strong v-else>{{ lastJumpRef.name || '-' }}</strong>
-          </span>
-          <span class="fb-nsa">
-            <CountryFlag v-if="lastJumpRef.country" :code="lastJumpRef.country" size="xs" />
-            <span>{{ lastJumpRef.country || '' }}</span>
-          </span>
-          <span class="fb-num font-mono">{{ lastJumpRef.distance != null ? formatNumber(lastJumpRef.distance, 1) : '—' }}</span>
-          <span class="fb-num font-mono fb-pts">{{ lastJumpRef.points != null ? formatNumber(lastJumpRef.points, 1) : '—' }}</span>
-          <span class="fb-rk font-mono">{{ lastJumpRef.rank ?? '—' }}</span>
-        </div>
-        <div v-else class="fis-board-waiting">
-          <span>{{ t('live.sessionNotStartedMsg') }}</span>
+            <strong v-else class="at-name strong">{{ lastJumpRef.name || '-' }}</strong>
+            <div class="at-result font-mono">
+              <span class="at-dist">{{ lastJumpRef.distance != null ? `${formatNumber(lastJumpRef.distance, 1)} m` : '—' }}</span>
+              <strong class="at-pts">{{ lastJumpRef.points != null ? formatNumber(lastJumpRef.points, 1) : '—' }}</strong>
+              <span v-if="lastJumpRef.rank != null" class="at-rk">#{{ lastJumpRef.rank }}</span>
+            </div>
+          </div>
+          <div v-else class="at-waiting">
+            <span>{{ t('live.sessionNotStartedMsg') }}</span>
+          </div>
         </div>
 
-        <!-- TO BEAT -->
-        <div v-if="snapshot.to_beat != null && hasSessionJumps" class="fis-board-tobeat">
-          <span class="tb-dot" aria-hidden="true"></span>
-          <span class="tb-label">{{ t('live.toBeat') }}:</span>
-          <strong class="font-mono">{{ formatNumber(snapshot.to_beat, 1) }} m</strong>
-        </div>
-
-        <!-- TELEMETRIA (tylko gdy jest aktualny skok w tej sesji) -->
-        <div v-if="lastJumpRef && hasAnyTelemetry(lastJumpRef)" class="fis-telemetry-strip">
-          <div class="ft-cell">
-            <span class="ft-lbl">{{ t('live.speed') }}</span>
+        <!-- KOMPAKTOWA TELEMETRIA (1 pasek, tylko gdy są dane w bieżącej sesji) -->
+        <div v-if="lastJumpRef && hasAnyTelemetry(lastJumpRef)" class="at-metrics">
+          <div class="at-m">
+            <span>{{ t('live.speed') }}</span>
             <strong class="font-mono">{{ lastJumpRef.speed != null ? formatNumber(lastJumpRef.speed, 1) : '—' }}</strong>
           </div>
-          <div class="ft-cell">
-            <span class="ft-lbl">{{ t('live.wind') }}</span>
+          <div class="at-m">
+            <span>{{ t('live.wind') }}</span>
             <strong class="font-mono">{{ lastJumpRef.wind != null ? formatSigned(lastJumpRef.wind, 2) : '—' }}</strong>
           </div>
-          <div class="ft-cell">
-            <span class="ft-lbl">{{ t('live.gate') }}</span>
+          <div class="at-m">
+            <span>{{ t('live.gate') }}</span>
             <strong class="font-mono">{{ lastJumpRef.gate ?? '—' }}</strong>
           </div>
-          <div class="ft-cell">
-            <span class="ft-lbl">{{ t('live.wgCompShort') }}</span>
+          <div class="at-m">
+            <span>{{ t('live.wgCompShort') }}</span>
             <strong class="font-mono">{{ formatCombinedWGComp(lastJumpRef) }}</strong>
           </div>
-          <div class="ft-cell">
-            <span class="ft-lbl">{{ t('live.distShort') }}</span>
-            <strong class="font-mono">{{ lastJumpRef.distance != null ? `${formatNumber(lastJumpRef.distance, 1)} m` : '—' }}</strong>
-          </div>
-          <div class="ft-cell">
-            <span class="ft-lbl">{{ t('live.distPtsShort') }}</span>
+          <div class="at-m">
+            <span>{{ t('live.distPtsShort') }}</span>
             <strong class="font-mono">{{ lastJumpRef.distance_points != null ? formatNumber(lastJumpRef.distance_points, 1) : '—' }}</strong>
+          </div>
+          <div v-if="lastJumpRef.judge_points != null" class="at-m">
+            <span>{{ t('live.judPtsShort') }}</span>
+            <strong class="font-mono">{{ formatNumber(lastJumpRef.judge_points, 1) }}</strong>
           </div>
         </div>
 
-        <!-- NOTY SĘDZIOWSKIE (jeśli dostępne w skoku) -->
-        <div
-          v-if="lastJumpRef && (lastJumpRef.judge_scores?.length || 0) > 0"
-          class="fis-judges-strip"
-        >
-          <div
+        <!-- NOTY SĘDZIOWSKIE (dyskretna linijka pod telemetrią) -->
+        <div v-if="lastJumpRef && (lastJumpRef.judge_scores?.length || 0) > 0" class="at-judges">
+          <span
             v-for="(score, jIdx) in lastJumpRef.judge_scores"
             :key="jIdx"
-            class="ft-cell judge"
+            class="at-j font-mono"
             :class="{ dropped: lastJumpDroppedJudges.has(jIdx) }"
           >
-            <span class="ft-lbl">J{{ jIdx + 1 }}</span>
-            <strong class="font-mono">{{ score != null ? formatNumber(score, 1) : '—' }}</strong>
-          </div>
-          <div class="ft-cell">
-            <span class="ft-lbl">{{ t('live.judPtsShort') }}</span>
-            <strong class="font-mono">{{ lastJumpRef.judge_points != null ? formatNumber(lastJumpRef.judge_points, 1) : '—' }}</strong>
-          </div>
-          <div class="ft-cell total">
-            <span class="ft-lbl">{{ t('live.rdPtsShort') }}</span>
-            <strong class="font-mono">{{ lastJumpRef.points != null ? formatNumber(lastJumpRef.points, 1) : '—' }}</strong>
-          </div>
+            {{ score != null ? formatNumber(score, 1) : '—' }}
+          </span>
         </div>
       </section>
 
-      <!-- PASEK KOMUNIKATÓW JURY (zwijany przed startem sesji, aby stare komunikaty nie zaśmiecały ekranu) -->
-      <details
-        v-if="latestMessages.length > 0"
-        class="jury-messages-bar"
-        :open="hasSessionJumps"
-      >
+      <!-- KOMUNIKATY JURY — zawsze domyślnie zwinięte -->
+      <details v-if="latestMessages.length > 0" class="jury-messages-bar lite" :open="false">
         <summary class="jury-label">📢 {{ t('live.juryMessages') }} ({{ latestMessages.length }})</summary>
         <div class="jury-list">
           <div v-for="msg in latestMessages" :key="msg.id" class="jury-item">
@@ -924,8 +909,8 @@ onUnmounted(() => {
         </div>
       </details>
 
-      <!-- WSPÓŁDZIELONA PORÓWNYWARKA SKŁADÓW (ESM + WŁASNE) -->
-      <section id="live-squad-drawer" class="smart-package-hub">
+      <!-- WSPÓŁDZIELONA PORÓWNYWARKA SKŁADÓW — domyślnie zwinięta / ukryta -->
+      <section v-if="showSquadTools || selectedAthletes.length > 0" id="live-squad-drawer" class="smart-package-hub">
         <div class="hub-main-bar">
           <div class="hub-left">
             <div class="hub-title">
@@ -1136,174 +1121,122 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <!-- TABELA WYNIKÓW LIVE (zakładki jak FIS LIVE) -->
-      <section class="live-results-card">
-        <nav class="fis-tabs-bar" role="tablist">
-          <button
-            v-for="tab in ([
-              { key: 'ranking', label: t('live.tabRanking') },
-              { key: 'speed', label: t('live.tabSpeed') },
-              ...(hasJudgesColumn ? [{ key: 'judges', label: t('live.tabJudges') }] : []),
-              { key: 'distance', label: t('live.tabDistance') },
-              { key: 'startlist', label: t('live.tabStartlist') },
-            ] as Array<{ key: FisTab; label: string }>)"
-            :key="tab.key"
-            type="button"
-            role="tab"
-            class="fis-tab-btn"
-            :class="{ active: fisTab === tab.key }"
-            @click="fisTab = tab.key"
-          >
-            {{ tab.label }}
-          </button>
-        </nav>
+      <!-- LEKKA TABELA WYNIKÓW LIVE (desktop: pełne kolumny, mobile 360px: ultra-czysta 5-kolumnowa lista) -->
+      <section class="live-results-card lite">
+        <div class="at-tabs-row">
+          <nav class="at-tabs desktop-only-flex" role="tablist">
+            <button
+              v-for="tab in ([
+                { key: 'ranking', label: t('live.tabRanking') },
+                { key: 'speed', label: t('live.tabSpeed') },
+                ...(hasJudgesColumn ? [{ key: 'judges', label: t('live.tabJudges') }] : []),
+                { key: 'distance', label: t('live.tabDistance') },
+                { key: 'startlist', label: t('live.tabStartlist') },
+              ] as Array<{ key: FisTab; label: string }>)"
+              :key="tab.key"
+              type="button"
+              role="tab"
+              class="at-tab-btn"
+              :class="{ active: fisTab === tab.key }"
+              @click="fisTab = tab.key"
+            >
+              {{ tab.label }}
+            </button>
+          </nav>
 
-        <div class="results-toolbar">
-          <div class="toolbar-left">
-            <h2>{{ t('live.resultsHeading') }}</h2>
-            <span class="results-count">{{ formatJumpersCount(liveEntries.length) }}</span>
-          </div>
-          <div class="toolbar-right">
-            <span class="table-tip">{{ t('sessionDetail.tableTip') }}</span>
-            <div class="s-view-switch mobile-only">
-              <button
-                type="button"
-                class="s-switch-btn"
-                :class="{ active: mobileViewMode === 'cards' }"
-                @click="mobileViewMode = 'cards'"
-              >
-                {{ t('sessionDetail.modeCards') }}
-              </button>
-              <button
-                type="button"
-                class="s-switch-btn"
-                :class="{ active: mobileViewMode === 'table' }"
-                @click="mobileViewMode = 'table'"
-              >
-                {{ t('sessionDetail.modeTable') }}
-              </button>
-            </div>
-          </div>
+          <select v-model="fisTab" class="at-tab-select mobile-only-block" :aria-label="t('live.scoreboardAria')">
+            <option value="ranking">{{ t('live.tabRanking') }}</option>
+            <option value="speed">{{ t('live.tabSpeed') }}</option>
+            <option v-if="hasJudgesColumn" value="judges">{{ t('live.tabJudges') }}</option>
+            <option value="distance">{{ t('live.tabDistance') }}</option>
+            <option value="startlist">{{ t('live.tabStartlist') }}</option>
+          </select>
+
+          <span class="at-count tabular-nums">{{ formatJumpersCount(liveEntries.length) }}</span>
         </div>
 
         <div v-if="displayedEntries.length === 0" class="live-empty-entries">
           <p>{{ t('live.waitingResults') }}</p>
         </div>
 
-        <!-- KARTY MOBILNE -->
-        <div
-          v-else-if="mobileViewMode === 'cards'"
-          class="session-mobile-list mobile-only"
-        >
+        <!-- LEKKA LISTA MOBILNA (mieści się czysto na 360px bez poziomego scrolla) -->
+        <div v-else class="at-mobile-table mobile-only-block">
+          <div class="amt-head">
+            <span class="amt-rk">{{ t('sessionDetail.thRank') }}</span>
+            <span class="amt-bib">{{ t('sessionDetail.thBib') }}</span>
+            <span class="amt-name">{{ t('sessionDetail.thName') }}</span>
+            <span class="amt-nsa">{{ t('common.country') }}</span>
+            <span class="amt-val">
+              {{
+                fisTab === 'speed'
+                  ? 'km/h'
+                  : fisTab === 'distance'
+                    ? 'm'
+                    : fisTab === 'judges'
+                      ? t('live.judPtsShort')
+                      : t('common.points')
+              }}
+            </span>
+          </div>
           <div
             v-for="(athlete, aIdx) in displayedEntries"
             :key="'lm_' + (athlete.fis_code || `${athlete.name}_${aIdx}`)"
-            class="live-m-card"
+            class="amt-row"
             :class="{
-              'row-selected': isAthleteSelected(athlete.name),
               'row-last-jumped': lastJumpedBib != null && athlete.bib === lastJumpedBib,
-              'row-esm-starter': isEsmStarter(athlete),
-              'row-esm-bench': isEsmBench(athlete),
-              'podium-gold': athlete.rank === 1,
-              'podium-silver': athlete.rank === 2,
-              'podium-bronze': athlete.rank === 3,
+              'row-selected': showSquadTools && isAthleteSelected(athlete.name),
             }"
-            @click="toggleAthlete(athlete.name)"
+            @click="showSquadTools ? toggleAthlete(athlete.name) : null"
           >
-            <div class="lm-top">
-              <div class="lm-left">
-                <input
-                  type="checkbox"
-                  :checked="isAthleteSelected(athlete.name)"
-                  @change="toggleAthlete(athlete.name)"
-                  @click.stop
-                  :disabled="!isAthleteSelected(athlete.name) && selectedAthletes.length >= 8"
-                  class="smart-checkbox"
-                  :aria-label="t('sessionDetail.pickAria', { name: athlete.name })"
-                />
-                <span v-if="athlete.rank === 1" class="rank-badge gold">🥇 1</span>
-                <span v-else-if="athlete.rank === 2" class="rank-badge silver">🥈 2</span>
-                <span v-else-if="athlete.rank === 3" class="rank-badge bronze">🥉 3</span>
-                <strong v-else class="rank-normal">#{{ athlete.rank || '-' }}</strong>
-                <CountryFlag v-if="athlete.country" :code="athlete.country" size="sm" />
-                <div class="lm-name-wrap">
-                  <RouterLink
-                    v-if="athlete.fis_code"
-                    :to="`/athletes/${athlete.fis_code}`"
-                    class="athlete-link"
-                    @click.stop
-                  >
-                    {{ athlete.name }}
-                  </RouterLink>
-                  <span v-else class="athlete-name-plain">{{ athlete.name }}</span>
-                  <div class="lm-tags">
-                    <span v-if="athlete.bib != null" class="bib-tag">#{{ athlete.bib }}</span>
-                    <span v-if="athlete.status && athlete.status !== 'OK' && athlete.status !== 'Classified'" class="status-dns">
-                      {{ athlete.status }}
-                    </span>
-                    <span v-if="isEsmStarter(athlete)" class="esm-badge esm-starter">{{ t('sessionDetail.esmShort') }}</span>
-                    <span v-else-if="isEsmBench(athlete)" class="esm-badge esm-bench">{{ t('sessionDetail.esmBenchShort') }}</span>
-                  </div>
-                </div>
-              </div>
-              <div class="lm-right">
-                <span v-if="getAthletePrice(athlete) != null" class="price-chip">
-                  {{ getAthletePrice(athlete)!.toFixed(1) }}
-                </span>
-                <span v-if="(athlete.competition_points || 0) > 0" class="comp-pts-chip active">
-                  +{{ athlete.competition_points }} {{ t('sessionDetail.thWcPts') }}
-                </span>
-              </div>
-            </div>
-
-            <div class="lm-jumps-row">
-              <div v-for="rNum in maxRoundsCount" :key="'lj_' + rNum" class="lm-jump-box">
-                <span class="lm-j-label">{{ t('common.round') }} {{ rNum }}</span>
-                <template v-if="athlete.jumps?.[rNum - 1]">
-                  <strong class="font-mono">
-                    {{ athlete.jumps[rNum - 1]?.distance != null ? `${formatNumber(athlete.jumps[rNum - 1]!.distance, 1)} m` : '—' }}
-                  </strong>
-                  <small class="jump-sub">
-                    <template v-if="athlete.jumps[rNum - 1]?.points != null">
-                      {{ formatNumber(athlete.jumps[rNum - 1]!.points, 1) }} {{ t('common.pts') }}
-                    </template>
-                    <template v-if="athlete.jumps[rNum - 1]?.rank != null">
-                      ({{ athlete.jumps[rNum - 1]!.rank }}.)
-                    </template>
-                  </small>
-                  <small v-if="hasAnyTelemetry(athlete.jumps[rNum - 1])" class="jump-telemetry">
-                    <span v-if="athlete.jumps[rNum - 1]?.speed != null">{{ formatNumber(athlete.jumps[rNum - 1]!.speed, 1) }} km/h</span>
-                    <span v-if="athlete.jumps[rNum - 1]?.wind != null">{{ formatSigned(athlete.jumps[rNum - 1]!.wind, 2) }} m/s</span>
-                    <span v-if="athlete.jumps[rNum - 1]?.gate != null">B{{ athlete.jumps[rNum - 1]!.gate }}</span>
-                  </small>
-                </template>
-                <span v-else class="dim-dash">-</span>
-              </div>
-              <div class="lm-jump-box total">
-                <span class="lm-j-label">{{ t('sessionDetail.thTotalNote') }}</span>
-                <strong class="font-mono lm-total-val">
-                  {{ athlete.total_points != null ? formatNumber(athlete.total_points, 1) : '-' }}
-                </strong>
-              </div>
-            </div>
+            <span class="amt-rk font-mono" :class="{ 'is-top': athlete.rank && athlete.rank <= 3 }">
+              {{ athlete.rank ?? '—' }}
+            </span>
+            <span class="amt-bib font-mono">{{ athlete.bib ?? '—' }}</span>
+            <span class="amt-name">
+              <RouterLink
+                v-if="athlete.fis_code && !showSquadTools"
+                :to="`/athletes/${athlete.fis_code}`"
+                class="amt-link"
+              >
+                {{ athlete.name }}
+              </RouterLink>
+              <span v-else class="amt-link">{{ athlete.name }}</span>
+              <span v-if="isEsmStarter(athlete)" class="esm-dot-mini" :title="t('sessionDetail.esmStarterTitle')">★</span>
+            </span>
+            <span class="amt-nsa">
+              <CountryFlag v-if="athlete.country" :code="athlete.country" size="xs" />
+            </span>
+            <span class="amt-val font-mono">
+              <template v-if="fisTab === 'speed'">
+                {{ getLatestJump(athlete)?.speed != null ? formatNumber(getLatestJump(athlete)!.speed, 1) : '—' }}
+              </template>
+              <template v-else-if="fisTab === 'distance'">
+                {{ getLatestJump(athlete)?.distance != null ? formatNumber(getLatestJump(athlete)!.distance, 1) : '—' }}
+              </template>
+              <template v-else-if="fisTab === 'judges'">
+                {{ getLatestJump(athlete)?.judge_points != null ? formatNumber(getLatestJump(athlete)!.judge_points, 1) : '—' }}
+              </template>
+              <template v-else>
+                <strong>{{ athlete.total_points != null ? formatNumber(athlete.total_points, 1) : '—' }}</strong>
+              </template>
+            </span>
           </div>
         </div>
 
-        <!-- TABELA DESKTOP / KOMPAKTOWA FIS-LIVE -->
+        <!-- TABELA DESKTOP -->
         <div
           v-if="displayedEntries.length > 0"
-          class="table-responsive"
-          :class="{ 'desktop-only': mobileViewMode === 'cards' }"
+          class="table-responsive desktop-only"
         >
           <table class="results-table fis-table">
             <thead>
               <tr>
-                <th class="th-pkg" :title="t('sessionDetail.thPkgTitle')">📦</th>
+                <th v-if="showSquadTools" class="th-pkg" :title="t('sessionDetail.thPkgTitle')">📦</th>
                 <th class="th-rank">{{ t('sessionDetail.thRank') }}</th>
                 <th class="th-bib">{{ t('sessionDetail.thBib') }}</th>
                 <th class="th-name">{{ t('sessionDetail.thName') }}</th>
                 <th class="th-country">{{ t('common.country') }}</th>
-                <th class="th-price">{{ t('common.price') }}</th>
+                <th v-if="showSquadTools" class="th-price">{{ t('common.price') }}</th>
                 <th v-if="fisTab === 'ranking' || fisTab === 'speed'" class="th-num">{{ t('live.speed') }}</th>
                 <th v-if="fisTab === 'ranking' || fisTab === 'distance'" class="th-num">{{ t('live.wind') }}</th>
                 <th v-if="fisTab === 'ranking'" class="th-num">{{ t('live.gate') }}</th>
@@ -1314,7 +1247,7 @@ onUnmounted(() => {
                 </th>
                 <th class="th-total">{{ t('sessionDetail.thTotalNote') }}</th>
                 <th class="th-num">{{ t('live.diffShort') }}</th>
-                <th v-if="hasCompetitionPoints" class="th-points">{{ t('sessionDetail.thWcPts') }}</th>
+                <th v-if="hasCompetitionPoints && showSquadTools" class="th-points">{{ t('sessionDetail.thWcPts') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -1322,17 +1255,14 @@ onUnmounted(() => {
                 v-for="(athlete, aIdx) in displayedEntries"
                 :key="'ld_' + (athlete.fis_code || `${athlete.name}_${aIdx}`)"
                 :class="{
-                  'row-selected': isAthleteSelected(athlete.name),
+                  'row-selected': showSquadTools && isAthleteSelected(athlete.name),
                   'row-last-jumped': lastJumpedBib != null && athlete.bib === lastJumpedBib,
                   'row-esm-starter': isEsmStarter(athlete),
                   'row-esm-bench': isEsmBench(athlete),
-                  'podium-gold': athlete.rank === 1,
-                  'podium-silver': athlete.rank === 2,
-                  'podium-bronze': athlete.rank === 3,
                 }"
-                @click="toggleAthlete(athlete.name)"
+                @click="showSquadTools ? toggleAthlete(athlete.name) : null"
               >
-                <td class="td-pkg" @click.stop>
+                <td v-if="showSquadTools" class="td-pkg" @click.stop>
                   <input
                     type="checkbox"
                     :checked="isAthleteSelected(athlete.name)"
@@ -1386,7 +1316,7 @@ onUnmounted(() => {
                   <CountryFlag v-if="athlete.country" :code="athlete.country" size="sm" />
                   <span v-else class="dim-dash">-</span>
                 </td>
-                <td class="td-price">
+                <td v-if="showSquadTools" class="td-price">
                   <span v-if="getAthletePrice(athlete) != null" class="price-chip">
                     {{ getAthletePrice(athlete)!.toFixed(1) }}
                   </span>
@@ -1444,7 +1374,7 @@ onUnmounted(() => {
                   <span v-else-if="getEntryDiff(athlete) === 0" class="dim-dash">0.0</span>
                   <span v-else class="dim-dash">-</span>
                 </td>
-                <td v-if="hasCompetitionPoints" class="td-points font-mono">
+                <td v-if="hasCompetitionPoints && showSquadTools" class="td-points font-mono">
                   <span
                     class="comp-pts-chip"
                     :class="{ active: (athlete.competition_points || 0) > 0 }"
@@ -3430,35 +3360,522 @@ onUnmounted(() => {
   color: var(--color-text-muted);
 }
 
-tr.row-last-jumped td,
-.live-m-card.row-last-jumped {
-  background: rgba(250, 204, 21, 0.12) !important;
-  box-shadow: inset 0 1px 0 #eab308, inset 0 -1px 0 #eab308;
+tr.row-last-jumped td {
+  background: rgba(2, 132, 199, 0.09) !important;
 }
 
-.live-m-card.row-last-jumped {
-  border-color: #eab308 !important;
+tr.row-last-jumped td:first-child {
+  box-shadow: inset 3px 0 0 #0284c7;
+}
+
+/* ===================================
+   FANTASKI ALPINE LITE LIVE DESIGN
+   =================================== */
+.live-topbar.lite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.tb-title-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.9rem;
+  color: var(--color-text);
+}
+
+.tb-title-inline strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tb-round-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tb-time-inline {
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.btn-live-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font-size: 1rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-live-options {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-live-options.open {
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
+}
+
+.opt-caret {
+  font-size: 0.65rem;
+}
+
+.live-options-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.lo-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lo-chip-btn,
+.lo-chip-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lo-chip-btn.active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+}
+
+.lo-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+}
+
+.admin-codex-box.nested {
+  margin: 0;
+}
+
+.alpine-ticker {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-primary);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.at-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.at-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: 0.88rem;
+}
+
+.at-row.is-next {
+  background: var(--color-surface-subtle);
+}
+
+.at-row.is-last {
+  background: var(--color-surface);
+}
+
+.at-tag {
+  flex: 0 0 auto;
+  min-width: 40px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--color-text-secondary);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.at-tag.last {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+}
+
+.at-bib {
+  flex: 0 0 auto;
+  min-width: 24px;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+.at-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.at-name.strong {
+  font-weight: 800;
+}
+
+.at-nsa {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.at-tobeat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tb-dot-sky {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+
+.at-result {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.at-dist {
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.at-pts {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--color-primary-hover);
+}
+
+.at-rk {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.at-waiting {
+  padding: 12px 14px;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.at-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
+  gap: 1px;
+  background: var(--color-border-subtle);
+}
+
+.at-m {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 4px;
+  background: var(--color-surface-subtle);
+  font-size: 0.78rem;
+}
+
+.at-m span {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+
+.at-judges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 5px 10px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.at-j {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.at-j.dropped {
+  text-decoration: line-through;
+  opacity: 0.45;
+}
+
+.jury-messages-bar.lite {
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+}
+
+.jury-messages-bar.lite summary {
+  cursor: pointer;
+  margin-bottom: 0;
+}
+
+.jury-messages-bar.lite[open] summary {
+  margin-bottom: 6px;
+}
+
+.live-results-card.lite {
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+
+.at-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.at-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.at-tab-btn {
+  padding: 7px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+.at-tab-btn.active {
+  color: var(--color-primary-hover);
+  border-bottom-color: var(--color-primary);
+}
+
+.at-tab-select {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.at-count {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.desktop-only-flex {
+  display: flex;
+}
+
+.mobile-only-block {
+  display: none;
+}
+
+/* Ultra-lekka tabela mobilna (360px ready) */
+.at-mobile-table {
+  display: none;
+  flex-direction: column;
+}
+
+.amt-head,
+.amt-row {
+  display: grid;
+  grid-template-columns: 30px 30px minmax(0, 1fr) 28px 56px;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 4px;
+}
+
+.amt-head {
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.amt-row {
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: 0.82rem;
+  color: var(--color-text);
+}
+
+.amt-row.row-last-jumped {
+  background: rgba(2, 132, 199, 0.1);
+  box-shadow: inset 3px 0 0 #0284c7;
+}
+
+.amt-row.row-selected {
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.amt-rk {
+  text-align: center;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.amt-rk.is-top {
+  color: var(--color-primary-hover);
+  font-weight: 900;
+}
+
+.amt-bib {
+  text-align: right;
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+}
+
+.amt-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.amt-link {
+  color: inherit;
+  text-decoration: none;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.esm-dot-mini {
+  color: #f59e0b;
+  font-size: 0.72rem;
+  flex: 0 0 auto;
+}
+
+.amt-nsa {
+  display: inline-flex;
+  justify-content: center;
+}
+
+.amt-val {
+  text-align: right;
+  white-space: nowrap;
+  font-size: 0.82rem;
 }
 
 @media (max-width: 640px) {
-  .fis-board-head,
-  .fis-board-row {
-    grid-template-columns: 42px 34px minmax(0, 1fr) 48px 48px 54px 30px;
-    gap: 4px;
-    padding: 6px 8px;
-    font-size: 0.76rem;
+  .desktop-only-flex,
+  .desktop-only {
+    display: none !important;
   }
 
-  .fb-nsa span {
+  .mobile-only-block {
+    display: block;
+  }
+
+  .at-mobile-table {
+    display: flex;
+  }
+
+  .tb-time-inline,
+  .at-nsa {
     display: none;
   }
 
-  .fis-telemetry-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .at-row {
+    padding: 8px 10px;
+    font-size: 0.82rem;
   }
 
-  .fis-judges-strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .live-results-card.lite {
+    padding: 8px 8px;
   }
 }
 </style>

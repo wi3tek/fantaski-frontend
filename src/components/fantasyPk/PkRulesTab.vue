@@ -3,11 +3,18 @@ import { useI18n } from '@/i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import { PK_POINTS_TABLE, type PkConfig } from './types'
 
-defineProps<{
+const props = defineProps<{
   config: PkConfig
 }>()
 
 const { t } = useI18n()
+
+const transferPolicyRuleText = () => {
+  const pol = props.config.transfer_policy || '2_no_bank'
+  if (pol === '1_bank_2') return t('fantasyPk.policyDesc_1_bank_2')
+  if (pol === '2_bank_3') return t('fantasyPk.policyDesc_2_bank_3')
+  return t('fantasyPk.policyDesc_2_no_bank')
+}
 </script>
 
 <template>
@@ -55,7 +62,7 @@ const { t } = useI18n()
           <AppIcon name="clock" :size="17" />
           <h3>{{ t('fantasyPk.rulesDeadlineTitle') }}</h3>
         </div>
-        <p>{{ t('fantasyPk.rulesDeadlineDesc', { transfers: config.free_transfers_per_gw ?? 2 }) }}</p>
+        <p>{{ transferPolicyRuleText() }}</p>
       </article>
 
       <article class="rule-card">
