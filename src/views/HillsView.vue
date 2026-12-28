@@ -1014,10 +1014,10 @@ onMounted(() => {
 
 <style scoped>
 .page {
-  background: white;
+  background: var(--color-surface);
   padding: 24px 28px;
   border-radius: 12px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-card);
 }
 
 .header-row {
@@ -1025,7 +1025,7 @@ onMounted(() => {
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 20px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border-subtle);
   padding-bottom: 16px;
   gap: 16px;
   flex-wrap: wrap;
@@ -1040,15 +1040,15 @@ onMounted(() => {
 
 .header-row h2 {
   margin: 0;
-  color: #0f172a;
+  color: var(--color-text);
   font-size: 1.55em;
   font-weight: 800;
   letter-spacing: -0.5px;
 }
 
 .hierarchy-pill {
-  background: #e0f2fe;
-  color: #0284c7;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
   font-size: 0.76em;
   font-weight: 700;
   padding: 4px 10px;
@@ -1059,7 +1059,7 @@ onMounted(() => {
 
 .subtitle {
   margin: 6px 0 0 0;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.9em;
   line-height: 1.4;
 }
@@ -1073,8 +1073,8 @@ onMounted(() => {
 }
 
 .stat-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   padding: 12px 16px;
   display: flex;
@@ -1084,12 +1084,13 @@ onMounted(() => {
 .stat-number {
   font-size: 1.6em;
   font-weight: 800;
-  color: #0284c7;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-label {
   font-size: 0.82em;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 500;
 }
 
@@ -1105,14 +1106,14 @@ onMounted(() => {
   align-items: center;
 }
 .alert.success {
-  background: #ecfdf5;
-  color: #065f46;
-  border: 1px solid #a7f3d0;
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border: 1px solid var(--color-success-border);
 }
 .alert.error {
-  background: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border: 1px solid var(--color-danger-border);
 }
 .alert-close {
   background: none;
@@ -1144,25 +1145,26 @@ onMounted(() => {
   left: 12px;
   top: 50%;
   transform: translateY(-50%);
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-size: 0.9em;
 }
 
 .search-input {
   width: 100%;
   padding: 9px 36px 9px 34px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   font-size: 0.9em;
   box-sizing: border-box;
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
   transition: all 0.2s;
 }
 
 .search-input:focus {
   outline: none;
-  border-color: #0284c7;
-  background: white;
+  border-color: var(--color-primary);
+  background: var(--color-surface);
   box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
 }
 
@@ -1173,7 +1175,7 @@ onMounted(() => {
   transform: translateY(-50%);
   background: none;
   border: none;
-  color: #94a3b8;
+  color: var(--color-text-muted);
   cursor: pointer;
   font-size: 0.9em;
 }
@@ -1181,7 +1183,7 @@ onMounted(() => {
 .type-filter-group {
   display: flex;
   gap: 6px;
-  background: #f1f5f9;
+  background: var(--color-surface-subtle);
   padding: 4px;
   border-radius: 8px;
 }
@@ -1193,26 +1195,26 @@ onMounted(() => {
   border-radius: 6px;
   font-size: 0.84em;
   font-weight: 600;
-  color: #475569;
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .filter-btn:hover {
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .filter-btn.active {
-  background: white;
-  color: #0284c7;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
 }
 
 .count-badge {
-  background: #f1f5f9;
+  background: var(--color-surface-subtle);
   padding: 6px 12px;
   border-radius: 20px;
-  color: #475569;
+  color: var(--color-text-secondary);
   font-size: 0.82em;
   font-weight: 600;
 }
@@ -1225,22 +1227,22 @@ onMounted(() => {
 }
 
 .complex-card {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
   transition: border-color 0.2s;
 }
 
 .complex-card:hover {
-  border-color: #cbd5e1;
+  border-color: var(--color-border);
 }
 
 .complex-header {
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
   padding: 8px 14px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border-subtle);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1263,13 +1265,13 @@ onMounted(() => {
   margin: 0;
   font-size: 1.1em;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .complex-country-pill {
   font-family: monospace;
   font-weight: 700;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.78em;
   letter-spacing: 0.5px;
 }
@@ -1281,8 +1283,8 @@ onMounted(() => {
 }
 
 .types-count-tag {
-  background: #e2e8f0;
-  color: #334155;
+  background: var(--color-border);
+  color: var(--color-text-secondary);
   font-size: 0.74em;
   font-weight: 700;
   padding: 2px 6px;
@@ -1290,9 +1292,9 @@ onMounted(() => {
 }
 
 .btn-subtle-add {
-  background: white;
-  border: 1px solid #cbd5e1;
-  color: #0284c7;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-primary);
   font-size: 0.78em;
   font-weight: 600;
   padding: 3px 8px;
@@ -1301,8 +1303,8 @@ onMounted(() => {
   transition: all 0.2s;
 }
 .btn-subtle-add:hover {
-  background: #f0f9ff;
-  border-color: #38bdf8;
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
 }
 
 /* Kontener rodzajów skoczni (Poziom 2) */
@@ -1314,9 +1316,9 @@ onMounted(() => {
 }
 
 .type-group-card {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--color-surface);
   padding: 8px 10px;
 }
 
@@ -1359,20 +1361,20 @@ onMounted(() => {
   margin: 0;
   font-size: 0.95em;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--color-text);
 }
 
 .type-tech-tag {
   font-size: 0.7em;
   font-family: monospace;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
 .current-badge-pill {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #166534;
+  background: var(--color-success-soft);
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success-text);
   font-size: 0.74em;
   font-weight: 700;
   padding: 2px 8px;
@@ -1392,8 +1394,8 @@ onMounted(() => {
 
 /* Panel aktualnej wersji (Poziom 3) */
 .current-version-panel {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 5px;
   padding: 6px 10px;
   display: flex;
@@ -1418,7 +1420,7 @@ onMounted(() => {
 .spec-title {
   font-size: 0.68em;
   text-transform: uppercase;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 600;
   letter-spacing: 0.5px;
 }
@@ -1426,27 +1428,27 @@ onMounted(() => {
 .spec-value {
   font-size: 0.92em;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text);
   margin-top: 1px;
 }
 
 .spec-cell.highlight .spec-value {
-  color: #0284c7;
+  color: var(--color-primary);
   font-size: 1.0em;
 }
 
 .record-val {
-  color: #b45309;
+  color: var(--color-warning);
 }
 
 .holder-name {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 500;
   font-size: 0.8em;
 }
 
 .date-dim {
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-weight: normal;
   font-size: 0.78em;
 }
@@ -1613,8 +1615,8 @@ onMounted(() => {
 .no-results-card {
   text-align: center;
   padding: 60px 20px;
-  background: #f8fafc;
-  border: 2px dashed #cbd5e1;
+  background: var(--color-surface-subtle);
+  border: 2px dashed var(--color-border);
   border-radius: 12px;
   margin-top: 20px;
 }
@@ -1627,12 +1629,12 @@ onMounted(() => {
 
 .no-results-card h3 {
   margin: 0 0 6px 0;
-  color: #1e293b;
+  color: var(--color-text);
 }
 
 .no-results-card p {
   margin: 0 0 16px 0;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 /* Przyciski standardowe */

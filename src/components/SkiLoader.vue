@@ -94,8 +94,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(3px);
+  background: var(--color-header-bg);
+  backdrop-filter: blur(4px);
   z-index: 900;
   padding: 16px;
   box-sizing: border-box;
@@ -137,7 +137,7 @@
 .loading-text {
   margin-top: 15px;
   font-size: 1.1em;
-  color: #475569;
+  color: var(--color-text-secondary);
   font-weight: bold;
 }
 

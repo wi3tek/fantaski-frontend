@@ -18,7 +18,15 @@ const router = useRouter()
 
 // --- STAN BAZOWY Z API ---
 const availableNames = ref<string[]>([])
-const athletesWithPrices = ref<{ name: string; fis_code: number; price: number; price_delta?: number | null; price_updated_at?: string | null }[]>([])
+const athletesWithPrices = ref<{
+  name: string
+  fis_code: number
+  price: number
+  price_delta?: number | null
+  price_updated_at?: string | null
+  recent_ranks?: (number | string)[]
+  recent_form?: { rank: number | string; date?: string; place?: string }[]
+}[]>([])
 const dictionaries = ref({ places: [], hills: {}, categories: {}, sessions: {} })
 
 // --- STAN FORMULARZA I FILTRÓW ---
@@ -281,6 +289,8 @@ const visibleAthletes = computed(() => {
         name,
         price: found?.price || null,
         price_delta: found?.price_delta ?? null,
+        recent_ranks: found?.recent_ranks ?? [],
+        recent_form: found?.recent_form ?? [],
       }
     })
     .sort((a, b) => (b.price ?? -1) - (a.price ?? -1))

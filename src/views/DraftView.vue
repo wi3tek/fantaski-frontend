@@ -690,7 +690,7 @@ onUnmounted(() => {
 <style scoped>
 .draft-hub-page {
   padding: 20px 16px 48px;
-  background: #f8fafc;
+  background: var(--color-bg);
   min-height: calc(100vh - 70px);
 }
 
@@ -932,7 +932,7 @@ onUnmounted(() => {
 .hub-bar h2 {
   margin: 0;
   font-size: 1.15rem;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .hub-filter-pills {
@@ -942,9 +942,9 @@ onUnmounted(() => {
 }
 
 .hub-pill {
-  background: #ffffff;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
   border-radius: 999px;
   padding: 6px 13px;
   font-size: 0.8rem;
@@ -954,14 +954,14 @@ onUnmounted(() => {
 }
 
 .hub-pill:hover {
-  border-color: #94a3b8;
-  color: #0f172a;
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
 }
 
 .hub-pill.active {
-  background: #0f172a;
+  background: var(--color-primary);
   color: #ffffff;
-  border-color: #0f172a;
+  border-color: var(--color-primary);
 }
 
 .hub-pill.pill-warn.active {
@@ -970,8 +970,8 @@ onUnmounted(() => {
 }
 
 .hub-empty-card {
-  background: #ffffff;
-  border: 1px dashed #cbd5e1;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
   border-radius: 16px;
   padding: 40px 24px;
   text-align: center;
@@ -987,13 +987,13 @@ onUnmounted(() => {
 
 .hub-empty-card h3 {
   margin: 0;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .hub-empty-card p {
   margin: 0;
   max-width: 480px;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
 }
 

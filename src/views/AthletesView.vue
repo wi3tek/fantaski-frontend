@@ -3,9 +3,11 @@ import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import FormStrip from '@/components/FormStrip.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
+import { buildFormStripItems, isHotForm, type RecentFormEntry } from '@/utils/formBadges'
 
 const auth = useAuth()
 const { t, formatLocaleDate } = useI18n()
@@ -23,6 +25,8 @@ interface Athlete {
   previous_price?: number | null
   price_delta?: number | null
   price_updated_at?: string | null
+  recent_ranks?: (number | string)[]
+  recent_form?: RecentFormEntry[]
 }
 
 const athletes = ref<Athlete[]>([])
@@ -559,6 +563,7 @@ onUnmounted(() => {
               {{ t('athletes.thFullName') }} <span class="sort-icon">{{ sortIcon('full_name') }}</span>
             </th>
             <th v-if="auth.isPro.value" class="col-price">{{ t('athletes.thPrice') }}</th>
+            <th class="col-form" :title="t('athletes.thFormTitle')">{{ t('athletes.thForm') }}</th>
             <th @click="toggleSort('birthdate')" class="sortable col-age" :title="t('athletes.thAgeTitle')">
               {{ t('athletes.thAge') }} <span class="sort-icon">{{ sortIconAge() }}</span>
             </th>
@@ -582,11 +587,20 @@ onUnmounted(() => {
               />
             </td>
             <td class="col-name" :title="athlete.full_name">
-              <RouterLink :to="'/athletes/' + athlete.fis_code" class="athlete-name-link">
-                {{ athlete.full_name }}
-              </RouterLink>
-              <span v-if="athlete.status !== 'Active'" class="status-dot inactive" :title="t('common.retired')"></span>
-              <span v-else class="status-dot active" :title="t('common.active')"></span>
+              <div class="name-cell-inner">
+                <RouterLink :to="'/athletes/' + athlete.fis_code" class="athlete-name-link">
+                  {{ athlete.full_name }}
+                </RouterLink>
+                <span v-if="athlete.status !== 'Active'" class="status-dot inactive" :title="t('common.retired')"></span>
+                <span v-else class="status-dot active" :title="t('common.active')"></span>
+                <span
+                  v-if="isHotForm(athlete.recent_ranks)"
+                  class="form-signal-badge badge-hot"
+                  :title="t('form.badgeHotTitle')"
+                >
+                  {{ t('form.badgeHot') }}
+                </span>
+              </div>
             </td>
             <td v-if="auth.isPro.value" class="col-price">
               <span v-if="getAthletePrice(athlete) != null" class="price-chip-wrap">
@@ -602,6 +616,14 @@ onUnmounted(() => {
                   {{ formatPriceDelta(athlete.price_delta) }}
                 </span>
               </span>
+              <span v-else class="text-muted">-</span>
+            </td>
+            <td class="col-form">
+              <FormStrip
+                v-if="buildFormStripItems(athlete.recent_form, athlete.recent_ranks).length > 0"
+                :items="buildFormStripItems(athlete.recent_form, athlete.recent_ranks)"
+                :max="5"
+              />
               <span v-else class="text-muted">-</span>
             </td>
             <td class="col-age">{{ calculateAge(athlete.birthdate) }}</td>
@@ -639,6 +661,13 @@ onUnmounted(() => {
               </RouterLink>
               <span v-if="athlete.status !== 'Active'" class="status-dot inactive" :title="t('common.retired')"></span>
               <span v-else class="status-dot active" :title="t('common.active')"></span>
+              <span
+                v-if="isHotForm(athlete.recent_ranks)"
+                class="form-signal-badge badge-hot"
+                :title="t('form.badgeHotTitle')"
+              >
+                {{ t('form.badgeHot') }}
+              </span>
             </div>
             <span v-if="auth.isPro.value && getAthletePrice(athlete) != null" class="price-chip-wrap amc-price-wrap">
               <span class="price-chip">
@@ -659,6 +688,17 @@ onUnmounted(() => {
             <span class="amc-country-code">{{ getCountryDisplay(athlete.country_code) }}</span>
             <span>🎂 {{ calculateAge(athlete.birthdate) }} {{ t('common.yearsShort') }}</span>
             <span v-if="athlete.club" class="amc-club">🎿 {{ athlete.club }}</span>
+          </div>
+
+          <div
+            v-if="buildFormStripItems(athlete.recent_form, athlete.recent_ranks).length > 0"
+            class="amc-form-row"
+          >
+            <span class="amc-form-label">{{ t('athletes.thForm') }}:</span>
+            <FormStrip
+              :items="buildFormStripItems(athlete.recent_form, athlete.recent_ranks)"
+              :max="5"
+            />
           </div>
 
           <div class="amc-actions">
@@ -1076,10 +1116,60 @@ onUnmounted(() => {
 .col-country { width: 70px; text-align: center; }
 .col-name { width: auto; }
 .col-price { width: 138px; text-align: center; }
-.col-age { width: 75px; text-align: center; }
-.col-birthdate { width: 124px; white-space: nowrap; }
-.col-club { width: 20%; }
+.col-form { width: 176px; text-align: center; overflow: visible; }
+.col-age { width: 68px; text-align: center; }
+.col-birthdate { width: 118px; white-space: nowrap; }
+.col-club { width: 17%; }
 .col-actions { width: 110px; text-align: right; }
+
+.name-cell-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.form-signal-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  cursor: default;
+}
+
+.badge-hot {
+  background: rgba(234, 88, 12, 0.14);
+  color: #c2410c;
+  border-color: rgba(234, 88, 12, 0.3);
+}
+
+:global(:root[data-theme="dark"]) .badge-hot {
+  background: rgba(251, 146, 60, 0.18);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.35);
+}
+
+.amc-form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.amc-form-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
 
 .price-chip-wrap {
   display: inline-flex;

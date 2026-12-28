@@ -1040,7 +1040,7 @@ const formatDate = (isoString?: string) => {
 <style scoped>
 .profile-page {
   padding: 30px 20px;
-  background: #f8fafc;
+  background: var(--color-bg);
   min-height: calc(100vh - 70px);
 }
 
@@ -1057,11 +1057,11 @@ const formatDate = (isoString?: string) => {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
   padding: 8px;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--shadow-card);
 }
 
 .profile-tab-btn {
@@ -1070,9 +1070,9 @@ const formatDate = (isoString?: string) => {
   justify-content: center;
   gap: 6px;
   padding: 9px 10px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #475569;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
   border-radius: 9px;
   font-size: 0.84rem;
   font-weight: 700;
@@ -1083,13 +1083,13 @@ const formatDate = (isoString?: string) => {
 }
 
 .profile-tab-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--color-border);
+  color: var(--color-text);
 }
 
 .profile-tab-btn.active {
-  background: #0284c7;
-  border-color: #0284c7;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
   color: #ffffff;
   box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
 }
@@ -1119,11 +1119,11 @@ const formatDate = (isoString?: string) => {
 
 /* HERO CARD */
 .profile-hero-card {
-  background: white;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 14px;
   padding: 24px 28px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-card);
 }
 
 .hero-left {
@@ -1142,22 +1142,22 @@ const formatDate = (isoString?: string) => {
   height: 96px;
   border-radius: 50%;
   object-fit: cover;
-  border: 3px solid #0284c7;
-  background: #f1f5f9;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  border: 3px solid var(--color-primary);
+  background: var(--color-surface-subtle);
+  box-shadow: var(--shadow-md);
 }
 
 .avatar-fallback-large {
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  background: #e2e8f0;
+  background: var(--color-surface-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 3rem;
-  color: #64748b;
-  border: 3px solid #cbd5e1;
+  color: var(--color-text-muted);
+  border: 3px solid var(--color-border);
 }
 
 .hero-details {
@@ -1177,7 +1177,7 @@ const formatDate = (isoString?: string) => {
   margin: 0;
   font-size: 1.65rem;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .role-pill {
@@ -1189,33 +1189,33 @@ const formatDate = (isoString?: string) => {
 }
 
 .role-admin {
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #f87171;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border: 1px solid var(--color-danger-border);
 }
 
 .role-pro {
-  background: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fbbf24;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
 }
 
 .role-lite {
-  background: #dbeafe;
-  color: #1e40af;
-  border: 1px solid #93c5fd;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  border: 1px solid var(--color-info-border);
 }
 
 .role-free {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 
 .user-email {
   margin: 0;
   font-size: 0.95rem;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .hero-meta-row {
@@ -1223,17 +1223,17 @@ const formatDate = (isoString?: string) => {
   align-items: center;
   gap: 8px;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: var(--color-text-muted);
   margin-top: 4px;
   flex-wrap: wrap;
 }
 
 .hero-meta-row strong {
-  color: #475569;
+  color: var(--color-text-secondary);
 }
 
 .meta-dot {
-  color: #cbd5e1;
+  color: var(--color-border-strong);
 }
 
 /* ALERTY */
@@ -1247,15 +1247,15 @@ const formatDate = (isoString?: string) => {
 }
 
 .alert-box.success {
-  background: #dcfce7;
-  border: 1px solid #86efac;
-  color: #166534;
+  background: var(--color-success-soft);
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success-text);
 }
 
 .alert-box.error {
-  background: #fee2e2;
-  border: 1px solid #fca5a5;
-  color: #991b1b;
+  background: var(--color-danger-soft);
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger-text);
 }
 
 /* SIATKA KART */
@@ -1272,28 +1272,28 @@ const formatDate = (isoString?: string) => {
 }
 
 .card {
-  background: white;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
 .card-header {
   padding: 18px 22px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .card-header h3 {
   margin: 0 0 4px 0;
   font-size: 1.15rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .subtitle {
   margin: 0;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.82rem;
 }
 

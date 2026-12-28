@@ -4,7 +4,7 @@ import { useRoute, useRouter, RouterLink } from 'vue-router'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import AppIcon from '@/components/AppIcon.vue'
-import { api } from '@/api/client'
+import { api, API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import { useAthletePackages } from '@/composables/useAthletePackages'
@@ -100,18 +100,25 @@ const errorMessage = ref('')
 // Filtry
 const searchQuery = ref('')
 const selectedCountry = ref('')
-const onlySelectedOrSquad = ref(false)
+const quickFilter = ref<'all' | 'scoring' | 'squad'>('all')
+
+// Eksport Excel (.xlsx)
+const isExporting = ref(false)
+const exportError = ref('')
 
 // Sortowanie (domyślnie suma pkt PŚ weekendu malejąco)
 const sortKey = ref<string>('__weekend_wc__')
 const sortDir = ref<'asc' | 'desc'>('desc')
 
-// Popover / Bottom-sheet (i)
+// Popover / Bottom-sheet pojedynczego skoku
 const activePopover = ref<{
   athlete: WeekendAthlete
   column: WeekendColumn
   cell: WeekendCell
 } | null>(null)
+
+// Modal zbiorczy wszystkich skoków zawodnika w weekendzie
+const activeAthleteModal = ref<WeekendAthlete | null>(null)
 
 // Reużywalna logika składów / ESM (suma punktów z całego weekendu!)
 const athletesList = computed<WeekendAthlete[]>(() => summary.value?.athletes || [])
@@ -257,6 +264,26 @@ const isFirstColOfGroup = (idx: number): boolean => {
   return curr.group_key !== prev.group_key
 }
 
+const hasPricesInTable = computed<boolean>(() => {
+  return (summary.value?.athletes || []).some((a) => getAthletePrice(a) != null)
+})
+
+const hasActiveFilters = computed<boolean>(() => {
+  return Boolean(searchQuery.value.trim() || selectedCountry.value.trim() || quickFilter.value !== 'all')
+})
+
+const resetFilters = () => {
+  searchQuery.value = ''
+  selectedCountry.value = ''
+  quickFilter.value = 'all'
+}
+
+const isScoringAthlete = (ath: WeekendAthlete): boolean => {
+  if ((ath.weekend_wc_points || 0) > 0) return true
+  if (typeof ath.best_rank === 'number' && ath.best_rank > 0 && ath.best_rank <= 30) return true
+  return false
+}
+
 const toggleSort = (key: string) => {
   if (sortKey.value === key) {
     sortDir.value = sortDir.value === 'desc' ? 'asc' : 'desc'
@@ -268,11 +295,15 @@ const toggleSort = (key: string) => {
 
 const getSortIndicator = (key: string): string => {
   if (sortKey.value !== key) return ''
-  return sortDir.value === 'desc' ? '▼' : '▲'
+  return sortDir.value === 'desc' ? '↑' : '↓'
 }
 
 const getNumericSortVal = (ath: WeekendAthlete, key: string): number | null => {
   if (key === '__weekend_wc__') return ath.weekend_wc_points
+  if (key === '__price__') {
+    const p = getAthletePrice(ath)
+    return typeof p === 'number' ? p : null
+  }
   const cell = ath.cells[key]
   if (!cell) return null
   if (cell.type === 'jump') {
@@ -292,7 +323,8 @@ const filteredAndSortedAthletes = computed<WeekendAthlete[]>(() => {
       if (!hay.includes(q)) return false
     }
     if (cFilter && String(ath.country || '').toUpperCase() !== cFilter) return false
-    if (onlySelectedOrSquad.value) {
+    if (quickFilter.value === 'scoring' && !isScoringAthlete(ath)) return false
+    if (quickFilter.value === 'squad') {
       const match = isAthleteSelected(ath.name) || isEsmStarter(ath) || isEsmBench(ath)
       if (!match) return false
     }
@@ -301,6 +333,12 @@ const filteredAndSortedAthletes = computed<WeekendAthlete[]>(() => {
 
   const key = sortKey.value
   const dir = sortDir.value === 'asc' ? 1 : -1
+
+  // Gdy brak jeszcze konkursów (np. same treningi / seria próbna), zachowaj kolejność
+  // z backendu (najlepsza nota -> miejsce -> najdłuższy skok) przy domyślnym sortowaniu.
+  if (key === '__weekend_wc__' && !hasCompColumns.value) {
+    return list
+  }
 
   return [...list].sort((a, b) => {
     if (key === '__name__') {
@@ -322,6 +360,39 @@ const filteredAndSortedAthletes = computed<WeekendAthlete[]>(() => {
     return a.name.localeCompare(b.name)
   })
 })
+
+const exportToExcel = async () => {
+  if (!eventKey.value || isExporting.value) return
+  isExporting.value = true
+  exportError.value = ''
+  try {
+    const qs = categoryParam.value ? `?category=${encodeURIComponent(categoryParam.value)}` : ''
+    const url = `${API_BASE_URL}/stats/weekend/${encodeURIComponent(eventKey.value)}/export${qs}`
+    const headers: Record<string, string> = {}
+    const token = localStorage.getItem('token')
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+    const res = await fetch(url, { method: 'GET', headers })
+    if (!res.ok) {
+      throw new Error(`${t('weekend.exportError')} (${res.status})`)
+    }
+    const blob = await res.blob()
+    const safeKey = eventKey.value.replace(/[^a-zA-Z0-9._-]/g, '_') || 'summary'
+    const downloadUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.download = `weekend_${safeKey}.xlsx`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(downloadUrl)
+  } catch (e: any) {
+    exportError.value = e?.message || t('weekend.exportError')
+  } finally {
+    isExporting.value = false
+  }
+}
 
 const hasCompColumns = computed(() => (summary.value?.competitions_count || 0) > 0)
 
@@ -361,9 +432,50 @@ const closeCellPopover = () => {
   activePopover.value = null
 }
 
+const openAthleteModal = (athlete: WeekendAthlete) => {
+  activeAthleteModal.value = athlete
+}
+
+const closeAthleteModal = () => {
+  activeAthleteModal.value = null
+}
+
+const athleteModalRows = computed(() => {
+  const ath = activeAthleteModal.value
+  const cols = summary.value?.columns || []
+  if (!ath) return []
+  return cols
+    .filter((c) => c.sub_type === 'jump' && ath.cells[c.key])
+    .map((c) => {
+      const cell = ath.cells[c.key]!
+      const weatherParts: string[] = []
+      const w = c.weather
+      if (w && typeof w === 'object') {
+        const tempVal = w.temp ?? w.temperature ?? w.air_temp ?? w.temp_air
+        if (tempVal !== undefined && tempVal !== null && String(tempVal).trim() !== '') {
+          weatherParts.push(`${tempVal}°C`)
+        }
+        const windVal = w.wind ?? w.wind_speed ?? w.wind_avg
+        if (windVal !== undefined && windVal !== null && String(windVal).trim() !== '') {
+          weatherParts.push(`${windVal} m/s`)
+        }
+      }
+      return {
+        column: c,
+        cell,
+        sessionLabel: `${formatGroupLabel(c)} ${formatSubColLabel(c)}`,
+        weatherSummary: weatherParts.join(' · '),
+      }
+    })
+})
+
 const handleKeyDown = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && activePopover.value) {
-    closeCellPopover()
+  if (e.key === 'Escape') {
+    if (activePopover.value) {
+      closeCellPopover()
+    } else if (activeAthleteModal.value) {
+      closeAthleteModal()
+    }
   }
 }
 
@@ -405,6 +517,16 @@ const popoverWeatherEntries = computed<Array<{ label: string; value: string }>>(
   }
   return entries
 })
+
+const formatPendingSessionLabel = (ps: WeekendPendingSession): string => {
+  if (ps.title && ps.title.trim()) return ps.title.trim()
+  const code = String(ps.session_type || '').trim().toUpperCase()
+  if (code === 'QUA' || code === 'QUALIFICATION') return t('weekend.groupQuali')
+  if (code === 'COMPETITION') return t('weekend.groupComp')
+  if (code === 'TRAINING') return t('weekend.groupTraining')
+  if (code === 'TRIAL') return t('weekend.groupTrial')
+  return code || t('sessions.unknown')
+}
 
 const formatShortDate = (d?: string | null): string => {
   if (!d || d.length < 10) return d || ''
@@ -480,7 +602,9 @@ onUnmounted(() => {
 
       <!-- NADCHODZĄCE / ODWOŁANE SESJE BEZ WYNIKÓW -->
       <div v-if="summary.pending_sessions && summary.pending_sessions.length > 0" class="pending-strip">
-        <span class="pending-strip-label">{{ t('weekend.otherSessionsLabel') }}</span>
+        <span class="pending-strip-label">
+          {{ hasCompColumns ? t('weekend.otherSessionsLabel') : t('weekend.pendingSessionsLabel') }}
+        </span>
         <RouterLink
           v-for="ps in summary.pending_sessions"
           :key="ps.session_id"
@@ -490,7 +614,7 @@ onUnmounted(() => {
         >
           <span>{{ formatShortDate(ps.date) }}</span>
           <span v-if="ps.time">{{ ps.time }}</span>
-          <strong>{{ ps.title || ps.session_type }}</strong>
+          <strong>{{ formatPendingSessionLabel(ps) }}</strong>
           <span v-if="ps.results_status === 'CANCELLED'">✕</span>
           <span v-else>⏳</span>
         </RouterLink>
@@ -680,40 +804,88 @@ onUnmounted(() => {
             {{ code }}
           </option>
         </select>
-        <button
-          type="button"
-          class="btn-toggle-squad"
-          :class="{ active: onlySelectedOrSquad }"
-          @click="onlySelectedOrSquad = !onlySelectedOrSquad"
-        >
-          {{ onlySelectedOrSquad ? '✓ ' : '' }}{{ t('weekend.onlySelectedToggle') }}
-        </button>
-        <div class="density-toggle" role="group" :aria-label="t('common.densityLabel')">
+
+        <!-- Szybkie filtry (pigułki) -->
+        <div class="quick-pills" role="group">
           <button
             type="button"
-            class="density-btn"
-            :class="{ active: density === 'comfortable' }"
-            @click="setDensity('comfortable')"
+            class="quick-pill"
+            :class="{ active: quickFilter === 'all' }"
+            @click="quickFilter = 'all'"
           >
-            {{ t('common.densityComfortable') }}
+            {{ t('weekend.filterAll') }}
+          </button>
+          <button
+            v-if="hasCompColumns"
+            type="button"
+            class="quick-pill"
+            :class="{ active: quickFilter === 'scoring' }"
+            @click="quickFilter = 'scoring'"
+          >
+            {{ t('weekend.filterScoring') }}
           </button>
           <button
             type="button"
-            class="density-btn"
-            :class="{ active: density === 'compact' }"
-            @click="setDensity('compact')"
+            class="quick-pill"
+            :class="{ active: quickFilter === 'squad' }"
+            @click="quickFilter = 'squad'"
           >
-            {{ t('common.densityCompact') }}
+            {{ t('weekend.filterSquad') }}
           </button>
         </div>
-        <span class="filter-counter">
-          {{ t('common.showingCount', { shown: filteredAndSortedAthletes.length, total: summary.athletes.length }) }}
-        </span>
+
+        <button
+          v-if="hasActiveFilters"
+          type="button"
+          class="btn-reset-filters"
+          @click="resetFilters"
+        >
+          <AppIcon name="x" :size="12" />
+          <span>{{ t('common.clearFilters') }}</span>
+        </button>
+
+        <div class="filters-right-group">
+          <div class="density-toggle" role="group" :aria-label="t('common.densityLabel')">
+            <button
+              type="button"
+              class="density-btn"
+              :class="{ active: density === 'comfortable' }"
+              @click="setDensity('comfortable')"
+            >
+              {{ t('common.densityComfortable') }}
+            </button>
+            <button
+              type="button"
+              class="density-btn"
+              :class="{ active: density === 'compact' }"
+              @click="setDensity('compact')"
+            >
+              {{ t('common.densityCompact') }}
+            </button>
+          </div>
+          <button
+            type="button"
+            class="btn-export-xlsx"
+            :disabled="isExporting || summary.columns.length === 0"
+            @click="exportToExcel"
+          >
+            <AppIcon :name="isExporting ? 'clock' : 'download'" :size="14" />
+            <span>{{ isExporting ? t('weekend.exporting') : t('weekend.exportExcel') }}</span>
+          </button>
+          <span class="filter-counter">
+            {{ t('common.showingCount', { shown: filteredAndSortedAthletes.length, total: summary.athletes.length }) }}
+          </span>
+        </div>
       </div>
 
-      <p v-if="summary.columns.length > 0" class="scroll-hint">
-        ↔️ {{ t('weekend.scrollHint') }}
-      </p>
+      <p v-if="exportError" class="export-err-msg">⚠️ {{ exportError }}</p>
+
+      <div class="table-hints-row">
+        <span class="cell-click-hint">💡 {{ t('weekend.cellClickHint') }}</span>
+        <span v-if="summary.columns.length > 0" class="scroll-hint">
+          ↔️ {{ t('weekend.scrollHint') }}
+        </span>
+      </div>
 
       <!-- BRAK KOLUMN Z WYNIKAMI -->
       <div v-if="summary.columns.length === 0" class="state-card">
@@ -723,12 +895,12 @@ onUnmounted(() => {
       <!-- BRAK ZAWODNIKÓW PO FILTRACH -->
       <div v-else-if="filteredAndSortedAthletes.length === 0" class="state-card">
         <p>
-          {{ onlySelectedOrSquad && !hasAnySelectionOrEsm ? t('weekend.emptySquadFilter') : t('weekend.emptyAfterFilters') }}
+          {{ quickFilter === 'squad' && !hasAnySelectionOrEsm ? t('weekend.emptySquadFilter') : t('weekend.emptyAfterFilters') }}
         </p>
         <button
           type="button"
           class="btn-secondary"
-          @click="searchQuery = ''; selectedCountry = ''; onlySelectedOrSquad = false"
+          @click="resetFilters"
         >
           {{ t('common.clearFilters') }}
         </button>
@@ -743,12 +915,23 @@ onUnmounted(() => {
               <th
                 rowspan="2"
                 class="sticky-col th-athlete sortable"
-                :class="{ sorted: sortKey === '__name__' }"
+                :class="{ sorted: sortKey === '__name__' || sortKey === '__price__' }"
                 @click="toggleSort('__name__')"
               >
                 <div class="th-athlete-inner">
                   <span>{{ t('weekend.thAthlete') }}</span>
-                  <span class="sort-ind">{{ getSortIndicator('__name__') }}</span>
+                  <span v-if="sortKey === '__name__'" class="sort-ind">{{ getSortIndicator('__name__') }}</span>
+                  <button
+                    v-if="hasPricesInTable"
+                    type="button"
+                    class="th-price-sort-btn"
+                    :class="{ active: sortKey === '__price__' }"
+                    :title="t('weekend.sortByPrice')"
+                    @click.stop="toggleSort('__price__')"
+                  >
+                    {{ t('weekend.thPrice') }}
+                    <span v-if="sortKey === '__price__'" class="sort-ind">{{ getSortIndicator('__price__') }}</span>
+                  </button>
                 </div>
               </th>
               <th
@@ -843,6 +1026,15 @@ onUnmounted(() => {
                       </span>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    class="ath-info-btn"
+                    :aria-label="t('weekend.openAthleteInfo')"
+                    :title="t('weekend.openAthleteInfo')"
+                    @click.stop="openAthleteModal(ath)"
+                  >
+                    <AppIcon name="info" :size="13" />
+                  </button>
                 </div>
               </td>
 
@@ -856,41 +1048,33 @@ onUnmounted(() => {
                   {
                     'group-divider-left': isFirstColOfGroup(cIdx),
                     'cell-podium': ath.cells[col.key]?.rank != null && (ath.cells[col.key]?.rank ?? 99) <= 3,
+                    'cell-clickable': col.sub_type === 'jump' && Boolean(ath.cells[col.key]),
                   },
                 ]"
+                :title="col.sub_type === 'jump' && ath.cells[col.key] ? t('weekend.openJumpInfo') : undefined"
+                @click="col.sub_type === 'jump' && ath.cells[col.key] ? openCellPopover(ath, col, ath.cells[col.key]!) : undefined"
               >
                 <template v-if="ath.cells[col.key]">
                   <!-- KOMÓRKA SKOKU (T1..Tn, Trial, QUA, S1, S2) -->
                   <div v-if="col.sub_type === 'jump'" class="jump-cell">
-                    <div class="jump-vals">
-                      <template v-if="ath.cells[col.key]?.distance != null || ath.cells[col.key]?.points != null">
-                        <span v-if="ath.cells[col.key]?.distance != null" class="j-dist">
-                          {{ formatDist(ath.cells[col.key]?.distance) }}
-                        </span>
-                        <span v-if="ath.cells[col.key]?.points != null" class="j-pts">
-                          {{ formatPts(ath.cells[col.key]?.points) }}
-                        </span>
-                        <span
-                          v-if="isNonScoringStatus(ath.cells[col.key]?.status)"
-                          class="j-status-pill"
-                        >
-                          {{ ath.cells[col.key]?.status }}
-                        </span>
-                      </template>
-                      <span v-else-if="ath.cells[col.key]?.status" class="j-status-pill">
+                    <template v-if="ath.cells[col.key]?.distance != null || ath.cells[col.key]?.points != null">
+                      <span v-if="ath.cells[col.key]?.distance != null" class="j-dist">
+                        {{ formatDist(ath.cells[col.key]?.distance) }}
+                      </span>
+                      <span v-if="ath.cells[col.key]?.points != null" class="j-pts">
+                        {{ formatPts(ath.cells[col.key]?.points) }}
+                      </span>
+                      <span
+                        v-if="isNonScoringStatus(ath.cells[col.key]?.status)"
+                        class="j-status-pill"
+                      >
                         {{ ath.cells[col.key]?.status }}
                       </span>
-                      <span v-else class="j-empty">—</span>
-                    </div>
-                    <button
-                      type="button"
-                      class="cell-info-btn"
-                      :aria-label="t('weekend.openJumpInfo')"
-                      :title="t('weekend.openJumpInfo')"
-                      @click.stop="openCellPopover(ath, col, ath.cells[col.key]!)"
-                    >
-                      i
-                    </button>
+                    </template>
+                    <span v-else-if="ath.cells[col.key]?.status" class="j-status-pill">
+                      {{ ath.cells[col.key]?.status }}
+                    </span>
+                    <span v-else class="j-empty">—</span>
                   </div>
 
                   <!-- KOMÓRKA SUMY KONKURSU -->
@@ -1043,6 +1227,101 @@ onUnmounted(() => {
               {{ t('weekend.openFullSession') }}
             </RouterLink>
           </div>
+        </div>
+      </div>
+
+      <!-- MODAL ZBIORCZY: WSZYSTKIE SKOKI ZAWODNIKA W WEEKENDZIE -->
+      <div
+        v-if="activeAthleteModal && summary"
+        class="popover-backdrop"
+        role="dialog"
+        aria-modal="true"
+        @click.self="closeAthleteModal"
+      >
+        <div class="popover-sheet ath-modal-sheet">
+          <div class="sheet-handle" aria-hidden="true"></div>
+          <div class="sheet-head">
+            <div class="sheet-title-wrap">
+              <div class="sheet-ath-row">
+                <CountryFlag v-if="activeAthleteModal.country" :code="activeAthleteModal.country" size="sm" />
+                <strong>{{ activeAthleteModal.name }}</strong>
+                <span v-if="getAthletePrice(activeAthleteModal) != null" class="ath-price">
+                  {{ Number(getAthletePrice(activeAthleteModal)).toFixed(1) }}
+                </span>
+              </div>
+              <p class="sheet-sub">
+                {{ summary.place }} · {{ t('weekend.athleteModalSub') }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="sheet-close-btn"
+              :aria-label="t('common.close')"
+              @click="closeAthleteModal"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div class="sheet-hero-grid">
+            <div class="hero-metric">
+              <span>{{ t('weekend.modalWeekendSum') }}</span>
+              <strong>{{ formatWcPts(activeAthleteModal.weekend_wc_points) }}</strong>
+            </div>
+            <div class="hero-metric">
+              <span>{{ t('weekend.modalBestJump') }}</span>
+              <strong>{{ activeAthleteModal.best_distance != null ? formatDist(activeAthleteModal.best_distance) : '—' }}</strong>
+            </div>
+            <div class="hero-metric">
+              <span>{{ t('weekend.modalBestPts') }}</span>
+              <strong>{{ activeAthleteModal.best_total_points != null ? formatPts(activeAthleteModal.best_total_points) : '—' }}</strong>
+            </div>
+          </div>
+
+          <div v-if="athleteModalRows.length > 0" class="ath-modal-table-wrap">
+            <table class="ath-modal-table">
+              <thead>
+                <tr>
+                  <th>{{ t('weekend.modalColSession') }}</th>
+                  <th class="num">{{ t('weekend.modalColDist') }}</th>
+                  <th class="num">{{ t('weekend.modalColPts') }}</th>
+                  <th class="num">{{ t('weekend.modalColRank') }}</th>
+                  <th>{{ t('weekend.modalColTelemetry') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="r in athleteModalRows" :key="r.column.key">
+                  <td class="modal-sess-cell">
+                    <strong>{{ r.sessionLabel }}</strong>
+                    <small v-if="r.weatherSummary">{{ r.weatherSummary }}</small>
+                  </td>
+                  <td class="num">
+                    <span v-if="r.cell.distance != null">{{ formatDist(r.cell.distance) }}</span>
+                    <span v-else-if="r.cell.status" class="j-status-pill">{{ r.cell.status }}</span>
+                    <span v-else class="j-empty">—</span>
+                  </td>
+                  <td class="num">
+                    {{ r.cell.points != null ? formatPts(r.cell.points) : '—' }}
+                  </td>
+                  <td class="num">
+                    {{ r.cell.rank != null && r.cell.rank > 0 ? `#${r.cell.rank}` : '—' }}
+                  </td>
+                  <td class="modal-tel-cell">
+                    <span v-if="r.cell.speed != null" class="tel-chip">{{ Number(r.cell.speed).toFixed(1) }} km/h</span>
+                    <span v-if="r.cell.wind != null" class="tel-chip">
+                      {{ formatSigned(r.cell.wind, 'm/s') }}
+                      <template v-if="r.cell.wind_comp != null"> ({{ formatSigned(r.cell.wind_comp) }})</template>
+                    </span>
+                    <span v-if="r.cell.gate != null && String(r.cell.gate).trim() !== ''" class="tel-chip">
+                      B{{ r.cell.gate }}
+                      <template v-if="r.cell.gate_comp != null"> ({{ formatSigned(r.cell.gate_comp) }})</template>
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="drawer-empty">{{ t('weekend.modalNoJumps') }}</p>
         </div>
       </div>
     </Teleport>
@@ -1471,12 +1750,13 @@ onUnmounted(() => {
   flex-wrap: wrap;
 }
 .filter-search {
-  flex: 1 1 200px;
-  min-width: 160px;
+  flex: 1 1 170px;
+  min-width: 140px;
+  max-width: 240px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  padding: 7px 11px;
-  font-size: 0.85em;
+  padding: 6px 10px;
+  font-size: 0.82em;
   color: var(--color-text);
   background: var(--color-surface);
 }
@@ -1488,37 +1768,111 @@ onUnmounted(() => {
 .filter-select {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  padding: 7px 10px;
-  font-size: 0.85em;
+  padding: 6px 8px;
+  font-size: 0.82em;
   color: var(--color-text);
   background: var(--color-surface);
 }
-.btn-toggle-squad {
+.quick-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.quick-pill {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text-secondary);
-  border-radius: var(--radius-sm);
-  padding: 7px 12px;
-  font-size: 0.82em;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.76em;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.btn-toggle-squad.active {
+.quick-pill:hover {
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+}
+.quick-pill.active {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: #ffffff;
 }
-.filter-counter {
+.btn-reset-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-sm);
+  padding: 4px 9px;
+  font-size: 0.76em;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-reset-filters:hover {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+.filters-right-group {
   margin-left: auto;
-  font-size: 0.8em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.btn-export-xlsx {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--color-success-border, var(--color-border));
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-size: 0.78em;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 0.15s;
+}
+.btn-export-xlsx:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+.btn-export-xlsx:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.export-err-msg {
+  margin: -6px 0 0;
+  font-size: 0.78em;
+  font-weight: 700;
+  color: var(--color-danger-text);
+}
+.filter-counter {
+  font-size: 0.76em;
   color: var(--color-text-muted);
   font-weight: 600;
+  white-space: nowrap;
 }
-
-.scroll-hint {
+.table-hints-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: -6px 0 -4px;
-  font-size: 0.74em;
+  flex-wrap: wrap;
+}
+.cell-click-hint {
+  font-size: 0.72em;
+  color: var(--color-text-muted);
+}
+.scroll-hint {
+  font-size: 0.72em;
   color: var(--color-text-muted);
   display: none;
 }
@@ -1539,28 +1893,40 @@ onUnmounted(() => {
   border-spacing: 0;
   width: max-content;
   min-width: 100%;
-  font-size: 0.82em;
+  font-size: 0.76em;
 }
 .weekend-table th,
 .weekend-table td {
   border-bottom: 1px solid var(--color-border-subtle);
   border-right: none;
-  padding: 8px 10px;
+  padding: 5px 6px;
   vertical-align: middle;
   color: var(--color-text-secondary);
 }
 
-/* Tryb kompaktowy (Etap 5) */
+/* Tryb Kompakt — maksymalna gęstość pod 1280px–1440px */
+.weekend-table.density-compact {
+  font-size: 0.71em;
+}
 .weekend-table.density-compact th,
 .weekend-table.density-compact td {
-  padding: 3px 6px;
+  padding: 3px 4px;
 }
-.weekend-table.density-compact .cell-info-btn {
-  width: 22px;
-  height: 22px;
-  min-width: 22px;
-  min-height: 22px;
-  font-size: 0.78em;
+.weekend-table.density-compact .sticky-col {
+  min-width: 162px;
+  max-width: 185px;
+}
+.weekend-table.density-compact .td-data {
+  min-width: 58px;
+}
+.weekend-table.density-compact .td-data.cell-total {
+  min-width: 52px;
+}
+.weekend-table.density-compact .td-data.cell-wc_pts {
+  min-width: 44px;
+}
+.weekend-table.density-compact .td-weekend-sum {
+  min-width: 54px;
 }
 .weekend-table.density-compact .ath-info {
   gap: 0;
@@ -1579,11 +1945,11 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--color-border);
 }
 .th-group {
-  font-size: 0.76em;
+  font-size: 0.72em;
   text-transform: uppercase;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.25px;
   text-align: center;
-  padding: 7px 8px;
+  padding: 5px 5px;
 }
 .th-group.grp-competition {
   background: var(--color-primary-soft) !important;
@@ -1627,8 +1993,8 @@ onUnmounted(() => {
   background: var(--color-primary-soft) !important;
   color: var(--color-primary) !important;
   text-align: center;
-  font-size: 0.78em;
-  min-width: 78px;
+  font-size: 0.74em;
+  min-width: 60px;
 }
 .group-divider-left {
   border-left: 1px solid var(--color-border) !important;
@@ -1649,7 +2015,28 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
+}
+.th-price-sort-btn {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 0.85em;
+  font-weight: 700;
+  cursor: pointer;
+  margin-left: 4px;
+  line-height: 1.2;
+}
+.th-price-sort-btn:hover {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+.th-price-sort-btn.active {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-border, var(--color-border));
 }
 .sort-ind {
   font-size: 0.85em;
@@ -1663,18 +2050,18 @@ onUnmounted(() => {
   z-index: 3;
   background: var(--color-surface);
   box-shadow: 4px 0 10px -4px rgba(2, 6, 23, 0.22);
-  min-width: 195px;
-  max-width: 230px;
+  min-width: 178px;
+  max-width: 210px;
 }
 .weekend-table thead .sticky-col {
   z-index: 4;
   background: var(--color-surface-subtle);
   text-align: left;
-  padding-left: 12px;
+  padding-left: 8px;
 }
 .td-athlete {
   cursor: pointer;
-  padding: 6px 10px;
+  padding: 4px 8px;
 }
 .row-selected .sticky-col,
 .row-selected td {
@@ -1696,16 +2083,16 @@ onUnmounted(() => {
 .ath-cell-wrap {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 .ath-check {
-  width: 20px;
-  height: 20px;
-  border-radius: 5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
   border: 1px solid var(--color-border-strong);
   background: var(--color-surface-subtle);
   color: var(--color-text-muted);
-  font-size: 0.8em;
+  font-size: 0.74em;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -1719,9 +2106,30 @@ onUnmounted(() => {
 }
 .ath-info {
   min-width: 0;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
+}
+.ath-info-btn {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.ath-info-btn:hover {
+  background: var(--color-primary-soft);
+  border-color: var(--color-border);
+  color: var(--color-primary);
 }
 .ath-name-line {
   display: flex;
@@ -1770,15 +2178,23 @@ onUnmounted(() => {
 /* KOMÓRKI DANYCH */
 .td-data {
   text-align: center;
-  min-width: 96px;
+  min-width: 66px;
 }
 .td-data.cell-total {
-  min-width: 74px;
+  min-width: 58px;
   background: var(--color-bg);
 }
 .td-data.cell-wc_pts {
-  min-width: 60px;
+  min-width: 48px;
   background: var(--color-surface);
+}
+.td-data.cell-clickable {
+  cursor: pointer;
+  transition: background 0.12s, box-shadow 0.12s;
+}
+.td-data.cell-clickable:hover {
+  background: var(--color-primary-soft) !important;
+  box-shadow: inset 0 0 0 1px var(--color-primary);
 }
 .td-data.cell-podium .j-dist,
 .td-data.cell-podium .t-pts {
@@ -1786,16 +2202,11 @@ onUnmounted(() => {
 }
 .jump-cell {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-.jump-vals {
-  display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.2;
-  text-align: left;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.18;
+  text-align: center;
 }
 .j-dist {
   font-weight: 700;
@@ -1803,7 +2214,7 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 .j-pts {
-  font-size: 0.86em;
+  font-size: 0.84em;
   color: var(--color-text-muted);
   white-space: nowrap;
 }
@@ -1812,50 +2223,24 @@ onUnmounted(() => {
   color: var(--color-danger-text);
   font-size: 0.72em;
   font-weight: 800;
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 999px;
 }
 .j-empty {
   color: var(--color-border-strong);
 }
-.cell-info-btn {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
-  border-radius: 50%;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-primary);
-  font-family: Georgia, serif;
-  font-style: italic;
-  font-weight: 700;
-  font-size: 0.88em;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-.cell-info-btn:hover {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: #ffffff;
-}
 .total-cell {
   display: flex;
   flex-direction: column;
   align-items: center;
-  line-height: 1.2;
+  line-height: 1.18;
 }
 .t-pts {
   font-weight: 800;
   color: var(--color-text);
 }
 .t-rank {
-  font-size: 0.82em;
+  font-size: 0.8em;
   color: var(--color-text-muted);
   font-weight: 700;
 }
@@ -1871,8 +2256,8 @@ onUnmounted(() => {
 .td-weekend-sum {
   text-align: center;
   background: var(--color-primary-soft);
-  min-width: 78px;
-  font-size: 1.05em;
+  min-width: 60px;
+  font-size: 1.02em;
 }
 
 /* STANY PUSTE / BŁĘDU */
@@ -2101,6 +2486,65 @@ onUnmounted(() => {
   background: var(--color-primary-hover);
 }
 
+/* MODAL ZBIORCZY ZAWODNIKA */
+.ath-modal-sheet {
+  max-width: 680px;
+}
+.ath-modal-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-top: 1px solid var(--color-border-subtle);
+}
+.ath-modal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8em;
+}
+.ath-modal-table th,
+.ath-modal-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: left;
+  color: var(--color-text-secondary);
+}
+.ath-modal-table th {
+  font-size: 0.78em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+  font-weight: 800;
+}
+.ath-modal-table th.num,
+.ath-modal-table td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.modal-sess-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.modal-sess-cell strong {
+  color: var(--color-text);
+}
+.modal-sess-cell small {
+  font-size: 0.84em;
+  color: var(--color-text-muted);
+}
+.modal-tel-cell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tel-chip {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
 @media (max-width: 768px) {
   .weekend-page {
     padding: 12px;
@@ -2109,28 +2553,24 @@ onUnmounted(() => {
   .scroll-hint {
     display: block;
   }
-  .filter-counter {
+  .filters-right-group {
     margin-left: 0;
     width: 100%;
+    justify-content: space-between;
   }
   .sticky-col {
     min-width: 148px;
-    max-width: 165px;
+    max-width: 168px;
   }
   .td-data {
-    min-width: 92px;
-  }
-  .cell-info-btn {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
+    min-width: 62px;
   }
   .popover-backdrop {
     align-items: flex-end;
     padding: 0;
   }
-  .popover-sheet {
+  .popover-sheet,
+  .ath-modal-sheet {
     max-width: 100%;
     border-radius: 18px 18px 0 0;
     padding: 12px 16px 24px;

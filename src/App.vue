@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink, RouterView, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useNotice } from '@/stores/notice'
 import { useFeedback } from '@/composables/useFeedback'
@@ -33,9 +33,24 @@ const envName = (import.meta.env.VITE_ENV_NAME || (import.meta.env.MODE === 'tes
 const showDevLogin = import.meta.env.MODE !== 'production' || import.meta.env.VITE_ENABLE_DEV_LOGIN === 'true'
 
 const isMenuOpen = ref<boolean>(false)
-const isStatsDropdownOpen = ref<boolean>(false)
+type NavDropdownKey = 'base' | 'competition' | 'analytics'
+const openNavDropdown = ref<NavDropdownKey | null>(null)
 const isUserDropdownOpen = ref<boolean>(false)
 const isNotifDropdownOpen = ref<boolean>(false)
+
+const toggleNavDropdown = (key: NavDropdownKey) => {
+  openNavDropdown.value = openNavDropdown.value === key ? null : key
+}
+
+const isBaseActive = computed(() =>
+  ['/athletes', '/sessions', '/weekend', '/hills'].some((p) => route.path.startsWith(p))
+)
+const isCompetitionActive = computed(() =>
+  ['/standings', '/draft'].some((p) => route.path.startsWith(p))
+)
+const isAnalyticsActive = computed(() =>
+  ['/stats', '/predictions'].some((p) => route.path.startsWith(p))
+)
 const deferredInstallPrompt = ref<any>(null)
 const isAppInstalled = ref<boolean>(false)
 const showInstallGuideModal = ref<boolean>(false)
@@ -106,7 +121,7 @@ const getRoleFullLabel = (role?: string) => {
 const closeDropdown = (e: Event) => {
   const target = e.target as HTMLElement
   if (!target.closest('.dropdown-container')) {
-    isStatsDropdownOpen.value = false
+    openNavDropdown.value = null
   }
   if (!target.closest('.user-menu-container')) {
     isUserDropdownOpen.value = false
@@ -121,7 +136,7 @@ const closeDropdown = (e: Event) => {
 
 const closeNavigation = () => {
   isMenuOpen.value = false
-  isStatsDropdownOpen.value = false
+  openNavDropdown.value = null
   isUserDropdownOpen.value = false
   isNotifDropdownOpen.value = false
   isLangDropdownOpen.value = false
@@ -400,7 +415,13 @@ onUnmounted(() => {
   <div class="app-layout">
     <header class="app-header">
       <div class="header-container">
-        <RouterLink :to="auth.isAuthenticated.value ? '/dashboard' : '/'" @click="closeNavigation" class="brand-link">
+        <RouterLink
+          :to="auth.isAuthenticated.value ? '/dashboard' : '/'"
+          @click="closeNavigation"
+          class="brand-link"
+          :aria-label="t('nav.homeTitle')"
+          :title="t('nav.homeTitle')"
+        >
           <div class="logo">
             <img src="/logo.png" alt="FantaSKI Logo" class="brand-logo-img" />
             <span class="logo-text">Fanta<strong>SKI</strong></span>
@@ -436,10 +457,6 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <RouterLink v-if="auth.isAuthenticated.value" to="/dashboard" @click="closeNavigation">
-            <AppIcon name="home" :size="15" />
-            <span>{{ t('nav.dashboard') }}</span>
-          </RouterLink>
           <RouterLink
             v-if="auth.isAuthenticated.value && liveStatus.enabled"
             to="/live"
@@ -459,48 +476,80 @@ onUnmounted(() => {
           </RouterLink>
 
           <div class="drawer-section-label">{{ t('nav.dbSection') }}</div>
-          <RouterLink to="/athletes" @click="closeNavigation">
-            <AppIcon name="users" :size="15" />
-            <span>{{ t('nav.athletes') }}</span>
-          </RouterLink>
-          <RouterLink to="/sessions" @click="closeNavigation">
-            <AppIcon name="calendar" :size="15" />
-            <span>{{ t('nav.sessions') }}</span>
-          </RouterLink>
-          <RouterLink to="/hills" @click="closeNavigation">
-            <AppIcon name="mountain" :size="15" />
-            <span>{{ t('nav.hills') }}</span>
-          </RouterLink>
+          <div class="dropdown-container">
+            <button
+              type="button"
+              class="dropdown-btn"
+              :class="{ active: isBaseActive }"
+              :aria-expanded="openNavDropdown === 'base'"
+              @click.stop="toggleNavDropdown('base')"
+            >
+              <AppIcon name="users" :size="15" />
+              <span>{{ t('nav.base') }}</span>
+              <span class="arrow" :class="{ up: openNavDropdown === 'base' }">▾</span>
+            </button>
+            <div class="dropdown-menu" :class="{ 'is-open': openNavDropdown === 'base' }">
+              <RouterLink to="/athletes" @click="closeNavigation">
+                <AppIcon name="users" :size="15" />
+                <span>{{ t('nav.athletes') }}</span>
+              </RouterLink>
+              <RouterLink to="/sessions" @click="closeNavigation">
+                <AppIcon name="calendar" :size="15" />
+                <span>{{ t('nav.sessions') }}</span>
+              </RouterLink>
+              <RouterLink to="/hills" @click="closeNavigation">
+                <AppIcon name="mountain" :size="15" />
+                <span>{{ t('nav.hills') }}</span>
+              </RouterLink>
+            </div>
+          </div>
 
           <div class="drawer-section-label">{{ t('nav.eventsSection') }}</div>
-          <RouterLink to="/standings" @click="closeNavigation" :title="t('nav.titleStandings')">
-            <AppIcon name="trophy" :size="15" />
-            <span>{{ t('nav.standings') }}</span>
-          </RouterLink>
-          <RouterLink
-            to="/draft"
-            @click="closeNavigation"
-            :class="{ 'nav-locked': !auth.isAuthenticated.value }"
-            :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleDraft')"
-          >
-            <AppIcon name="table" :size="15" />
-            <span>{{ t('nav.draft') }}</span>
-            <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
-          </RouterLink>
+          <div class="dropdown-container">
+            <button
+              type="button"
+              class="dropdown-btn"
+              :class="{ active: isCompetitionActive }"
+              :aria-expanded="openNavDropdown === 'competition'"
+              @click.stop="toggleNavDropdown('competition')"
+            >
+              <AppIcon name="trophy" :size="15" />
+              <span>{{ t('nav.competition') }}</span>
+              <span class="arrow" :class="{ up: openNavDropdown === 'competition' }">▾</span>
+            </button>
+            <div class="dropdown-menu" :class="{ 'is-open': openNavDropdown === 'competition' }">
+              <RouterLink to="/standings" @click="closeNavigation" :title="t('nav.titleStandings')">
+                <AppIcon name="trophy" :size="15" />
+                <span>{{ t('nav.standings') }}</span>
+              </RouterLink>
+              <RouterLink
+                to="/draft"
+                @click="closeNavigation"
+                :class="{ 'nav-locked': !auth.isAuthenticated.value }"
+                :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleDraft')"
+              >
+                <AppIcon name="table" :size="15" />
+                <span>{{ t('nav.draft') }}</span>
+                <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
+              </RouterLink>
+            </div>
+          </div>
 
           <div class="drawer-section-label">{{ t('nav.toolsSection') }}</div>
           <div class="dropdown-container">
             <button
+              type="button"
               class="dropdown-btn"
-              @click.stop="isStatsDropdownOpen = !isStatsDropdownOpen"
-              :class="{ 'nav-locked': !auth.isAuthenticated.value }"
+              :class="{ active: isAnalyticsActive, 'nav-locked': !auth.isAuthenticated.value }"
+              :aria-expanded="openNavDropdown === 'analytics'"
+              @click.stop="toggleNavDropdown('analytics')"
             >
-              <AppIcon name="sliders" :size="15" />
-              <span>{{ t('nav.tools') }}</span>
+              <AppIcon name="bar-chart" :size="15" />
+              <span>{{ t('nav.analytics') }}</span>
               <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
-              <span class="arrow" :class="{ up: isStatsDropdownOpen }">▼</span>
+              <span class="arrow" :class="{ up: openNavDropdown === 'analytics' }">▾</span>
             </button>
-            <div class="dropdown-menu" v-if="isStatsDropdownOpen">
+            <div class="dropdown-menu" :class="{ 'is-open': openNavDropdown === 'analytics' }">
               <RouterLink
                 to="/stats"
                 @click="closeNavigation"
@@ -525,14 +574,14 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Widoczne tylko dla ADMINA -->
-          <template v-if="auth.isAdmin.value">
+          <!-- Widoczne tylko dla ADMINA (mobile drawer; na desktopie w menu użytkownika) -->
+          <div v-if="auth.isAdmin.value" class="mobile-only-admin">
             <div class="drawer-section-label">{{ t('nav.adminSection') }}</div>
             <RouterLink to="/admin" class="admin-link" @click="closeNavigation">
               <AppIcon name="sliders" :size="15" />
               <span>{{ t('nav.admin') }}</span>
             </RouterLink>
-          </template>
+          </div>
 
           <!-- Użytkownik zalogowany (widok mobilny wewnątrz szuflady) -->
           <div v-if="auth.isAuthenticated.value" class="mobile-only-account">
@@ -1121,7 +1170,7 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
   padding: 0 18px;
 }
 
@@ -1136,6 +1185,7 @@ onUnmounted(() => {
   text-decoration: none;
   color: var(--color-text);
   flex-shrink: 0;
+  margin-right: 4px;
 }
 
 .logo {
@@ -1179,11 +1229,11 @@ onUnmounted(() => {
 
 .nav-links {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
-  margin-left: 10px;
+  margin-left: 0;
   flex: 1 1 auto;
-  justify-content: flex-end;
+  justify-content: flex-start;
   min-width: 0;
 }
 
@@ -1681,17 +1731,18 @@ onUnmounted(() => {
 }
 
 .dropdown-btn {
+  position: relative;
   background: none;
   border: none;
   color: var(--color-text-secondary);
-  font-size: 0.82em;
+  font-size: 0.85em;
   font-weight: 500;
   cursor: pointer;
-  padding: 6px 9px;
+  padding: 6px 11px;
   border-radius: 7px;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   white-space: nowrap;
   transition: color 0.18s ease, background-color 0.18s ease;
 }
@@ -1701,8 +1752,26 @@ onUnmounted(() => {
   background-color: var(--color-surface-subtle);
 }
 
+.dropdown-btn.active {
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  font-weight: 600;
+}
+
+.dropdown-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 999px;
+  background-color: var(--color-primary);
+}
+
 .arrow {
-  font-size: 0.65em;
+  font-size: 0.78em;
+  line-height: 1;
   transition: transform 0.2s;
 }
 .arrow.up {
@@ -1716,12 +1785,25 @@ onUnmounted(() => {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  padding: 6px 0;
-  display: flex;
+  padding: 6px;
+  display: none;
   flex-direction: column;
-  min-width: 185px;
+  gap: 2px;
+  min-width: 220px;
   box-shadow: var(--shadow-elevated);
   z-index: 10001;
+}
+
+.dropdown-menu.is-open {
+  display: flex;
+}
+
+.user-dropdown {
+  display: flex;
+}
+
+.lang-dropdown {
+  display: flex;
 }
 
 .dropdown-menu a {
@@ -2209,6 +2291,7 @@ onUnmounted(() => {
 .drawer-guest-card-mobile,
 .drawer-section-label,
 .mobile-only-account,
+.mobile-only-admin,
 .pwa-install-drawer-wrap {
   display: none;
 }
@@ -2274,12 +2357,13 @@ onUnmounted(() => {
   margin: 0;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1023px) {
   .desktop-only {
     display: none !important;
   }
 
-  .mobile-only-account {
+  .mobile-only-account,
+  .mobile-only-admin {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -2450,33 +2534,27 @@ onUnmounted(() => {
   }
 
   .dropdown-btn {
-    width: 100%;
-    justify-content: flex-start;
-    gap: 10px;
-    padding: 10px 14px;
-    min-height: 44px;
-    font-size: 0.95em;
-    border-radius: 8px;
-  }
-
-  .dropdown-btn .arrow {
-    margin-left: auto;
+    display: none;
   }
 
   .dropdown-menu {
     position: static;
     transform: none;
-    background-color: var(--color-surface-subtle);
-    border: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background-color: transparent;
+    border: none;
     box-shadow: none;
-    margin-top: 4px;
-    padding: 4px 6px;
-    border-radius: 8px;
+    margin-top: 0;
+    padding: 0;
+    min-width: 0;
   }
 
   .dropdown-menu a {
-    min-height: 40px;
-    font-size: 0.9em;
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 0.95em;
   }
 
   .user-dropdown {

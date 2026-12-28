@@ -845,7 +845,7 @@ const submitSearch = () => {
 
 <style scoped>
 .search-form {
-  background: white;
+  background: var(--color-surface);
 }
 .form-grid {
   display: grid;
@@ -860,7 +860,7 @@ const submitSearch = () => {
   margin-bottom: 8px;
   display: block;
   font-size: 0.85em;
-  color: #475569;
+  color: var(--color-text-secondary);
   font-weight: 500;
 }
 .chips-box {
@@ -868,9 +868,9 @@ const submitSearch = () => {
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border);
   border-radius: 4px;
-  background: white;
+  background: var(--color-surface-subtle);
   align-items: center;
 }
 .chip {

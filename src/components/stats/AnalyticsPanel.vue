@@ -3,6 +3,8 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import PriceVsRankChart from './PriceVsRankChart.vue'
+import FormStrip from '@/components/FormStrip.vue'
+import { buildFormStripItems, isHotForm, type RecentFormEntry } from '@/utils/formBadges'
 
 const auth = useAuth()
 const { t } = useI18n()
@@ -268,6 +270,8 @@ interface AthleteStat {
   name: string
   price: number | null
   priceDelta: number | null
+  recentRanks: (number | string)[]
+  recentForm: RecentFormEntry[]
   hasData: boolean
   jumpCount: number
   totalPoints: number
@@ -320,6 +324,8 @@ const rawAthleteAnalytics = computed<AthleteStat[]>(() => {
         name: athlete.name,
         price: athlete.price,
         priceDelta: athlete.price_delta ?? null,
+        recentRanks: athlete.recent_ranks ?? [],
+        recentForm: athlete.recent_form ?? [],
         hasData: false,
         jumpCount: 0,
         totalPoints: 0,
@@ -449,6 +455,8 @@ const rawAthleteAnalytics = computed<AthleteStat[]>(() => {
       name: athlete.name,
       price: athlete.price,
       priceDelta: athlete.price_delta ?? null,
+      recentRanks: athlete.recent_ranks ?? [],
+      recentForm: athlete.recent_form ?? [],
       hasData: true,
       jumpCount: count,
       totalPoints,
@@ -579,15 +587,41 @@ const statisticalLeaders = computed(() => {
   return { mostEfficient, mostConsistent30, topPodium, lowestVariance }
 })
 
+const valueTop20Threshold = computed<number | null>(() => {
+  if (!auth.isPro.value) return null
+  const eligible = rawAthleteAnalytics.value
+    .filter((a) => a.hasData && a.jumpCount >= 3 && a.pointsPerPrice !== null && a.pointsPerPrice > 0)
+    .map((a) => a.pointsPerPrice as number)
+    .sort((a, b) => b - a)
+  if (eligible.length === 0) return null
+  const topCount = Math.max(1, Math.ceil(eligible.length * 0.2))
+  return eligible[topCount - 1] ?? null
+})
+
+const getRowBadge = (stat: AthleteStat): 'value' | 'hot' | null => {
+  if (
+    auth.isPro.value &&
+    valueTop20Threshold.value !== null &&
+    stat.hasData &&
+    stat.jumpCount >= 3 &&
+    stat.pointsPerPrice !== null &&
+    stat.pointsPerPrice >= valueTop20Threshold.value
+  ) {
+    return 'value'
+  }
+  if (isHotForm(stat.recentRanks)) return 'hot'
+  return null
+}
+
 const tableColspan = computed(() => {
   const proCols = auth.isPro.value ? 2 : 0
   const secondaryCols = isNarrowDesktop.value ? 0 : 4
-  return 9 + proCols + secondaryCols
+  return 10 + proCols + secondaryCols
 })
 
 const emptyRowColspan = computed(() => {
-  // Athlete (1) + Price (1 if pro) are rendered separately
-  return tableColspan.value - 1 - (auth.isPro.value ? 1 : 0)
+  // Athlete (1) + Price (1 if pro) + Form (1) are rendered separately
+  return tableColspan.value - 2 - (auth.isPro.value ? 1 : 0)
 })
 </script>
 
@@ -807,6 +841,20 @@ const emptyRowColspan = computed(() => {
                 expandedAthlete === stat.name ? '▼' : '▶'
               }}</span>
               <strong class="amc-athlete-name">{{ stat.name }}</strong>
+              <span
+                v-if="getRowBadge(stat) === 'value'"
+                class="form-signal-badge badge-value"
+                :title="t('form.badgeValueTitle')"
+              >
+                {{ t('form.badgeValue') }}
+              </span>
+              <span
+                v-else-if="getRowBadge(stat) === 'hot'"
+                class="form-signal-badge badge-hot"
+                :title="t('form.badgeHotTitle')"
+              >
+                {{ t('form.badgeHot') }}
+              </span>
               <span v-if="auth.isPro.value && stat.price != null" class="badge price-badge-fantasy">
                 {{ Number(stat.price).toFixed(1) }}
               </span>
@@ -817,6 +865,17 @@ const emptyRowColspan = computed(() => {
             <span v-if="stat.hasData" :class="['trend-badge', stat.trendClass]">
               {{ stat.trendIcon }} {{ stat.trendText }}
             </span>
+          </div>
+
+          <div
+            v-if="buildFormStripItems(stat.recentForm, stat.recentRanks).length > 0"
+            class="amc-form-row"
+          >
+            <span class="amc-form-label">{{ t('athletes.thForm') }}:</span>
+            <FormStrip
+              :items="buildFormStripItems(stat.recentForm, stat.recentRanks)"
+              :max="5"
+            />
           </div>
 
           <template v-if="stat.hasData">
@@ -991,6 +1050,9 @@ const emptyRowColspan = computed(() => {
               >
                 {{ t('analytics.colPrice') }} {{ sortKey === 'price' ? (sortOrder === 'asc' ? '▲' : '▼') : '' }}
               </th>
+              <th class="th-form" :title="t('athletes.thFormTitle')">
+                {{ t('athletes.thForm') }}
+              </th>
               <th
                 class="sortable-th th-jumps"
                 :class="{ 'sorted-th': sortKey === 'jumpCount' }"
@@ -1115,6 +1177,20 @@ const emptyRowColspan = computed(() => {
                     expandedAthlete === stat.name ? '▼' : '▶'
                   }}</span>
                   <span class="athlete-name-text" :title="stat.name">{{ stat.name }}</span>
+                  <span
+                    v-if="getRowBadge(stat) === 'value'"
+                    class="form-signal-badge badge-value"
+                    :title="t('form.badgeValueTitle')"
+                  >
+                    {{ t('form.badgeValue') }}
+                  </span>
+                  <span
+                    v-else-if="getRowBadge(stat) === 'hot'"
+                    class="form-signal-badge badge-hot"
+                    :title="t('form.badgeHotTitle')"
+                  >
+                    {{ t('form.badgeHot') }}
+                  </span>
                 </td>
 
                 <!-- CENA (ZAWSZE WIDOCZNA, RÓWNIEŻ BEZ SKOKÓW) -->
@@ -1122,6 +1198,16 @@ const emptyRowColspan = computed(() => {
                   <span v-if="stat.price != null && stat.price > 0" class="badge price-badge-fantasy">
                     {{ Number(stat.price).toFixed(1) }}
                   </span>
+                  <span v-else class="text-null">-</span>
+                </td>
+
+                <!-- FORMA (OSTATNIE 5 KONKURSÓW) -->
+                <td class="td-form">
+                  <FormStrip
+                    v-if="buildFormStripItems(stat.recentForm, stat.recentRanks).length > 0"
+                    :items="buildFormStripItems(stat.recentForm, stat.recentRanks)"
+                    :max="5"
+                  />
                   <span v-else class="text-null">-</span>
                 </td>
 
@@ -2465,5 +2551,66 @@ const emptyRowColspan = computed(() => {
   .rate-cell {
     flex: 1;
   }
+}
+
+.th-form,
+.td-form {
+  text-align: center;
+  white-space: nowrap;
+  min-width: 162px;
+}
+
+.form-signal-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  vertical-align: middle;
+}
+
+.badge-hot {
+  background: rgba(234, 88, 12, 0.14);
+  color: #c2410c;
+  border-color: rgba(234, 88, 12, 0.3);
+}
+
+.badge-value {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+:global(:root[data-theme="dark"]) .badge-hot {
+  background: rgba(251, 146, 60, 0.18);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.35);
+}
+
+:global(:root[data-theme="dark"]) .badge-value {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.amc-form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.amc-form-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
 }
 </style>

@@ -300,6 +300,19 @@ const isWeekendExpanded = (key: string, idx: number): boolean => {
   return idx === 0
 }
 
+const isTrainingOrTrialType = (raw?: string | null): boolean => {
+  const st = String(raw || '').trim().toUpperCase()
+  return st === 'TRAINING' || st === 'TRIAL'
+}
+
+const hasGroupTrainingResults = (group: { sessions: SessionLight[] }): boolean =>
+  group.sessions.some((s) => isTrainingOrTrialType(s.session_type) && Boolean(s.has_results))
+
+const hasGroupCompetitionResults = (group: { sessions: SessionLight[] }): boolean =>
+  group.sessions.some(
+    (s) => String(s.session_type || '').trim().toUpperCase() === 'COMPETITION' && Boolean(s.has_results),
+  )
+
 const toggleWeekendGroup = (key: string, idx: number) => {
   const curr = isWeekendExpanded(key, idx)
   expandedWeekendKeys.value[key] = !curr
@@ -780,6 +793,12 @@ onMounted(() => {
                   <div class="wg-title-line">
                     <strong class="place-name">{{ grp.place }}</strong>
                     <span v-if="grp.category_code" class="cat-chip">{{ grp.category_code }}</span>
+                    <span
+                      v-if="hasGroupTrainingResults(grp) && !hasGroupCompetitionResults(grp)"
+                      class="wg-training-badge"
+                    >
+                      {{ t('sessions.trainingAvailable') }}
+                    </span>
                   </div>
                   <small class="wg-date-range">
                     {{ grp.minDate }}<template v-if="grp.maxDate && grp.maxDate !== grp.minDate"> – {{ grp.maxDate }}</template>
@@ -1763,6 +1782,17 @@ onMounted(() => {
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
+}
+.wg-training-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72em;
+  font-weight: 700;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  white-space: nowrap;
 }
 .wg-date-range {
   font-size: 0.78em;
