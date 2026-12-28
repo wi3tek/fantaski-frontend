@@ -257,11 +257,14 @@ const handleFinishLiveSession = async () => {
     activeCodexOverride.value = null
     if (res?.saved) {
       finishMessage.value = t('live.finishSuccess')
-    } else if (res?.status === 'skipped_official') {
-      finishMessage.value = t('live.finishAlreadyOfficial')
+    } else if (res?.status === 'skipped_already_exists' || res?.status === 'skipped_official') {
+      finishMessage.value = t('live.finishAlreadyExists')
     } else {
       finishMessage.value = t('live.finishDone')
     }
+    // Wyczyść wyniki poprzedniej sesji od razu i przejdź w oczekiwanie na następną sesję z kalendarza FIS
+    snapshot.value = null
+    optionsOpen.value = false
     await fetchLiveStatus()
     await fetchLiveSnapshot({ silent: false })
   } catch (e: any) {

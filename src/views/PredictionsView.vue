@@ -3728,7 +3728,8 @@ onMounted(async () => {
 
 .predictions-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
   font-size: 0.82rem;
 }
@@ -4771,54 +4772,68 @@ onMounted(async () => {
     color: var(--color-border-strong);
   }
 
-  /* Zamrożone kolumny w trybie Tabela na mobilce */
+  /* Zamrożone kolumny w trybie Tabela na mobilce (100% nieprzezroczyste tło bez prześwitywania) */
+  .predictions-table th,
+  .predictions-table td {
+    position: relative;
+    z-index: 1;
+  }
   .predictions-table th.th-rank,
   .predictions-table td.td-rank {
     position: sticky;
     left: 0;
-    z-index: 8;
-    background: var(--color-surface);
+    z-index: 20;
+    background-color: var(--color-surface);
     width: 40px;
     min-width: 40px;
+    max-width: 40px;
+    box-sizing: border-box;
     padding: 6px 4px;
   }
   .predictions-table th.th-rank {
-    z-index: 10;
-    background: var(--color-surface-subtle);
+    z-index: 30;
+    background-color: var(--color-surface-subtle);
   }
   .predictions-table th.th-athlete,
   .predictions-table td.td-athlete {
     position: sticky;
     left: 40px;
-    z-index: 8;
-    background: var(--color-surface);
-    min-width: 155px;
-    max-width: 175px;
-    box-shadow: 4px 0 6px -2px rgba(0, 0, 0, 0.08);
+    z-index: 20;
+    background-color: var(--color-surface);
+    min-width: 150px;
+    max-width: 170px;
+    box-sizing: border-box;
+    box-shadow: 4px 0 8px -2px rgba(0, 0, 0, 0.14);
+    border-right: 1px solid var(--color-border-subtle);
   }
   .predictions-table th.th-athlete {
-    z-index: 10;
-    background: var(--color-surface-subtle);
+    z-index: 30;
+    background-color: var(--color-surface-subtle);
   }
   .predictions-table tr.row-gold td.td-rank,
   .predictions-table tr.row-gold td.td-athlete {
-    background-color: var(--color-warning-soft) !important;
+    background-color: var(--color-surface) !important;
+    background-image: linear-gradient(var(--color-warning-soft), var(--color-warning-soft)) !important;
   }
   .predictions-table tr.row-silver td.td-rank,
   .predictions-table tr.row-silver td.td-athlete {
     background-color: var(--color-surface-subtle) !important;
+    background-image: none !important;
   }
   .predictions-table tr.row-bronze td.td-rank,
   .predictions-table tr.row-bronze td.td-athlete {
-    background-color: rgba(217, 119, 6, 0.14) !important;
+    background-color: var(--color-surface) !important;
+    background-image: linear-gradient(rgba(217, 119, 6, 0.14), rgba(217, 119, 6, 0.14)) !important;
   }
   .predictions-table tr.row-top10 td.td-rank,
   .predictions-table tr.row-top10 td.td-athlete {
-    background-color: var(--color-success-soft) !important;
+    background-color: var(--color-surface) !important;
+    background-image: linear-gradient(var(--color-success-soft), var(--color-success-soft)) !important;
   }
   .predictions-table tr.row-top30 td.td-rank,
   .predictions-table tr.row-top30 td.td-athlete {
     background-color: var(--color-surface) !important;
+    background-image: none !important;
   }
 }
 
