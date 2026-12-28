@@ -15,6 +15,8 @@ import {
 
 const props = defineProps<{
   athletes: PkMarketAthlete[]
+  seasonCurrent?: string
+  seasonPrev?: string
   startList: PkStartListMeta
   currentSquadCodes: number[]
   countryCounts: Record<string, number>
@@ -39,15 +41,22 @@ const { t } = useI18n()
 
 const searchQuery = ref('')
 const selectedCountry = ref('ALL')
-const sortBy = ref<'price_desc' | 'price_asc' | 'delta_desc' | 'avg_desc'>('price_desc')
+const sortBy = ref<'price_desc' | 'price_asc' | 'delta_desc' | 'avg_desc' | 'coc_pts_curr_desc' | 'coc_pts_prev_desc'>('price_desc')
 const onlyStartList = ref<boolean>(false)
+
+const formatSeasonShort = (s?: string): string => {
+  const yr = Number(s)
+  if (!s || Number.isNaN(yr) || s.length !== 4) return s || ''
+  return `${String(yr - 1).slice(-2)}/${String(yr).slice(-2)}`
+}
+
+const currSeasonLabel = computed(() => formatSeasonShort(props.seasonCurrent) || 'akt.')
+const prevSeasonLabel = computed(() => formatSeasonShort(props.seasonPrev) || 'poprz.')
 
 watch(
   () => props.startList.found,
   (found) => {
-    if (found) {
-      onlyStartList.value = true
-    } else {
+    if (!found) {
       onlyStartList.value = false
     }
   },
@@ -121,6 +130,12 @@ const filteredAthletes = computed(() => {
     if (sortBy.value === 'price_asc') return a.price - b.price || a.full_name.localeCompare(b.full_name)
     if (sortBy.value === 'delta_desc') return (b.price_delta || 0) - (a.price_delta || 0) || b.price - a.price
     if (sortBy.value === 'avg_desc') return (b.last_coc_points_avg || 0) - (a.last_coc_points_avg || 0) || b.price - a.price
+    if (sortBy.value === 'coc_pts_curr_desc') {
+      return (b.coc_pts_current || 0) - (a.coc_pts_current || 0) || b.price - a.price || a.full_name.localeCompare(b.full_name)
+    }
+    if (sortBy.value === 'coc_pts_prev_desc') {
+      return (b.coc_pts_prev || 0) - (a.coc_pts_prev || 0) || b.price - a.price || a.full_name.localeCompare(b.full_name)
+    }
     return b.price - a.price || a.full_name.localeCompare(b.full_name)
   })
 })
@@ -195,6 +210,8 @@ const filteredAthletes = computed(() => {
       <select v-model="sortBy" class="mf-select" :aria-label="t('fantasyPk.sortLabel')">
         <option value="price_desc">{{ t('fantasyPk.sortPriceDesc') }}</option>
         <option value="price_asc">{{ t('fantasyPk.sortPriceAsc') }}</option>
+        <option value="coc_pts_curr_desc">{{ t('fantasyPk.sortCocCurrDesc', { season: currSeasonLabel }) }}</option>
+        <option value="coc_pts_prev_desc">{{ t('fantasyPk.sortCocPrevDesc', { season: prevSeasonLabel }) }}</option>
         <option value="delta_desc">{{ t('fantasyPk.sortDeltaDesc') }}</option>
         <option value="avg_desc">{{ t('fantasyPk.sortAvgDesc') }}</option>
       </select>
@@ -226,6 +243,8 @@ const filteredAthletes = computed(() => {
           <tr>
             <th>{{ t('fantasyPk.colAthlete') }}</th>
             <th>{{ t('fantasyPk.colFormCoc') }}</th>
+            <th class="num-col">{{ t('fantasyPk.colCocCurr', { season: currSeasonLabel }) }}</th>
+            <th class="num-col">{{ t('fantasyPk.colCocPrev', { season: prevSeasonLabel }) }}</th>
             <th class="num-col">{{ t('fantasyPk.colPrice') }}</th>
             <th class="num-col">{{ t('fantasyPk.colDelta') }}</th>
             <th class="act-col">{{ t('fantasyPk.colAction') }}</th>
@@ -279,6 +298,12 @@ const filteredAthletes = computed(() => {
                 :max="5"
               />
               <span v-else class="text-muted">—</span>
+            </td>
+            <td class="num-col cell-coc-pts tabular-nums">
+              <strong>{{ ath.coc_pts_current ?? 0 }}</strong>
+            </td>
+            <td class="num-col cell-coc-pts muted tabular-nums">
+              {{ ath.coc_pts_prev ?? 0 }}
             </td>
             <td class="num-col cell-price tabular-nums">
               {{ fmtPkPrice(ath.price) }}

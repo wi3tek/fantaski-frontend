@@ -43,6 +43,8 @@ export interface PkMarketAthlete {
   price_updated_at?: string | null
   wc_bonus_flag?: boolean
   last_coc_points_avg?: number
+  coc_pts_current?: number
+  coc_pts_prev?: number
   recent_ranks?: (number | string | null)[]
   recent_form?: RecentFormEntry[]
   on_start_list?: boolean
@@ -56,6 +58,8 @@ export interface PkStartListMeta {
 }
 
 export interface PkTransferMarketResponse {
+  season_current?: string
+  season_prev?: string
   start_list: PkStartListMeta
   athletes: PkMarketAthlete[]
 }

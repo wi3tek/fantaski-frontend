@@ -7,6 +7,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import StatCard from '@/components/StatCard.vue'
 import FormStrip, { type FormStripItem } from '@/components/FormStrip.vue'
 import AthletePriceHistoryChart from '@/components/AthletePriceHistoryChart.vue'
+import AthletePkPriceHistoryChart from '@/components/AthletePkPriceHistoryChart.vue'
 import { API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
@@ -574,6 +575,7 @@ const formatPoints = (val: number | string | null | undefined): string => {
           <!-- Tab: Price History -->
           <div v-else-if="activeTab === 'prices' && auth.isPro.value">
             <AthletePriceHistoryChart :fis-code="athlete.fis_code" />
+            <AthletePkPriceHistoryChart :fis-code="athlete.fis_code" />
           </div>
         </div>
       </section>

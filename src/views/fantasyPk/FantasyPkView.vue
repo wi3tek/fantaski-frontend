@@ -45,6 +45,8 @@ const saveError = ref('')
 const gameweeks = ref<PkGameweek[]>([])
 const clubResp = ref<PkMyClubResponse | null>(null)
 const marketAthletes = ref<PkMarketAthlete[]>([])
+const marketSeasonCurrent = ref<string>('')
+const marketSeasonPrev = ref<string>('')
 const startListMeta = ref<PkStartListMeta>({ found: false, source_label: '', count: 0 })
 const standingsData = ref<PkStandingsResponse | null>(null)
 const leaguesData = ref<PkLeaguesResponse | null>(null)
@@ -294,6 +296,8 @@ const loadMarket = async () => {
   try {
     const res = await api.get<PkTransferMarketResponse>('/fantasy-pk/transfer-market')
     marketAthletes.value = res?.athletes || []
+    marketSeasonCurrent.value = res?.season_current || ''
+    marketSeasonPrev.value = res?.season_prev || ''
     startListMeta.value = res?.start_list || { found: false, source_label: '', count: 0 }
   } catch (e: any) {
     globalError.value = e?.message || t('fantasyPk.errorLoad')
@@ -871,6 +875,8 @@ onUnmounted(() => {
 
         <PkTransferMarketTab
           :athletes="marketAthletes"
+          :season-current="marketSeasonCurrent"
+          :season-prev="marketSeasonPrev"
           :start-list="startListMeta"
           :current-squad-codes="draftAllCodes"
           :country-counts="countryCounts"
