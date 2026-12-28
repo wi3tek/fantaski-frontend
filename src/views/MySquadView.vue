@@ -1,0 +1,3286 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+import { api } from '@/api/client'
+import { useAuth } from '@/stores/auth'
+import { useI18n } from '@/i18n'
+import { useAthletePackages, normalizeAthName, type EsmPlayer, type EsmTeam } from '@/composables/useAthletePackages'
+import { getCurrentFisSeason } from '@/utils/season'
+import { buildFormStripItems, isHotForm, type RecentFormEntry } from '@/utils/formBadges'
+import CountryFlag from '@/components/CountryFlag.vue'
+import FormStrip from '@/components/FormStrip.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import SkiLoader from '@/components/SkiLoader.vue'
+import SquadHistoryChart, { type SquadHistoryPoint } from '@/components/squad/SquadHistoryChart.vue'
+
+interface AthleteCatalogItem {
+  fis_code?: number | string | null
+  full_name: string
+  country_code?: string
+  flagUrl?: string | null
+  price?: number | null
+  previous_price?: number | null
+  price_delta?: number | null
+  price_updated_at?: string | null
+  isInjured?: boolean
+  isDisabled?: boolean
+  status?: string
+  recent_ranks?: (number | string | null)[]
+  recent_form?: RecentFormEntry[]
+}
+
+interface WeekendCell {
+  type?: string
+  points?: number | null
+  rank?: number | null
+  status?: string | null
+}
+
+interface WeekendAthleteRow {
+  fis_code?: number | string | null
+  name: string
+  country?: string
+  weekend_wc_points?: number
+  best_rank?: number | null
+  cells?: Record<string, WeekendCell>
+}
+
+interface WeekendSummaryPayload {
+  event_key: string
+  event_id?: string | null
+  place: string
+  country?: string
+  season?: string
+  category_code?: string
+  date_range?: { min?: string; max?: string; label?: string }
+  competitions_count?: number
+  columns?: Array<{
+    key: string
+    group_type?: string
+    sub_type?: string
+    hill_size?: number | string | null
+    hill_type?: string | null
+    date?: string
+  }>
+  athletes: WeekendAthleteRow[]
+}
+
+interface SessionListItem {
+  _id: string
+  title?: string
+  date?: string
+  time?: string
+  event_id?: string | number | null
+  event_place?: string
+  event_country?: string
+  category_code?: string
+  session_type?: string
+  hillSize?: number | string | null
+  hillType?: string
+  season?: string
+  has_results?: boolean
+  is_cancelled?: boolean
+}
+
+interface LiveEntry {
+  fis_code?: number | string | null
+  name: string
+  country?: string | null
+  rank?: number | null
+  total_points?: number | null
+  competition_points?: number | null
+  status?: string | null
+}
+
+interface LiveSnapshot {
+  enabled: boolean
+  state: 'LIVE' | 'STARTING_SOON' | 'FINISHED' | 'IDLE'
+  event_place?: string | null
+  round_code?: string | null
+  status_label?: string | null
+  entries?: LiveEntry[]
+}
+
+interface NextCompetition {
+  found: boolean
+  place?: string
+  country?: string
+  country_code?: string
+  hill_size?: number | string | null
+  hill_type?: string | null
+  date?: string
+  time?: string
+  session_title?: string
+  qualification?: {
+    date?: string | null
+    time?: string | null
+    title?: string | null
+  } | null
+}
+
+interface CalendarEvent {
+  event_id?: string | number | null
+  date_label?: string
+  end_date?: string
+  place: string
+  country?: string
+  tournament_tag?: 'TCS' | 'RAW_AIR' | 'PLANICA_7' | null
+  status?: string
+  sessions?: Array<{
+    date?: string
+    time?: string
+    session_type?: string
+    hillSize?: number | string | null
+    hillType?: string | null
+  }>
+}
+
+interface ResolvedSquadPlayer {
+  slotIndex: number
+  isStarter: boolean
+  isCaptain: boolean
+  fis_code: number | string | null
+  name: string
+  country: string
+  price: number | null
+  priceDelta: number | null
+  previousPrice: number | null
+  isInjured: boolean
+  isDisabled: boolean
+  recentRanks: (number | string | null)[]
+  recentForm: RecentFormEntry[]
+  weekendPts: number
+  livePts: number | null
+  displayPts: number
+  readinessStatus: 'active' | 'injured' | 'dsq' | 'dns' | 'dnq'
+  badge: 'hot' | 'value' | null
+  formScore: number
+  hillFitBonus: number
+  optimalScore: number
+}
+
+interface WeekendGroupMeta {
+  key: string
+  place: string
+  country: string
+  minDate: string
+  maxDate: string
+  hasCompResults: boolean
+  hasAnyResults: boolean
+  hillSize?: number | string | null
+  hillType?: string | null
+}
+
+const auth = useAuth()
+const { t, formatHillType, formatLocaleDate } = useI18n()
+const formatShortDate = (raw?: string | null) =>
+  formatLocaleDate(raw || '', { day: '2-digit', month: '2-digit' })
+const currentSeason = getCurrentFisSeason()
+
+// Loading & error state
+const isLoading = ref(true)
+const loadError = ref('')
+const isLoadingHistory = ref(false)
+
+// Live clock for countdowns
+const nowMs = ref(Date.now())
+let clockTimer: ReturnType<typeof setInterval> | null = null
+
+// Data sources
+const weekendSummary = ref<WeekendSummaryPayload | null>(null)
+const weekendRows = computed<WeekendAthleteRow[]>(() => weekendSummary.value?.athletes || [])
+
+const {
+  savedPackages,
+  esmStatus,
+  isSyncingEsmInline,
+  esmActionMessage,
+  loadPackagesFromStorage,
+  fetchEsmStatus,
+  syncEsmInline,
+  cleanupPackages,
+} = useAthletePackages({
+  results: weekendRows,
+  getPointsFromRow: (row: any) => Number(row?.weekend_wc_points) || 0,
+  maxSelected: 8,
+})
+
+const selectedSquadSource = ref<string>('esm') // 'esm' or savedPackage.id
+const catalogList = ref<AthleteCatalogItem[]>([])
+const catalogByFis = ref<Record<string, AthleteCatalogItem>>({})
+const catalogByName = ref<Record<string, AthleteCatalogItem>>({})
+const nextComp = ref<NextCompetition>({ found: false })
+const liveStatus = ref<{ enabled: boolean; state: 'LIVE' | 'STARTING_SOON' | 'IDLE'; pulse_level?: string }>({
+  enabled: false,
+  state: 'IDLE',
+})
+const liveSnapshot = ref<LiveSnapshot | null>(null)
+const seasonWeekends = ref<WeekendGroupMeta[]>([])
+const historyPoints = ref<SquadHistoryPoint[]>([])
+const upcomingCalendar = ref<CalendarEvent[]>([])
+const athleteHillStats = ref<Record<string, Record<string, { starts: number; avgPoints: number | null; bestRank: number | null }>>>({})
+
+// Mobile-friendly collapsible module states (open by default on desktop)
+const isDesktop = () => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true)
+const openModules = ref<Record<string, boolean>>({
+  optimal: isDesktop(),
+  friends: true,
+  transfers: isDesktop(),
+  history: true,
+  calendar: true,
+})
+
+const toggleModule = (key: string) => {
+  openModules.value[key] = !openModules.value[key]
+}
+
+// Available saved custom squads (regardless of account tier, strictly no forbidden labels)
+const customSquads = computed(() =>
+  savedPackages.value.filter((p) => !String(p.id).startsWith('esm_') && Array.isArray(p.athletes) && p.athletes.length > 0),
+)
+
+const hasEsmMyTeam = computed(() => Boolean(esmStatus.value?.my_team))
+
+const isViewingEsm = computed(() => {
+  if (selectedSquadSource.value === 'esm' && hasEsmMyTeam.value) return true
+  return false
+})
+
+const activeSavedSquad = computed(() => {
+  if (isViewingEsm.value) return null
+  if (selectedSquadSource.value !== 'esm') {
+    const found = customSquads.value.find((p) => p.id === selectedSquadSource.value)
+    if (found) return found
+  }
+  return customSquads.value[0] || null
+})
+
+const hasAnySquad = computed(() => hasEsmMyTeam.value || customSquads.value.length > 0)
+
+const activeSquadTitle = computed(() => {
+  if (isViewingEsm.value) {
+    return esmStatus.value?.my_team?.team_name || t('mySquad.defaultTeamName')
+  }
+  if (activeSavedSquad.value) {
+    return activeSavedSquad.value.name
+  }
+  return t('mySquad.defaultTeamName')
+})
+
+const isLiveSessionActive = computed(() =>
+  Boolean(liveStatus.value.enabled && liveSnapshot.value?.state === 'LIVE' && (liveSnapshot.value?.entries || []).length > 0),
+)
+
+const liveSessionLabel = computed(() => {
+  const s = liveSnapshot.value
+  if (!s) return ''
+  return [s.event_place, s.status_label || s.round_code].filter(Boolean).join(' · ')
+})
+
+// ---- Helpers: scoring & lookup ----
+const parsePositiveRank = (val: unknown): number | null => {
+  if (val === null || val === undefined || val === '') return null
+  if (typeof val === 'number') return Number.isFinite(val) && val > 0 ? Math.round(val) : null
+  const text = String(val).trim().replace(/\.$/, '')
+  if (/^\d+$/.test(text)) {
+    const n = Number.parseInt(text, 10)
+    return n > 0 ? n : null
+  }
+  return null
+}
+
+const WC_POINTS_TABLE = [
+  100, 80, 60, 50, 45, 40, 36, 32, 29, 26,
+  24, 22, 20, 18, 16, 15, 14, 13, 12, 11,
+  10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+]
+
+const rankToScore = (val: unknown): number => {
+  const r = parsePositiveRank(val)
+  if (r === null) return 0
+  if (r <= 30) return WC_POINTS_TABLE[r - 1] ?? 0
+  return Math.max(0, 1 - (r - 30) * 0.03)
+}
+
+const computeFormScore = (recentRanks?: (number | string | null)[] | null): number => {
+  if (!Array.isArray(recentRanks) || recentRanks.length === 0) return 0
+  const last5 = recentRanks.slice(-5)
+  let totalWeight = 0
+  let weightedSum = 0
+  last5.forEach((rank, idx) => {
+    const weight = 0.75 + (idx / Math.max(last5.length - 1, 1)) * 0.5 // newer counts slightly more
+    weightedSum += rankToScore(rank) * weight
+    totalWeight += weight
+  })
+  return totalWeight > 0 ? Math.round((weightedSum / totalWeight) * 10) / 10 : 0
+}
+
+const fmtPrice = (val: number | null | undefined): string => {
+  if (val == null || !Number.isFinite(val)) return '–'
+  const rounded = Math.round(val * 100) / 100
+  return Math.abs(rounded * 10 - Math.round(rounded * 10)) < 1e-6 ? rounded.toFixed(1) : rounded.toFixed(2)
+}
+
+const fmtDelta = (delta: number): string => {
+  const abs = Math.abs(delta)
+  const str = Math.abs(abs * 10 - Math.round(abs * 10)) < 1e-6 ? abs.toFixed(1) : abs.toFixed(2)
+  return delta > 0 ? `↑ +${str}` : `↓ -${str}`
+}
+
+const fmtPts = (val: number | null | undefined): string => {
+  if (val == null || !Number.isFinite(val)) return '0'
+  const r = Math.round(val * 10) / 10
+  return Number.isInteger(r) ? String(r) : r.toFixed(1)
+}
+
+const formatSyncedTime = (iso?: string | null): string => {
+  if (!iso) return ''
+  try {
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ''
+    return new Intl.DateTimeFormat(undefined, {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(d)
+  } catch {
+    return ''
+  }
+}
+
+const lookupCatalogAthlete = (
+  fisCode?: number | string | null,
+  names?: Array<string | null | undefined>,
+): AthleteCatalogItem | null => {
+  if (fisCode != null && String(fisCode).trim() !== '') {
+    const byCode = catalogByFis.value[String(fisCode).trim()]
+    if (byCode) return byCode
+  }
+  for (const nm of names || []) {
+    if (!nm) continue
+    const byNm = catalogByName.value[normalizeAthName(nm)]
+    if (byNm) return byNm
+  }
+  return null
+}
+
+const findWeekendRow = (
+  rows: WeekendAthleteRow[],
+  fisCode?: number | string | null,
+  names?: Array<string | null | undefined>,
+): WeekendAthleteRow | null => {
+  if (fisCode != null && String(fisCode).trim() !== '') {
+    const codeStr = String(fisCode).trim()
+    const match = rows.find((r) => r.fis_code != null && String(r.fis_code).trim() === codeStr)
+    if (match) return match
+  }
+  const candSet = new Set((names || []).filter(Boolean).map((n) => normalizeAthName(n)))
+  if (candSet.size > 0) {
+    const match = rows.find((r) => candSet.has(normalizeAthName(r.name)))
+    if (match) return match
+  }
+  return null
+}
+
+const findLiveRow = (
+  fisCode?: number | string | null,
+  names?: Array<string | null | undefined>,
+): LiveEntry | null => {
+  const entries = liveSnapshot.value?.entries || []
+  if (!entries.length) return null
+  if (fisCode != null && String(fisCode).trim() !== '') {
+    const codeStr = String(fisCode).trim()
+    const match = entries.find((r) => r.fis_code != null && String(r.fis_code).trim() === codeStr)
+    if (match) return match
+  }
+  const candSet = new Set((names || []).filter(Boolean).map((n) => normalizeAthName(n)))
+  if (candSet.size > 0) {
+    const match = entries.find((r) => candSet.has(normalizeAthName(r.name)))
+    if (match) return match
+  }
+  return null
+}
+
+const extractLatestStatus = (row: WeekendAthleteRow | null, liveRow: LiveEntry | null): 'dsq' | 'dns' | 'dnq' | null => {
+  const candidates: string[] = []
+  if (liveRow?.status) candidates.push(String(liveRow.status))
+  if (row?.cells) {
+    const wcCols = Object.entries(row.cells)
+      .filter(([, c]) => c?.type === 'wc_pts' || c?.type === 'total')
+      .map(([, c]) => c?.status)
+      .filter(Boolean) as string[]
+    // inspect last competition column first
+    if (wcCols.length > 0) {
+      candidates.push(wcCols[wcCols.length - 1]!)
+    }
+  }
+  for (const raw of candidates) {
+    const up = raw.trim().toUpperCase()
+    if (up === 'DSQ' || up === 'DQ' || up === 'DNF' || up === 'NPS') return 'dsq'
+    if (up === 'DNS') return 'dns'
+    if (up === 'DNQ' || up === 'NQ') return 'dnq'
+  }
+  return null
+}
+
+// Value median ratio across catalog so Value badge is data-driven
+const valueScoreThreshold = computed(() => {
+  const ratios: number[] = []
+  for (const a of catalogList.value) {
+    if (!a.price || a.price <= 0 || a.isInjured || a.isDisabled) continue
+    const fs = computeFormScore(a.recent_ranks)
+    if (fs >= 12) {
+      ratios.push(fs / a.price)
+    }
+  }
+  if (ratios.length < 5) return 9999
+  ratios.sort((a, b) => b - a)
+  return ratios[Math.min(Math.floor(ratios.length * 0.25), ratios.length - 1)] ?? 9999
+})
+
+const upcomingHillType = computed(() => {
+  const raw = (nextComp.value.hill_type || upcomingCalendar.value[0]?.sessions?.find((s) => s.hillType)?.hillType || '').toUpperCase().trim()
+  if (raw.includes('FLY')) return 'FLYING'
+  if (raw.includes('NORM')) return 'NORMAL'
+  if (raw.includes('LARGE')) return 'LARGE'
+  return ''
+})
+
+const upcomingHillLabel = computed(() => {
+  const size = nextComp.value.hill_size || upcomingCalendar.value[0]?.sessions?.find((s) => s.hillSize)?.hillSize
+  const typeText = upcomingHillType.value ? formatHillType(upcomingHillType.value) : ''
+  const sizeText = size ? `HS${String(size).replace(/[^0-9]/g, '')}` : ''
+  return [typeText, sizeText].filter(Boolean).join(' ')
+})
+
+const buildResolvedPlayer = (
+  slotIndex: number,
+  isStarter: boolean,
+  raw: {
+    fis_code?: number | string | null
+    name: string
+    altName?: string | null
+    country?: string | null
+    price?: number | null
+    isCaptain?: boolean
+  },
+): ResolvedSquadPlayer => {
+  const names = [raw.name, raw.altName].filter(Boolean) as string[]
+  const cat = lookupCatalogAthlete(raw.fis_code, names)
+  const fisCode = cat?.fis_code ?? raw.fis_code ?? null
+  const wkRow = findWeekendRow(weekendRows.value, fisCode, [cat?.full_name, ...names])
+  const liveRow = isLiveSessionActive.value ? findLiveRow(fisCode, [cat?.full_name, ...names]) : null
+
+  const recentRanks = cat?.recent_ranks || []
+  const recentForm = cat?.recent_form || []
+  const formScore = computeFormScore(recentRanks)
+  const price = cat?.price != null ? Number(cat.price) : raw.price != null ? Number(raw.price) : null
+  const priceDelta = cat?.price_delta != null ? Number(cat.price_delta) : null
+  const previousPrice = cat?.previous_price != null ? Number(cat.previous_price) : null
+  const isInjured = Boolean(cat?.isInjured)
+  const isDisabled = Boolean(cat?.isDisabled)
+
+  const weekendPts = Math.round((Number(wkRow?.weekend_wc_points) || 0) * 10) / 10
+  const livePts =
+    liveRow != null
+      ? Math.round((Number(liveRow.competition_points ?? liveRow.total_points) || 0) * 10) / 10
+      : null
+  const displayPts = isLiveSessionActive.value && livePts != null ? livePts : weekendPts
+
+  let readinessStatus: ResolvedSquadPlayer['readinessStatus'] = 'active'
+  if (isInjured || isDisabled) {
+    readinessStatus = 'injured'
+  } else {
+    const sessStat = extractLatestStatus(wkRow, liveRow)
+    if (sessStat) readinessStatus = sessStat
+  }
+
+  // Max 1 badge per card: Hot takes priority over Value
+  let badge: 'hot' | 'value' | null = null
+  if (isHotForm(recentRanks)) {
+    badge = 'hot'
+  } else if (
+    !isInjured &&
+    !isDisabled &&
+    price != null &&
+    price > 0 &&
+    formScore >= 12 &&
+    formScore / price >= valueScoreThreshold.value
+  ) {
+    badge = 'value'
+  }
+
+  // Hill-type bonus from athlete career stats (hill_type_breakdown)
+  let hillFitBonus = 0
+  if (fisCode != null && upcomingHillType.value) {
+    const stats = athleteHillStats.value[String(fisCode)]
+    const hStat = stats?.[upcomingHillType.value]
+    if (hStat && hStat.starts >= 3) {
+      if (hStat.avgPoints != null && hStat.avgPoints > 0) {
+        // Normalize avg competition score (approx 150-300 pts on large/normal, 300-450 on flying)
+        const baseRef = upcomingHillType.value === 'FLYING' ? 320 : 210
+        hillFitBonus = Math.round(Math.max(-4, Math.min(8, (hStat.avgPoints - baseRef) * 0.08)) * 10) / 10
+      } else if (hStat.bestRank != null && hStat.bestRank > 0) {
+        hillFitBonus = Math.round(Math.max(-2, Math.min(6, (18 - hStat.bestRank) * 0.3)) * 10) / 10
+      }
+    }
+  }
+
+  const optimalScore = isInjured || isDisabled ? -100 : Math.round((formScore + hillFitBonus) * 10) / 10
+
+  return {
+    slotIndex,
+    isStarter,
+    isCaptain: Boolean(raw.isCaptain),
+    fis_code: fisCode,
+    name: cat?.full_name || raw.name || raw.altName || '',
+    country: (cat?.country_code || wkRow?.country || liveRow?.country || raw.country || '').toUpperCase(),
+    price,
+    priceDelta,
+    previousPrice,
+    isInjured,
+    isDisabled,
+    recentRanks,
+    recentForm,
+    weekendPts,
+    livePts,
+    displayPts,
+    readinessStatus,
+    badge,
+    formScore,
+    hillFitBonus,
+    optimalScore,
+  }
+}
+
+const resolvedStarters = computed<ResolvedSquadPlayer[]>(() => {
+  if (isViewingEsm.value && esmStatus.value?.my_team) {
+    const team = esmStatus.value.my_team
+    const list: EsmPlayer[] =
+      Array.isArray(team.starters) && team.starters.length > 0
+        ? team.starters.slice(0, 4)
+        : (team.all_players || []).slice(0, 4)
+    return list.map((p, idx) =>
+      buildResolvedPlayer(idx, true, {
+        fis_code: p.fis_code,
+        name: p.fis_name || p.esm_fullname || '',
+        altName: p.esm_fullname,
+        country: p.country,
+        price: p.price,
+        isCaptain: p.is_captain,
+      }),
+    )
+  }
+  if (activeSavedSquad.value) {
+    return activeSavedSquad.value.athletes.slice(0, 4).map((name, idx) =>
+      buildResolvedPlayer(idx, true, { name }),
+    )
+  }
+  return []
+})
+
+const resolvedBench = computed<ResolvedSquadPlayer[]>(() => {
+  if (isViewingEsm.value && esmStatus.value?.my_team) {
+    const team = esmStatus.value.my_team
+    const list: EsmPlayer[] =
+      Array.isArray(team.bench) && team.bench.length > 0
+        ? team.bench.slice(0, 4)
+        : (team.all_players || []).slice(4, 8)
+    return list.map((p, idx) =>
+      buildResolvedPlayer(idx + 4, false, {
+        fis_code: p.fis_code,
+        name: p.fis_name || p.esm_fullname || '',
+        altName: p.esm_fullname,
+        country: p.country,
+        price: p.price,
+        isCaptain: p.is_captain,
+      }),
+    )
+  }
+  if (activeSavedSquad.value) {
+    return activeSavedSquad.value.athletes.slice(4, 8).map((name, idx) =>
+      buildResolvedPlayer(idx + 4, false, { name }),
+    )
+  }
+  return []
+})
+
+const allEight = computed(() => [...resolvedStarters.value, ...resolvedBench.value])
+
+// ---- Hero KPIs ----
+const totalSquadValue = computed(() => {
+  const sum = allEight.value.reduce((acc, p) => acc + (p.price || 0), 0)
+  if (sum > 0) return Math.round(sum * 100) / 100
+  if (isViewingEsm.value && esmStatus.value?.my_team?.value != null) {
+    return Number(esmStatus.value.my_team.value)
+  }
+  return null
+})
+
+const totalSquadDelta = computed(() => {
+  let hasAny = false
+  let sum = 0
+  for (const p of allEight.value) {
+    if (p.priceDelta != null && Number.isFinite(p.priceDelta)) {
+      sum += p.priceDelta
+      hasAny = true
+    }
+  }
+  return hasAny ? Math.round(sum * 100) / 100 : null
+})
+
+const startersPointsSum = computed(() => {
+  const sum = resolvedStarters.value.reduce((acc, p) => acc + p.displayPts, 0)
+  return Math.round(sum * 10) / 10
+})
+
+const benchPointsSum = computed(() => {
+  const sum = resolvedBench.value.reduce((acc, p) => acc + p.displayPts, 0)
+  return Math.round(sum * 10) / 10
+})
+
+const esmSeasonTotalPts = computed(() =>
+  isViewingEsm.value && esmStatus.value?.my_team?.total_points != null
+    ? Number(esmStatus.value.my_team.total_points)
+    : null,
+)
+
+// Countdown helper
+const parseStartMs = (dateStr?: string | null, timeStr?: string | null): number | null => {
+  if (!dateStr) return null
+  const clean = String(dateStr).slice(0, 10)
+  const parts = clean.split('-').map(Number)
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null
+  const [y, m, d] = parts
+  if (y == null || m == null || d == null) return null
+  if (timeStr) {
+    const match = String(timeStr).match(/(\d{1,2}):(\d{2})/)
+    if (match) {
+      return new Date(y, m - 1, d, Number(match[1]), Number(match[2]), 0).getTime()
+    }
+  }
+  return new Date(y, m - 1, d, 16, 0, 0).getTime()
+}
+
+const formatCountdownParts = (targetMs: number | null) => {
+  if (!targetMs) return null
+  const diff = targetMs - nowMs.value
+  if (diff <= 0) return null
+  const totalSec = Math.floor(diff / 1000)
+  const days = Math.floor(totalSec / 86400)
+  const hours = Math.floor((totalSec % 86400) / 3600)
+  const minutes = Math.floor((totalSec % 3600) / 60)
+  const seconds = totalSec % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return { days, hours: pad(hours), minutes: pad(minutes), seconds: pad(seconds) }
+}
+
+const nextTargetInfo = computed(() => {
+  if (!nextComp.value.found) return null
+  const qual = nextComp.value.qualification
+  const qualMs = qual?.date ? parseStartMs(qual.date, qual.time) : null
+  const compMs = nextComp.value.date ? parseStartMs(nextComp.value.date, nextComp.value.time) : null
+  if (qualMs && qualMs > nowMs.value) {
+    return {
+      kind: 'qual' as const,
+      place: nextComp.value.place || '',
+      country: nextComp.value.country_code || nextComp.value.country || '',
+      date: qual?.date || '',
+      time: qual?.time || '',
+      countdown: formatCountdownParts(qualMs),
+    }
+  }
+  if (compMs && compMs > nowMs.value) {
+    return {
+      kind: 'comp' as const,
+      place: nextComp.value.place || '',
+      country: nextComp.value.country_code || nextComp.value.country || '',
+      date: nextComp.value.date || '',
+      time: nextComp.value.time || '',
+      countdown: formatCountdownParts(compMs),
+    }
+  }
+  return null
+})
+
+// ---- Module 1: Optimal 4 Heuristic ----
+const optimalRecommendation = computed(() => {
+  if (resolvedStarters.value.length === 0) return null
+  const pool = [...allEight.value]
+  const sorted = [...pool].sort((a, b) => {
+    if (b.optimalScore !== a.optimalScore) return b.optimalScore - a.optimalScore
+    return b.displayPts - a.displayPts
+  })
+  const bestFour = sorted.slice(0, 4)
+  const currentStarterNames = new Set(resolvedStarters.value.map((p) => normalizeAthName(p.name)))
+  const bestFourNames = new Set(bestFour.map((p) => normalizeAthName(p.name)))
+
+  const toIn = bestFour.filter((p) => !currentStarterNames.has(normalizeAthName(p.name)))
+  const toOut = resolvedStarters.value
+    .filter((p) => !bestFourNames.has(normalizeAthName(p.name)))
+    .sort((a, b) => a.optimalScore - b.optimalScore)
+
+  const swaps = toIn.map((inPlayer, idx) => {
+    const outPlayer = toOut[idx]
+    return outPlayer
+      ? {
+          inPlayer,
+          outPlayer,
+          reason:
+            outPlayer.isInjured || outPlayer.isDisabled
+              ? t('mySquad.optimalSwapReasonInjured')
+              : t('mySquad.optimalSwapReasonForm'),
+        }
+      : null
+  }).filter((s): s is NonNullable<typeof s> => Boolean(s))
+
+  const injuredCount = pool.filter((p) => p.isInjured || p.isDisabled).length
+
+  return {
+    bestFour,
+    swaps,
+    isOptimal: swaps.length === 0,
+    injuredCount,
+  }
+})
+
+// ---- Module 2: Friends / ESM League comparison ----
+const friendsComparisonRows = computed(() => {
+  if (!isViewingEsm.value || !esmStatus.value?.my_team) return []
+  const friends = esmStatus.value.friends || []
+  if (friends.length === 0) return []
+
+  const calcTeamPts = (team: EsmTeam) => {
+    const startersList: EsmPlayer[] =
+      Array.isArray(team.starters) && team.starters.length > 0
+        ? team.starters.slice(0, 4)
+        : (team.all_players || []).slice(0, 4)
+    const benchList: EsmPlayer[] =
+      Array.isArray(team.bench) && team.bench.length > 0
+        ? team.bench.slice(0, 4)
+        : (team.all_players || []).slice(4, 8)
+
+    const scorePlayer = (p: EsmPlayer) => {
+      if (isLiveSessionActive.value) {
+        const lr = findLiveRow(p.fis_code, [p.fis_name, p.esm_fullname])
+        if (lr) return Number(lr.competition_points ?? lr.total_points) || 0
+      }
+      const wr = findWeekendRow(weekendRows.value, p.fis_code, [p.fis_name, p.esm_fullname])
+      return Number(wr?.weekend_wc_points) || 0
+    }
+
+    const sPts = Math.round(startersList.reduce((acc, p) => acc + scorePlayer(p), 0) * 10) / 10
+    const bPts = Math.round(benchList.reduce((acc, p) => acc + scorePlayer(p), 0) * 10) / 10
+    return { sPts, bPts, total8: Math.round((sPts + bPts) * 10) / 10 }
+  }
+
+  const mePts = calcTeamPts(esmStatus.value.my_team)
+  const rows = [
+    {
+      id: `me_${esmStatus.value.my_team.team_id}`,
+      name: esmStatus.value.my_team.team_name || t('mySquad.defaultTeamName'),
+      isMe: true,
+      startersPts: mePts.sPts,
+      benchPts: mePts.bPts,
+      total8Pts: mePts.total8,
+      value: esmStatus.value.my_team.value ?? totalSquadValue.value,
+      seasonPts: esmStatus.value.my_team.total_points ?? null,
+    },
+    ...friends.map((fr) => {
+      const fp = calcTeamPts(fr)
+      return {
+        id: `fr_${fr.team_id || fr.id}`,
+        name: fr.display_name || fr.team_name || '',
+        isMe: false,
+        startersPts: fp.sPts,
+        benchPts: fp.bPts,
+        total8Pts: fp.total8,
+        value: fr.value ?? null,
+        seasonPts: fr.total_points ?? null,
+      }
+    }),
+  ]
+
+  const hasWkPts = rows.some((r) => r.startersPts > 0)
+  rows.sort((a, b) => {
+    if (hasWkPts && b.startersPts !== a.startersPts) return b.startersPts - a.startersPts
+    return (b.seasonPts ?? 0) - (a.seasonPts ?? 0)
+  })
+  return rows
+})
+
+// ---- Module 3: Transfer suggestions ----
+const transferSuggestions = computed(() => {
+  if (allEight.value.length === 0 || catalogList.value.length === 0) return null
+  const squadCodes = new Set(allEight.value.map((p) => (p.fis_code != null ? String(p.fis_code) : '')).filter(Boolean))
+  const squadNames = new Set(allEight.value.map((p) => normalizeAthName(p.name)).filter(Boolean))
+
+  // Choose weakest or injured candidate from the 8
+  const candidates = [...allEight.value].sort((a, b) => {
+    const aInj = a.isInjured || a.isDisabled ? 0 : 1
+    const bInj = b.isInjured || b.isDisabled ? 0 : 1
+    if (aInj !== bInj) return aInj - bInj
+    if (a.formScore !== b.formScore) return a.formScore - b.formScore
+    return a.displayPts - b.displayPts
+  })
+  const target = candidates[0]
+  if (!target) return null
+
+  const maxPrice = target.price != null && target.price > 0 ? target.price * 1.05 : null
+
+  const pool = catalogList.value
+    .filter((a) => {
+      if (a.isInjured || a.isDisabled) return false
+      if (a.fis_code != null && squadCodes.has(String(a.fis_code))) return false
+      if (squadNames.has(normalizeAthName(a.full_name))) return false
+      if (a.price == null || a.price <= 0) return false
+      return true
+    })
+    .map((a) => ({
+      ...a,
+      formScore: computeFormScore(a.recent_ranks),
+      hot: isHotForm(a.recent_ranks),
+    }))
+
+  let eligible = maxPrice != null ? pool.filter((a) => (a.price ?? 0) <= maxPrice) : pool
+  if (eligible.length < 3 && maxPrice != null) {
+    eligible = [...pool].sort((a, b) => Math.abs((a.price ?? 0) - (target.price ?? 0)) - Math.abs((b.price ?? 0) - (target.price ?? 0))).slice(0, 12)
+  }
+
+  const ranked = [...eligible]
+    .sort((a, b) => {
+      if (b.formScore !== a.formScore) return b.formScore - a.formScore
+      return (a.price ?? 0) - (b.price ?? 0)
+    })
+    .slice(0, 3)
+
+  return {
+    target,
+    reason:
+      target.isInjured || target.isDisabled
+        ? t('mySquad.transferReasonInjured')
+        : t('mySquad.transferReasonForm'),
+    replacements: ranked,
+  }
+})
+
+const formatPriceDiff = (candidatePrice?: number | null, targetPrice?: number | null): string => {
+  if (candidatePrice == null || targetPrice == null) return ''
+  const diff = Math.round((candidatePrice - targetPrice) * 100) / 100
+  if (Math.abs(diff) < 0.05) return t('mySquad.transferPriceDiffSame')
+  if (diff < 0) return t('mySquad.transferPriceDiffCheaper', { diff: fmtPrice(Math.abs(diff)) })
+  return t('mySquad.transferPriceDiffMore', { diff: fmtPrice(diff) })
+}
+
+const cleanCalendarDateLabel = (raw?: string | null): string => {
+  if (!raw) return ''
+  return String(raw)
+    .replace(/\s+/g, ' ')
+    .replace(/\blive\b/gi, '')
+    .trim()
+}
+
+// ---- Module 5: Next 3 weekends calendar ----
+const calendarCards = computed(() => {
+  return upcomingCalendar.value.slice(0, 3).map((ev) => {
+    const firstSession = (ev.sessions || []).find((s) => s.date) || null
+    const hillSession = (ev.sessions || []).find((s) => s.hillSize || s.hillType) || null
+    const targetMs = firstSession?.date ? parseStartMs(firstSession.date, firstSession.time) : parseStartMs(ev.end_date, '16:00')
+    const isNextCompPlace =
+      nextComp.value.found &&
+      nextComp.value.place &&
+      normalizeAthName(nextComp.value.place) === normalizeAthName(ev.place)
+
+    const rawHillType = hillSession?.hillType || (isNextCompPlace ? nextComp.value.hill_type : null) || ''
+    const rawHillSize = hillSession?.hillSize || (isNextCompPlace ? nextComp.value.hill_size : null) || null
+    const hsDigits = rawHillSize ? String(rawHillSize).replace(/[^0-9]/g, '') : ''
+    const hillLabel = [rawHillType ? formatHillType(rawHillType) : '', hsDigits ? `HS${hsDigits}` : ''].filter(Boolean).join(' ')
+
+    const cd = formatCountdownParts(targetMs)
+    const countdownText =
+      ev.status === 'IN_PROGRESS'
+        ? t('mySquad.calendarInProgress')
+        : cd
+          ? cd.days > 0
+            ? `${cd.days}${t('mySquad.countdownDays')} ${cd.hours}${t('mySquad.countdownHours')}`
+            : `${cd.hours}:${cd.minutes}:${cd.seconds}`
+          : ''
+
+    const tournamentLabel =
+      ev.tournament_tag === 'TCS'
+        ? t('mySquad.tournamentTcs')
+        : ev.tournament_tag === 'RAW_AIR'
+          ? t('mySquad.tournamentRawAir')
+          : ev.tournament_tag === 'PLANICA_7'
+            ? t('mySquad.tournamentPlanica')
+            : ''
+
+    const sanitizedDateLabel = cleanCalendarDateLabel(ev.date_label) || formatShortDate(ev.end_date)
+
+    return {
+      key: `${ev.event_id || ev.place}_${ev.end_date || ''}`,
+      place: ev.place,
+      country: ev.country || '',
+      dateLabel: sanitizedDateLabel,
+      hillLabel,
+      tournamentLabel,
+      inProgress: ev.status === 'IN_PROGRESS',
+      countdownText,
+      deadlineText: firstSession?.date
+        ? `${formatShortDate(firstSession.date)}${firstSession.time ? ` · ${firstSession.time}` : ''}`
+        : sanitizedDateLabel,
+    }
+  })
+})
+
+const getStatusLabel = (status: ResolvedSquadPlayer['readinessStatus']) => {
+  switch (status) {
+    case 'injured':
+      return t('mySquad.statusInjured')
+    case 'dsq':
+      return t('mySquad.statusDsq')
+    case 'dns':
+      return t('mySquad.statusDns')
+    case 'dnq':
+      return t('mySquad.statusDnq')
+    default:
+      return t('mySquad.statusActive')
+  }
+}
+
+// ---- Data Loading ----
+const buildWeekendKey = (s: SessionListItem): string => {
+  if (s.event_id != null && String(s.event_id).trim() !== '') {
+    return String(s.event_id).trim()
+  }
+  const cleanPlace = String(s.event_place || '').trim().replace(/\s+/g, '_')
+  const cleanDate = String(s.date || '').slice(0, 10)
+  return `${cleanPlace}__${cleanDate}`
+}
+
+const groupSessionsIntoWeekends = (sessions: SessionListItem[]): WeekendGroupMeta[] => {
+  const map = new Map<string, WeekendGroupMeta>()
+  for (const s of sessions) {
+    if (s.is_cancelled) continue
+    const dStr = String(s.date || '').slice(0, 10)
+    const key = buildWeekendKey(s)
+    const existing = map.get(key)
+    const isComp = String(s.session_type || '').toUpperCase() === 'COMPETITION'
+    if (!existing) {
+      map.set(key, {
+        key,
+        place: s.event_place || '',
+        country: (s.event_country || '').toUpperCase(),
+        minDate: dStr,
+        maxDate: dStr,
+        hasCompResults: Boolean(isComp && s.has_results),
+        hasAnyResults: Boolean(s.has_results),
+        hillSize: s.hillSize,
+        hillType: s.hillType,
+      })
+    } else {
+      if (dStr && (!existing.minDate || dStr < existing.minDate)) existing.minDate = dStr
+      if (dStr && (!existing.maxDate || dStr > existing.maxDate)) existing.maxDate = dStr
+      if (isComp && s.has_results) existing.hasCompResults = true
+      if (s.has_results) existing.hasAnyResults = true
+      if (!existing.hillSize && s.hillSize) existing.hillSize = s.hillSize
+      if (!existing.hillType && s.hillType) existing.hillType = s.hillType
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => (b.maxDate || '').localeCompare(a.maxDate || ''))
+}
+
+const indexCatalog = (items: AthleteCatalogItem[]) => {
+  const byFis: Record<string, AthleteCatalogItem> = {}
+  const byName: Record<string, AthleteCatalogItem> = {}
+  for (const item of items) {
+    if (item.fis_code != null) byFis[String(item.fis_code).trim()] = item
+    if (item.full_name) byName[normalizeAthName(item.full_name)] = item
+  }
+  catalogList.value = items
+  catalogByFis.value = byFis
+  catalogByName.value = byName
+}
+
+const fetchCatalogAndPrices = async () => {
+  const collected: AthleteCatalogItem[] = []
+  try {
+    // Public catalog sorted by price descending (covers active priced WC jumpers + injuries + deltas + form)
+    const page1 = await api.post<AthleteCatalogItem[]>(
+      '/athletes/list',
+      { status: 'ACTIVE', sort_by: 'price', sort_order: -1, limit: 100, skip: 0 },
+    )
+    if (Array.isArray(page1)) {
+      collected.push(...page1)
+      if (page1.length === 100 && (page1[99]?.price ?? 0) > 0) {
+        const page2 = await api.post<AthleteCatalogItem[]>(
+          '/athletes/list',
+          { status: 'ACTIVE', sort_by: 'price', sort_order: -1, limit: 100, skip: 100 },
+        )
+        if (Array.isArray(page2)) collected.push(...page2)
+      }
+    }
+  } catch {
+    // ignore catalog fetch errors gracefully
+  }
+
+  // Also reuse /stats/athletes/with-prices when user has access (no noisy 403 otherwise)
+  if (auth.isPro.value) {
+    try {
+      const withPrices = await api.get<Array<{
+        name: string
+        fis_code: number
+        price: number
+        price_updated_at?: string | null
+        recent_ranks?: (number | string | null)[]
+        recent_form?: RecentFormEntry[]
+      }>>('/stats/athletes/with-prices', { cacheTtlMs: 60000 })
+      if (Array.isArray(withPrices)) {
+        const existingCodes = new Set(collected.map((a) => String(a.fis_code ?? '')))
+        for (const wp of withPrices) {
+          const code = String(wp.fis_code ?? '')
+          if (!existingCodes.has(code)) {
+            collected.push({
+              fis_code: wp.fis_code,
+              full_name: wp.name,
+              price: wp.price,
+              price_updated_at: wp.price_updated_at,
+              recent_ranks: wp.recent_ranks,
+              recent_form: wp.recent_form,
+            })
+            existingCodes.add(code)
+          }
+        }
+      }
+    } catch {
+      // silent fallback
+    }
+  }
+
+  indexCatalog(collected)
+}
+
+const fetchMissingSquadAthletes = async () => {
+  const namesToLookup: string[] = []
+  if (isViewingEsm.value && esmStatus.value?.my_team) {
+    const team = esmStatus.value.my_team
+    for (const p of [...(team.starters || []), ...(team.bench || []), ...(team.all_players || [])]) {
+      const cat = lookupCatalogAthlete(p.fis_code, [p.fis_name, p.esm_fullname])
+      if (!cat && (p.fis_name || p.esm_fullname)) {
+        namesToLookup.push(p.fis_name || p.esm_fullname || '')
+      }
+    }
+  } else if (activeSavedSquad.value) {
+    for (const nm of activeSavedSquad.value.athletes) {
+      if (!lookupCatalogAthlete(null, [nm])) namesToLookup.push(nm)
+    }
+  }
+  const uniqueNames = Array.from(new Set(namesToLookup.filter(Boolean))).slice(0, 8)
+  if (uniqueNames.length === 0) return
+
+  const extras: AthleteCatalogItem[] = []
+  await Promise.allSettled(
+    uniqueNames.map(async (nm) => {
+      const found = await api.post<AthleteCatalogItem[]>('/athletes/list', {
+        search_name: nm.split(' ').slice(0, 2).join(' '),
+        status: '',
+        limit: 5,
+        skip: 0,
+      })
+      if (Array.isArray(found) && found.length > 0) {
+        const exact = found.find((a) => normalizeAthName(a.full_name) === normalizeAthName(nm)) || found[0]
+        if (exact) extras.push(exact)
+      }
+    }),
+  )
+  if (extras.length > 0) {
+    indexCatalog([...catalogList.value, ...extras])
+  }
+}
+
+const fetchHillStatsForSquad = async () => {
+  if (!upcomingHillType.value) return
+  const codes = Array.from(
+    new Set(
+      allEight.value
+        .map((p) => p.fis_code)
+        .filter((c): c is number | string => c != null && String(c).trim() !== '')
+        .map((c) => String(c)),
+    ),
+  )
+  const missing = codes.filter((c) => !athleteHillStats.value[c])
+  if (missing.length === 0) return
+
+  const results = await Promise.allSettled(
+    missing.map(async (code) => {
+      const res = await api.get<any>(`/athletes/${encodeURIComponent(code)}/stats`, { cacheTtlMs: 300000 })
+      const byHill: Record<string, { starts: number; avgPoints: number | null; bestRank: number | null }> = {}
+      const hillData = res?.hill_type_breakdown || {}
+      for (const hKey of ['FLYING', 'LARGE', 'NORMAL']) {
+        const h = hillData[hKey]
+        if (h) {
+          byHill[hKey] = {
+            starts: Number(h.starts) || 0,
+            avgPoints: h.avg_points != null ? Number(h.avg_points) : null,
+            bestRank: h.best_rank != null ? Number(h.best_rank) : null,
+          }
+        }
+      }
+      return { code, byHill }
+    }),
+  )
+  const next = { ...athleteHillStats.value }
+  for (const r of results) {
+    if (r.status === 'fulfilled') {
+      next[r.value.code] = r.value.byHill
+    }
+  }
+  athleteHillStats.value = next
+}
+
+const fetchSquadHistory = async () => {
+  const starters = resolvedStarters.value
+  const bench = resolvedBench.value
+  if (starters.length === 0 && bench.length === 0) {
+    historyPoints.value = []
+    return
+  }
+  const completed = seasonWeekends.value.filter((w) => w.hasCompResults).slice(0, 10).reverse()
+  if (completed.length === 0) {
+    historyPoints.value = []
+    return
+  }
+
+  isLoadingHistory.value = true
+  try {
+    const collected: SquadHistoryPoint[] = []
+    // Fetch in small parallel batches of 4
+    for (let i = 0; i < completed.length; i += 4) {
+      const batch = completed.slice(i, i + 4)
+      const responses = await Promise.allSettled(
+        batch.map((wk) =>
+          api.get<WeekendSummaryPayload>(
+            `/stats/weekend/${encodeURIComponent(wk.key)}/summary?category=WC`,
+            { cacheTtlMs: 300000 },
+          ),
+        ),
+      )
+      responses.forEach((resp, idx) => {
+        const wk = batch[idx]
+        if (!wk || resp.status !== 'fulfilled' || !resp.value?.athletes) return
+        const rows = resp.value.athletes
+        const sPts = starters.reduce((acc, p) => {
+          const row = findWeekendRow(rows, p.fis_code, [p.name])
+          return acc + (Number(row?.weekend_wc_points) || 0)
+        }, 0)
+        const bPts = bench.reduce((acc, p) => {
+          const row = findWeekendRow(rows, p.fis_code, [p.name])
+          return acc + (Number(row?.weekend_wc_points) || 0)
+        }, 0)
+        const roundedS = Math.round(sPts * 10) / 10
+        const roundedB = Math.round(bPts * 10) / 10
+        collected.push({
+          key: wk.key,
+          place: resp.value.place || wk.place,
+          label: resp.value.date_range?.label || wk.maxDate,
+          date: wk.maxDate || wk.minDate,
+          startersPts: roundedS,
+          benchPts: roundedB,
+          allPts: Math.round((roundedS + roundedB) * 10) / 10,
+        })
+      })
+    }
+    historyPoints.value = collected
+  } finally {
+    isLoadingHistory.value = false
+  }
+}
+
+const loadAllData = async () => {
+  isLoading.value = true
+  loadError.value = ''
+  loadPackagesFromStorage()
+
+  try {
+    const [, , dashRes, liveStatusRes, sessionsRes, calRes] = await Promise.allSettled([
+      fetchEsmStatus(),
+      fetchCatalogAndPrices(),
+      api.get<any>('/stats/dashboard', { cacheTtlMs: 60000 }),
+      api.get<any>('/stats/live-status'),
+      api.post<SessionListItem[]>('/stats/sessions', {
+        category: 'WC',
+        season: currentSeason,
+        limit: 80,
+        skip: 0,
+      }),
+      api.get<{ events?: CalendarEvent[] }>(`/stats/calendar?season=${encodeURIComponent(currentSeason)}&category=WC`, {
+        cacheTtlMs: 300000,
+      }),
+    ])
+
+    // Default squad source: ESM if connected, else first saved squad
+    if (hasEsmMyTeam.value) {
+      selectedSquadSource.value = 'esm'
+    } else if (customSquads.value.length > 0) {
+      selectedSquadSource.value = customSquads.value[0]!.id
+    }
+
+    if (dashRes.status === 'fulfilled' && dashRes.value?.next_competition) {
+      nextComp.value = dashRes.value.next_competition
+    }
+
+    if (liveStatusRes.status === 'fulfilled' && liveStatusRes.value) {
+      liveStatus.value = {
+        enabled: Boolean(liveStatusRes.value.enabled),
+        state: liveStatusRes.value.state || 'IDLE',
+        pulse_level: liveStatusRes.value.pulse_level || 'none',
+      }
+      if (liveStatus.value.enabled && (liveStatus.value.state === 'LIVE' || liveStatus.value.state === 'STARTING_SOON')) {
+        try {
+          liveSnapshot.value = await api.get<LiveSnapshot>('/stats/live-results')
+        } catch {
+          liveSnapshot.value = null
+        }
+      }
+    }
+
+    if (sessionsRes.status === 'fulfilled' && Array.isArray(sessionsRes.value)) {
+      const grouped = groupSessionsIntoWeekends(sessionsRes.value)
+      seasonWeekends.value = grouped
+      const latestWithResults = grouped.find((w) => w.hasCompResults) || grouped.find((w) => w.hasAnyResults)
+      if (latestWithResults) {
+        try {
+          weekendSummary.value = await api.get<WeekendSummaryPayload>(
+            `/stats/weekend/${encodeURIComponent(latestWithResults.key)}/summary?category=WC`,
+            { cacheTtlMs: 60000 },
+          )
+        } catch {
+          weekendSummary.value = null
+        }
+      }
+    }
+
+    if (calRes.status === 'fulfilled' && Array.isArray(calRes.value?.events)) {
+      const todayIso = new Date().toISOString().slice(0, 10)
+      upcomingCalendar.value = calRes.value.events.filter((ev) => {
+        if (ev.status === 'CANCELLED' || ev.status === 'COMPLETED') return false
+        if (ev.end_date && ev.end_date < todayIso) return false
+        return true
+      })
+    }
+
+    await fetchMissingSquadAthletes()
+  } catch {
+    loadError.value = t('mySquad.errorLoad')
+  } finally {
+    isLoading.value = false
+  }
+
+  // Secondary non-blocking enrichment (history chart & hill profile)
+  if (hasAnySquad.value) {
+    fetchSquadHistory()
+    fetchHillStatsForSquad()
+  }
+}
+
+const handleSyncEsm = async () => {
+  await syncEsmInline()
+  if (hasEsmMyTeam.value) {
+    selectedSquadSource.value = 'esm'
+  }
+  await fetchMissingSquadAthletes()
+  await fetchSquadHistory()
+}
+
+watch(selectedSquadSource, async () => {
+  if (!isLoading.value) {
+    await fetchMissingSquadAthletes()
+    await fetchSquadHistory()
+    await fetchHillStatsForSquad()
+  }
+})
+
+onMounted(() => {
+  loadAllData()
+  clockTimer = setInterval(() => {
+    nowMs.value = Date.now()
+  }, 1000)
+})
+
+onUnmounted(() => {
+  if (clockTimer) clearInterval(clockTimer)
+  cleanupPackages()
+})
+</script>
+
+<template>
+  <section class="my-squad-page">
+    <div v-if="isLoading" class="squad-loading-box">
+      <SkiLoader :label="t('mySquad.loading')" />
+    </div>
+
+    <template v-else>
+      <!-- ERROR BANNER -->
+      <div v-if="loadError" class="inline-alert alert-warning">
+        <AppIcon name="info" :size="16" />
+        <span>{{ loadError }}</span>
+      </div>
+
+      <!-- NOT CONNECTED TO ESM BANNER (shown above squad view when user previews a saved squad) -->
+      <div v-if="!hasEsmMyTeam && hasAnySquad" class="connect-esm-banner">
+        <div class="connect-banner-copy">
+          <div class="connect-banner-title">
+            <AppIcon name="users" :size="18" />
+            <span>{{ t('mySquad.connectBannerTitle') }}</span>
+          </div>
+          <p>{{ t('mySquad.connectBannerDesc') }}</p>
+        </div>
+        <div class="connect-banner-actions">
+          <RouterLink to="/profile" class="btn-connect-primary">
+            <AppIcon name="external-link" :size="15" />
+            <span>{{ t('mySquad.connectEsmBtn') }}</span>
+          </RouterLink>
+          <div v-if="customSquads.length > 0" class="squad-switcher-inline">
+            <label for="squad-select-banner">{{ t('mySquad.squadSelectorLabel') }}:</label>
+            <select id="squad-select-banner" v-model="selectedSquadSource" class="squad-select">
+              <option v-for="sq in customSquads" :key="sq.id" :value="sq.id">
+                {{ sq.name }} ({{ sq.athletes.length }})
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- EMPTY STATE: NEITHER ESM NOR SAVED SQUAD -->
+      <div v-if="!hasAnySquad" class="empty-squad-card">
+        <div class="empty-icon-wrap" aria-hidden="true">
+          <AppIcon name="users" :size="28" />
+        </div>
+        <h1>{{ t('mySquad.emptySavedTitle') }}</h1>
+        <p>{{ t('mySquad.emptySavedDesc') }}</p>
+        <div class="empty-actions">
+          <RouterLink to="/profile" class="btn-action-primary">
+            <AppIcon name="users" :size="16" />
+            <span>{{ t('mySquad.connectEsmBtn') }}</span>
+          </RouterLink>
+          <RouterLink to="/sessions" class="btn-action-secondary">
+            <AppIcon name="calendar" :size="16" />
+            <span>{{ t('mySquad.goToSessions') }}</span>
+          </RouterLink>
+          <RouterLink to="/stats" class="btn-action-secondary">
+            <AppIcon name="bar-chart" :size="16" />
+            <span>{{ t('mySquad.goToStats') }}</span>
+          </RouterLink>
+        </div>
+      </div>
+
+      <!-- MAIN COMMAND CENTER -->
+      <template v-else>
+        <!-- 1. DARK HERO: „TWÓJ WEEKEND” -->
+        <header class="squad-hero">
+          <div class="hero-top-row">
+            <div class="hero-eyebrow-wrap">
+              <span class="hero-eyebrow">
+                {{ isLiveSessionActive ? t('mySquad.eyebrowLive') : t('mySquad.eyebrow') }}
+              </span>
+              <span class="hero-source-pill">
+                {{ isViewingEsm ? t('mySquad.esmBadge') : t('mySquad.savedSquadBadge') }}
+              </span>
+              <span v-if="isLiveSessionActive" class="hero-live-pill">
+                <span class="live-dot" aria-hidden="true"></span>
+                LIVE
+              </span>
+            </div>
+
+            <div class="hero-top-controls">
+              <!-- Squad selector if user has both ESM and custom saved squads (or multiple saved) -->
+              <select
+                v-if="(hasEsmMyTeam && customSquads.length > 0) || (!hasEsmMyTeam && customSquads.length > 1)"
+                v-model="selectedSquadSource"
+                class="hero-squad-select"
+                :aria-label="t('mySquad.squadSelectorLabel')"
+              >
+                <option v-if="hasEsmMyTeam" value="esm">
+                  {{ esmStatus?.my_team?.team_name || t('mySquad.defaultTeamName') }} (ESM)
+                </option>
+                <option v-for="sq in customSquads" :key="sq.id" :value="sq.id">
+                  {{ sq.name }}
+                </option>
+              </select>
+
+              <button
+                v-if="hasEsmMyTeam"
+                type="button"
+                class="hero-sync-btn"
+                :disabled="isSyncingEsmInline"
+                @click="handleSyncEsm"
+              >
+                <AppIcon name="refresh" :size="14" :class="{ spinning: isSyncingEsmInline }" />
+                <span>{{ isSyncingEsmInline ? t('mySquad.syncingEsm') : t('mySquad.syncEsm') }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="hero-main-grid">
+            <div class="hero-identity">
+              <h1 class="hero-team-title">{{ activeSquadTitle }}</h1>
+              <div class="hero-meta-line">
+                <span v-if="weekendSummary?.place" class="hero-meta-chip">
+                  <CountryFlag v-if="weekendSummary.country" :code="weekendSummary.country" size="xs" />
+                  {{ t('mySquad.kpiWeekendLabel', { place: weekendSummary.place }) }}
+                </span>
+                <span v-if="isLiveSessionActive && liveSessionLabel" class="hero-meta-chip chip-live">
+                  {{ liveSessionLabel }}
+                </span>
+                <span v-if="isViewingEsm && esmStatus?.last_synced_at" class="hero-synced-text">
+                  {{ t('mySquad.lastSynced', { time: formatSyncedTime(esmStatus.last_synced_at) }) }}
+                </span>
+              </div>
+              <p v-if="esmActionMessage" class="hero-sync-msg">{{ esmActionMessage }}</p>
+            </div>
+
+            <!-- Countdown box -->
+            <div v-if="nextTargetInfo && nextTargetInfo.countdown" class="hero-countdown-box">
+              <div class="cd-top">
+                <span class="cd-label">
+                  {{ t('mySquad.countdownLabel') }} ·
+                  {{ nextTargetInfo.kind === 'qual' ? t('mySquad.countdownQual') : t('mySquad.countdownComp') }}
+                </span>
+                <span class="cd-place">
+                  <CountryFlag v-if="nextTargetInfo.country" :code="nextTargetInfo.country" size="xs" />
+                  {{ nextTargetInfo.place }}
+                </span>
+              </div>
+              <div class="cd-digits tabular-nums">
+                <span v-if="nextTargetInfo.countdown.days > 0" class="cd-unit">
+                  <strong>{{ nextTargetInfo.countdown.days }}</strong>{{ t('mySquad.countdownDays') }}
+                </span>
+                <span class="cd-unit">
+                  <strong>{{ nextTargetInfo.countdown.hours }}</strong>{{ t('mySquad.countdownHours') }}
+                </span>
+                <span class="cd-unit">
+                  <strong>{{ nextTargetInfo.countdown.minutes }}</strong>{{ t('mySquad.countdownMinutes') }}
+                </span>
+                <span class="cd-unit">
+                  <strong>{{ nextTargetInfo.countdown.seconds }}</strong>{{ t('mySquad.countdownSeconds') }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI Strip -->
+          <div class="hero-kpi-grid">
+            <div class="hero-kpi-card">
+              <span class="hk-eyebrow">{{ t('mySquad.kpiSquadValue') }}</span>
+              <div class="hk-value-row">
+                <strong class="hk-num tabular-nums">{{ fmtPrice(totalSquadValue) }}</strong>
+                <span
+                  v-if="totalSquadDelta != null && totalSquadDelta !== 0"
+                  class="hero-delta-pill tabular-nums"
+                  :class="totalSquadDelta > 0 ? 'hd-up' : 'hd-down'"
+                  :title="t('mySquad.kpiDeltaHint')"
+                >
+                  {{ fmtDelta(totalSquadDelta) }}
+                </span>
+              </div>
+            </div>
+
+            <div class="hero-kpi-card hk-highlight">
+              <span class="hk-eyebrow">
+                {{ isLiveSessionActive ? t('mySquad.kpiLivePts') : t('mySquad.kpiStartersPts') }}
+              </span>
+              <div class="hk-value-row">
+                <strong class="hk-num tabular-nums">{{ fmtPts(startersPointsSum) }}</strong>
+                <span class="hk-unit">{{ t('common.ptsWc') }}</span>
+              </div>
+            </div>
+
+            <div class="hero-kpi-card">
+              <span class="hk-eyebrow">{{ t('mySquad.kpiBenchPts') }}</span>
+              <div class="hk-value-row">
+                <strong class="hk-num tabular-nums">{{ fmtPts(benchPointsSum) }}</strong>
+                <span class="hk-unit">{{ t('common.ptsWc') }}</span>
+              </div>
+            </div>
+
+            <div v-if="esmSeasonTotalPts != null" class="hero-kpi-card">
+              <span class="hk-eyebrow">{{ t('mySquad.kpiSeasonPts') }}</span>
+              <div class="hk-value-row">
+                <strong class="hk-num tabular-nums">{{ fmtPts(esmSeasonTotalPts) }}</strong>
+                <span class="hk-unit">{{ t('common.pts') }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hero quick actions -->
+          <div class="hero-actions">
+            <RouterLink
+              v-if="liveStatus.enabled"
+              to="/live"
+              class="hero-cta hero-cta-live"
+            >
+              <AppIcon name="radio" :size="15" />
+              <span>{{ t('mySquad.ctaWatchLive') }}</span>
+            </RouterLink>
+            <RouterLink
+              v-if="weekendSummary?.event_key"
+              :to="`/sessions/weekend/${encodeURIComponent(weekendSummary.event_key)}`"
+              class="hero-cta hero-cta-primary"
+            >
+              <AppIcon name="table" :size="15" />
+              <span>{{ t('mySquad.ctaWeekendTable') }}</span>
+            </RouterLink>
+            <RouterLink to="/stats" class="hero-cta hero-cta-ghost">
+              <AppIcon name="bar-chart" :size="15" />
+              <span>{{ t('mySquad.ctaCompare') }}</span>
+            </RouterLink>
+          </div>
+        </header>
+
+        <!-- 2. SECTION: „TWOJA ÓSEMKA” (STARTERS 4 vs BENCH 4) -->
+        <section class="squad-section-card">
+          <div class="section-head">
+            <div>
+              <h2>{{ t('mySquad.rosterTitle') }}</h2>
+              <p class="section-sub">{{ t('mySquad.rosterSub') }}</p>
+            </div>
+          </div>
+
+          <!-- Pitch-style Starters block -->
+          <div class="roster-block starters-block">
+            <div class="roster-block-head">
+              <span class="rb-title">
+                <span class="rb-dot dot-starter" aria-hidden="true"></span>
+                {{ t('mySquad.startersTitle') }}
+              </span>
+              <span class="rb-sum tabular-nums">
+                {{ fmtPts(startersPointsSum) }} {{ t('common.ptsWc') }}
+              </span>
+            </div>
+
+            <div class="players-grid">
+              <article
+                v-for="player in resolvedStarters"
+                :key="`s-${player.slotIndex}-${player.name}`"
+                class="player-card starter-card"
+                :class="{ 'card-injured': player.readinessStatus === 'injured' }"
+              >
+                <div class="pc-top">
+                  <div class="pc-identity">
+                    <CountryFlag v-if="player.country" :code="player.country" size="sm" />
+                    <RouterLink
+                      v-if="player.fis_code != null"
+                      :to="`/athletes/${player.fis_code}`"
+                      class="pc-name-link"
+                    >
+                      {{ player.name }}
+                    </RouterLink>
+                    <span v-else class="pc-name-text">{{ player.name }}</span>
+                    <span v-if="player.isCaptain" class="captain-badge" :title="t('mySquad.captainTitle')">
+                      {{ t('mySquad.captainShort') }}
+                    </span>
+                  </div>
+                  <div class="pc-pts-box">
+                    <span class="pc-pts-label">
+                      {{ isLiveSessionActive && player.livePts != null ? t('mySquad.colLivePts') : t('mySquad.colWeekendPts') }}
+                    </span>
+                    <strong class="pc-pts-val tabular-nums">{{ fmtPts(player.displayPts) }}</strong>
+                  </div>
+                </div>
+
+                <div class="pc-meta-row">
+                  <span class="status-pill" :class="`st-${player.readinessStatus}`">
+                    {{ getStatusLabel(player.readinessStatus) }}
+                  </span>
+                  <span
+                    v-if="player.badge === 'hot'"
+                    class="signal-badge badge-hot"
+                    :title="t('mySquad.badgeHotTitle')"
+                  >
+                    {{ t('mySquad.badgeHot') }}
+                  </span>
+                  <span
+                    v-else-if="player.badge === 'value'"
+                    class="signal-badge badge-value"
+                    :title="t('mySquad.badgeValueTitle')"
+                  >
+                    {{ t('mySquad.badgeValue') }}
+                  </span>
+                </div>
+
+                <div class="pc-bottom">
+                  <div class="pc-price-col">
+                    <span class="pc-mini-label">{{ t('mySquad.colPrice') }}</span>
+                    <div class="pc-price-line tabular-nums">
+                      <span class="pc-price-val">{{ fmtPrice(player.price) }}</span>
+                      <span
+                        v-if="player.priceDelta != null && player.priceDelta !== 0"
+                        class="pc-delta"
+                        :class="player.priceDelta > 0 ? 'delta-up' : 'delta-down'"
+                      >
+                        {{ fmtDelta(player.priceDelta) }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="pc-form-col">
+                    <span class="pc-mini-label">{{ t('mySquad.colForm5') }}</span>
+                    <FormStrip
+                      v-if="buildFormStripItems(player.recentForm, player.recentRanks).length > 0"
+                      :items="buildFormStripItems(player.recentForm, player.recentRanks)"
+                      :max="5"
+                    />
+                    <span v-else class="pc-no-form">–</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Bench block -->
+          <div v-if="resolvedBench.length > 0" class="roster-block bench-block">
+            <div class="roster-block-head">
+              <span class="rb-title">
+                <span class="rb-dot dot-bench" aria-hidden="true"></span>
+                {{ t('mySquad.benchTitle') }}
+              </span>
+              <span class="rb-sum tabular-nums">
+                {{ fmtPts(benchPointsSum) }} {{ t('common.ptsWc') }}
+              </span>
+            </div>
+
+            <div class="players-grid">
+              <article
+                v-for="player in resolvedBench"
+                :key="`b-${player.slotIndex}-${player.name}`"
+                class="player-card bench-card"
+                :class="{ 'card-injured': player.readinessStatus === 'injured' }"
+              >
+                <div class="pc-top">
+                  <div class="pc-identity">
+                    <CountryFlag v-if="player.country" :code="player.country" size="sm" />
+                    <RouterLink
+                      v-if="player.fis_code != null"
+                      :to="`/athletes/${player.fis_code}`"
+                      class="pc-name-link"
+                    >
+                      {{ player.name }}
+                    </RouterLink>
+                    <span v-else class="pc-name-text">{{ player.name }}</span>
+                  </div>
+                  <div class="pc-pts-box">
+                    <span class="pc-pts-label">
+                      {{ isLiveSessionActive && player.livePts != null ? t('mySquad.colLivePts') : t('mySquad.colWeekendPts') }}
+                    </span>
+                    <strong class="pc-pts-val tabular-nums">{{ fmtPts(player.displayPts) }}</strong>
+                  </div>
+                </div>
+
+                <div class="pc-meta-row">
+                  <span class="status-pill" :class="`st-${player.readinessStatus}`">
+                    {{ getStatusLabel(player.readinessStatus) }}
+                  </span>
+                  <span
+                    v-if="player.badge === 'hot'"
+                    class="signal-badge badge-hot"
+                    :title="t('mySquad.badgeHotTitle')"
+                  >
+                    {{ t('mySquad.badgeHot') }}
+                  </span>
+                  <span
+                    v-else-if="player.badge === 'value'"
+                    class="signal-badge badge-value"
+                    :title="t('mySquad.badgeValueTitle')"
+                  >
+                    {{ t('mySquad.badgeValue') }}
+                  </span>
+                </div>
+
+                <div class="pc-bottom">
+                  <div class="pc-price-col">
+                    <span class="pc-mini-label">{{ t('mySquad.colPrice') }}</span>
+                    <div class="pc-price-line tabular-nums">
+                      <span class="pc-price-val">{{ fmtPrice(player.price) }}</span>
+                      <span
+                        v-if="player.priceDelta != null && player.priceDelta !== 0"
+                        class="pc-delta"
+                        :class="player.priceDelta > 0 ? 'delta-up' : 'delta-down'"
+                      >
+                        {{ fmtDelta(player.priceDelta) }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="pc-form-col">
+                    <span class="pc-mini-label">{{ t('mySquad.colForm5') }}</span>
+                    <FormStrip
+                      v-if="buildFormStripItems(player.recentForm, player.recentRanks).length > 0"
+                      :items="buildFormStripItems(player.recentForm, player.recentRanks)"
+                      :max="5"
+                    />
+                    <span v-else class="pc-no-form">–</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. ANALYTICS MODULES (FPL-STYLE, COLLAPSIBLE ON MOBILE) -->
+        <div class="modules-grid">
+          <!-- A. Sugerowana optymalna 4-ka -->
+          <section v-if="optimalRecommendation" class="module-card">
+            <button type="button" class="module-header-btn" @click="toggleModule('optimal')">
+              <div class="mh-copy">
+                <h3>{{ t('mySquad.optimalTitle') }}</h3>
+                <p>
+                  {{
+                    t('mySquad.optimalSub', {
+                      hillNote: upcomingHillLabel
+                        ? t('mySquad.optimalHillNote', { hill: upcomingHillLabel })
+                        : '',
+                    })
+                  }}
+                </p>
+              </div>
+              <span class="module-chevron" :class="{ open: openModules.optimal }">▾</span>
+            </button>
+
+            <div v-show="openModules.optimal" class="module-body">
+              <div v-if="optimalRecommendation.isOptimal" class="optimal-verdict verdict-good">
+                <AppIcon name="sparkles" :size="18" />
+                <div>
+                  <strong>{{ t('mySquad.optimalOkTitle') }}</strong>
+                  <p>{{ t('mySquad.optimalOkDesc') }}</p>
+                </div>
+              </div>
+              <div v-else class="optimal-verdict verdict-swap">
+                <AppIcon name="refresh" :size="18" />
+                <div>
+                  <strong>{{ t('mySquad.optimalSwapTitle') }}</strong>
+                  <ul class="swap-list">
+                    <li v-for="(sw, idx) in optimalRecommendation.swaps" :key="idx">
+                      <span class="swap-action">
+                        {{ t('mySquad.optimalSwapAction', { inName: sw.inPlayer.name, outName: sw.outPlayer.name }) }}
+                      </span>
+                      <span class="swap-reason">— {{ sw.reason }}</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="optimal-list">
+                <div
+                  v-for="(p, idx) in optimalRecommendation.bestFour"
+                  :key="`opt-${p.name}`"
+                  class="optimal-row"
+                >
+                  <span class="opt-rank tabular-nums">{{ idx + 1 }}</span>
+                  <CountryFlag v-if="p.country" :code="p.country" size="xs" />
+                  <RouterLink v-if="p.fis_code != null" :to="`/athletes/${p.fis_code}`" class="opt-name">
+                    {{ p.name }}
+                  </RouterLink>
+                  <span v-else class="opt-name">{{ p.name }}</span>
+                  <span v-if="!p.isStarter" class="opt-from-bench">↑ {{ t('mySquad.benchTitle') }}</span>
+                  <span class="opt-score tabular-nums">
+                    {{ t('mySquad.optimalScoreLabel') }}: <strong>{{ p.optimalScore > -50 ? p.optimalScore.toFixed(1) : '–' }}</strong>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- B. Podpowiedzi transferowe (Top 3 zamienniki) -->
+          <section class="module-card">
+            <button type="button" class="module-header-btn" @click="toggleModule('transfers')">
+              <div class="mh-copy">
+                <h3>{{ t('mySquad.transferTitle') }}</h3>
+                <p>{{ t('mySquad.transferSub') }}</p>
+              </div>
+              <span class="module-chevron" :class="{ open: openModules.transfers }">▾</span>
+            </button>
+
+            <div v-show="openModules.transfers" class="module-body">
+              <template v-if="transferSuggestions && transferSuggestions.replacements.length > 0">
+                <div class="transfer-target-box">
+                  <span class="tt-eyebrow">{{ t('mySquad.transferTargetLabel') }}</span>
+                  <div class="tt-player">
+                    <CountryFlag v-if="transferSuggestions.target.country" :code="transferSuggestions.target.country" size="xs" />
+                    <strong>{{ transferSuggestions.target.name }}</strong>
+                    <span class="tt-price tabular-nums">{{ fmtPrice(transferSuggestions.target.price) }}</span>
+                    <span class="tt-reason" :class="{ injured: transferSuggestions.target.isInjured || transferSuggestions.target.isDisabled }">
+                      {{ transferSuggestions.reason }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="replacements-list">
+                  <div
+                    v-for="cand in transferSuggestions.replacements"
+                    :key="`rep-${cand.fis_code ?? cand.full_name}`"
+                    class="replacement-row"
+                  >
+                    <div class="rep-main">
+                      <CountryFlag v-if="cand.country_code" :code="cand.country_code" size="xs" />
+                      <RouterLink v-if="cand.fis_code != null" :to="`/athletes/${cand.fis_code}`" class="rep-name">
+                        {{ cand.full_name }}
+                      </RouterLink>
+                      <span v-else class="rep-name">{{ cand.full_name }}</span>
+                      <span v-if="cand.hot" class="signal-badge badge-hot">{{ t('mySquad.badgeHot') }}</span>
+                    </div>
+                    <div class="rep-meta">
+                      <span class="rep-price tabular-nums">
+                        <strong>{{ fmtPrice(cand.price) }}</strong>
+                        <span class="rep-diff">{{ formatPriceDiff(cand.price, transferSuggestions.target.price) }}</span>
+                      </span>
+                      <FormStrip
+                        v-if="buildFormStripItems(cand.recent_form, cand.recent_ranks).length > 0"
+                        :items="buildFormStripItems(cand.recent_form, cand.recent_ranks)"
+                        :max="5"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <RouterLink to="/stats" class="module-footer-link">
+                  <AppIcon name="bar-chart" :size="14" />
+                  <span>{{ t('mySquad.transferCompareLink') }}</span>
+                  <AppIcon name="chevron-right" :size="14" />
+                </RouterLink>
+              </template>
+              <p v-else class="module-empty">{{ t('mySquad.transferNoData') }}</p>
+            </div>
+          </section>
+
+          <!-- C. Porównanie ze znajomymi / ligą ESM -->
+          <section v-if="friendsComparisonRows.length > 0" class="module-card module-span-2">
+            <button type="button" class="module-header-btn" @click="toggleModule('friends')">
+              <div class="mh-copy">
+                <h3>{{ t('mySquad.friendsTitle') }}</h3>
+                <p>
+                  {{
+                    t('mySquad.friendsSub', {
+                      label: isLiveSessionActive && liveSessionLabel ? liveSessionLabel : weekendSummary?.place || 'WC',
+                    })
+                  }}
+                </p>
+              </div>
+              <span class="module-chevron" :class="{ open: openModules.friends }">▾</span>
+            </button>
+
+            <div v-show="openModules.friends" class="module-body">
+              <div class="table-responsive">
+                <table class="friends-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>{{ t('mySquad.friendsColPlayer') }}</th>
+                      <th class="num-col">{{ t('mySquad.friendsColStarters') }}</th>
+                      <th class="num-col">{{ t('mySquad.friendsColBench') }}</th>
+                      <th class="num-col">{{ t('mySquad.friendsColTotal8') }}</th>
+                      <th class="num-col">{{ t('mySquad.friendsColValue') }}</th>
+                      <th class="num-col">{{ t('mySquad.friendsColSeason') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="(row, idx) in friendsComparisonRows"
+                      :key="row.id"
+                      :class="{ 'row-me': row.isMe }"
+                    >
+                      <td class="tabular-nums">{{ idx + 1 }}</td>
+                      <td class="fr-name-cell">
+                        <strong>{{ row.name }}</strong>
+                        <span v-if="row.isMe" class="me-tag">{{ t('mySquad.friendsMeTag') }}</span>
+                      </td>
+                      <td class="num-col tabular-nums"><strong>{{ fmtPts(row.startersPts) }}</strong></td>
+                      <td class="num-col tabular-nums text-muted">{{ fmtPts(row.benchPts) }}</td>
+                      <td class="num-col tabular-nums">{{ fmtPts(row.total8Pts) }}</td>
+                      <td class="num-col tabular-nums">{{ fmtPrice(row.value) }}</td>
+                      <td class="num-col tabular-nums">{{ row.seasonPts != null ? fmtPts(row.seasonPts) : '–' }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- D. Historia mojego składu kolejka po kolejce (SVG) -->
+          <section class="module-card module-span-2">
+            <button type="button" class="module-header-btn" @click="toggleModule('history')">
+              <div class="mh-copy">
+                <h3>{{ t('mySquad.historyTitle') }}</h3>
+                <p>{{ t('mySquad.historySub') }}</p>
+              </div>
+              <span class="module-chevron" :class="{ open: openModules.history }">▾</span>
+            </button>
+
+            <div v-show="openModules.history" class="module-body">
+              <div v-if="isLoadingHistory" class="history-loading">
+                <SkiLoader :label="t('common.loading')" />
+              </div>
+              <template v-else-if="historyPoints.length > 0">
+                <SquadHistoryChart :points="historyPoints" />
+                <p class="history-disclaimer">
+                  <AppIcon name="info" :size="14" />
+                  <span>{{ t('mySquad.historyDisclaimer') }}</span>
+                </p>
+              </template>
+              <p v-else class="module-empty">{{ t('mySquad.historyNoData') }}</p>
+            </div>
+          </section>
+
+          <!-- E. Kalendarz najbliższych 3 weekendów -->
+          <section class="module-card module-span-2">
+            <button type="button" class="module-header-btn" @click="toggleModule('calendar')">
+              <div class="mh-copy">
+                <h3>{{ t('mySquad.calendarTitle') }}</h3>
+                <p>{{ t('mySquad.calendarSub') }}</p>
+              </div>
+              <span class="module-chevron" :class="{ open: openModules.calendar }">▾</span>
+            </button>
+
+            <div v-show="openModules.calendar" class="module-body">
+              <div v-if="calendarCards.length > 0" class="calendar-grid">
+                <article v-for="ev in calendarCards" :key="ev.key" class="cal-card">
+                  <div class="cal-top">
+                    <div class="cal-place">
+                      <CountryFlag v-if="ev.country" :code="ev.country" size="sm" />
+                      <strong>{{ ev.place }}</strong>
+                    </div>
+                    <span v-if="ev.tournamentLabel" class="cal-tournament-pill">
+                      {{ ev.tournamentLabel }}
+                    </span>
+                  </div>
+                  <div class="cal-details">
+                    <span class="cal-date">{{ ev.dateLabel }}</span>
+                    <span v-if="ev.hillLabel" class="cal-hill">{{ ev.hillLabel }}</span>
+                  </div>
+                  <div class="cal-bottom">
+                    <span class="cal-deadline">
+                      <AppIcon name="clock" :size="13" />
+                      {{ t('mySquad.calendarDeadline') }}: {{ ev.deadlineText }}
+                    </span>
+                    <span
+                      v-if="ev.countdownText"
+                      class="cal-countdown tabular-nums"
+                      :class="{ 'is-live': ev.inProgress }"
+                    >
+                      {{ ev.countdownText }}
+                    </span>
+                  </div>
+                </article>
+              </div>
+              <p v-else class="module-empty">{{ t('mySquad.calendarNoUpcoming') }}</p>
+
+              <RouterLink to="/sessions" class="module-footer-link">
+                <AppIcon name="calendar" :size="14" />
+                <span>{{ t('mySquad.calendarFullBtn') }}</span>
+                <AppIcon name="chevron-right" :size="14" />
+              </RouterLink>
+            </div>
+          </section>
+        </div>
+      </template>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.my-squad-page {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 18px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.squad-loading-box {
+  padding: 60px 16px;
+  display: flex;
+  justify-content: center;
+}
+
+.inline-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.alert-warning {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+}
+
+/* --- CONNECT BANNER (no ESM linked) --- */
+.connect-esm-banner {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-primary);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-sm);
+}
+
+.connect-banner-copy {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.connect-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: 4px;
+}
+
+.connect-banner-title :deep(.app-icon) {
+  color: var(--color-primary);
+}
+
+.connect-banner-copy p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+.connect-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-connect-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-primary);
+  color: #ffffff;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  transition: background-color 0.16s ease;
+}
+
+.btn-connect-primary:hover {
+  background: var(--color-primary-hover);
+}
+
+.squad-switcher-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.squad-select {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* --- EMPTY STATE --- */
+.empty-squad-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 40px 24px;
+  text-align: center;
+  max-width: 560px;
+  margin: 12px auto;
+  box-shadow: var(--shadow-sm);
+}
+
+.empty-icon-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  margin: 0 auto 14px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-squad-card h1 {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+}
+
+.empty-squad-card p {
+  margin: 0 0 22px;
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+}
+
+.empty-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-action-primary,
+.btn-action-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.btn-action-primary {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.btn-action-secondary {
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+}
+
+/* --- HERO: ALPINE TELEMETRY --- */
+.squad-hero {
+  background: var(--color-hero-bg);
+  color: var(--color-hero-text);
+  border: 1px solid var(--color-hero-border);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: var(--shadow-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.hero-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hero-eyebrow-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hero-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-hero-muted);
+}
+
+.hero-source-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #bae6fd;
+}
+
+.hero-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(225, 29, 72, 0.22);
+  border: 1px solid rgba(244, 63, 94, 0.5);
+  color: #fecdd3;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-live);
+  animation: livePulse 1.5s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.82); }
+}
+
+.hero-top-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hero-squad-select {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  border: 1px solid var(--color-hero-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.hero-squad-select option {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.hero-sync-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  border: 1px solid var(--color-hero-border);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.hero-sync-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.hero-sync-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.spinning {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.hero-main-grid {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.hero-identity {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.hero-team-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.2vw, 2.15rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: #ffffff;
+}
+
+.hero-meta-line {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hero-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--color-hero-border);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.hero-meta-chip.chip-live {
+  background: rgba(225, 29, 72, 0.16);
+  border-color: rgba(244, 63, 94, 0.4);
+  color: #fecdd3;
+}
+
+.hero-synced-text {
+  font-size: 0.74rem;
+  color: var(--color-hero-muted);
+}
+
+.hero-sync-msg {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  color: #7dd3fc;
+}
+
+.hero-countdown-box {
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid var(--color-hero-border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cd-top {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cd-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-hero-muted);
+  font-weight: 700;
+}
+
+.cd-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.cd-digits {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: #38bdf8;
+  font-size: 1.05rem;
+}
+
+.cd-unit strong {
+  color: #ffffff;
+  font-size: 1.25rem;
+  margin-right: 1px;
+}
+
+.hero-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.hero-kpi-card {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--color-hero-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hero-kpi-card.hk-highlight {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.hk-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-hero-muted);
+}
+
+.hk-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.hk-num {
+  font-size: clamp(1.25rem, 2.4vw, 1.55rem);
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.hk-unit {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--color-hero-muted);
+}
+
+.hero-delta-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.hd-up {
+  background: rgba(34, 197, 94, 0.22);
+  color: #86efac;
+}
+
+.hd-down {
+  background: rgba(244, 63, 94, 0.22);
+  color: #fda4af;
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.hero-cta:hover {
+  transform: translateY(-1px);
+}
+
+.hero-cta-live {
+  background: #e11d48;
+  color: #ffffff;
+}
+
+.hero-cta-primary {
+  background: #0ea5e9;
+  color: #ffffff;
+}
+
+.hero-cta-ghost {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  border: 1px solid var(--color-hero-border);
+}
+
+/* --- ROSTER: „TWOJA ÓSEMKA” --- */
+.squad-section-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.section-sub {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--color-text-muted);
+}
+
+.roster-block {
+  border-radius: 14px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+}
+
+.starters-block {
+  background: linear-gradient(180deg, rgba(2, 132, 199, 0.06) 0%, var(--color-surface-subtle) 100%);
+  border-color: rgba(2, 132, 199, 0.24);
+}
+
+.bench-block {
+  background: var(--color-surface-subtle);
+}
+
+.roster-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.rb-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
+}
+
+.rb-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.dot-starter {
+  background: var(--color-primary);
+}
+
+.dot-bench {
+  background: var(--color-text-muted);
+}
+
+.rb-sum {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--color-text-secondary);
+}
+
+.players-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.player-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.16s ease, transform 0.16s ease;
+  min-width: 0;
+}
+
+.player-card:hover {
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+}
+
+.starter-card {
+  border-top: 3px solid var(--color-primary);
+}
+
+.bench-card {
+  border-top: 3px solid var(--color-border-strong);
+  opacity: 0.96;
+}
+
+.card-injured {
+  border-color: var(--color-danger-border);
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.05) 0%, var(--color-surface) 45%);
+}
+
+.pc-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pc-identity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.pc-name-link,
+.pc-name-text {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.pc-name-link:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.captain-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-gold);
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.pc-pts-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.pc-pts-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.pc-pts-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--color-text);
+  line-height: 1.1;
+}
+
+.pc-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.status-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.st-active {
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border-color: var(--color-success-border);
+}
+
+.st-injured,
+.st-dsq {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+}
+
+.st-dns,
+.st-dnq {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-border);
+}
+
+.signal-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.badge-hot {
+  background: rgba(234, 88, 12, 0.14);
+  color: #c2410c;
+  border-color: rgba(234, 88, 12, 0.3);
+}
+
+.badge-value {
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  border-color: var(--color-info-border);
+}
+
+:global(:root[data-theme="dark"]) .badge-hot {
+  background: rgba(251, 146, 60, 0.18);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.35);
+}
+
+.pc-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.pc-price-col,
+.pc-form-col {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pc-mini-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.pc-price-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pc-price-val {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.pc-delta {
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.delta-up {
+  color: var(--color-success);
+}
+
+.delta-down {
+  color: var(--color-danger);
+}
+
+.pc-no-form {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+/* --- ANALYTICS MODULES GRID --- */
+.modules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.module-span-2 {
+  grid-column: span 2;
+}
+
+.module-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.module-header-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  white-space: normal;
+  color: var(--color-text);
+}
+
+.module-header-btn:hover {
+  background: var(--color-surface-subtle);
+}
+
+.mh-copy {
+  min-width: 0;
+}
+
+.mh-copy h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.mh-copy p {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.module-chevron {
+  font-size: 1rem;
+  color: var(--color-text-muted);
+  transition: transform 0.16s ease;
+  flex-shrink: 0;
+}
+
+.module-chevron.open {
+  transform: rotate(180deg);
+}
+
+.module-body {
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.module-empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.module-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  align-self: flex-start;
+}
+
+.module-footer-link:hover {
+  text-decoration: underline;
+}
+
+/* Optimal 4 */
+.optimal-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.83rem;
+}
+
+.optimal-verdict p {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+}
+
+.verdict-good {
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border: 1px solid var(--color-success-border);
+}
+
+.verdict-swap {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+}
+
+.swap-list {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 0.8rem;
+}
+
+.swap-action {
+  font-weight: 700;
+}
+
+.swap-reason {
+  opacity: 0.9;
+}
+
+.optimal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.optimal-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--color-surface-subtle);
+  font-size: 0.82rem;
+  flex-wrap: wrap;
+}
+
+.opt-rank {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.opt-name {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.opt-from-bench {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--color-warning-text);
+  background: var(--color-warning-soft);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.opt-score {
+  margin-left: auto;
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+}
+
+/* Transfers */
+.transfer-target-box {
+  background: var(--color-surface-subtle);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 10px;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tt-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.tt-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+}
+
+.tt-price {
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.tt-reason {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.tt-reason.injured {
+  color: var(--color-danger);
+}
+
+.replacements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.replacement-row {
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rep-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.rep-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.rep-name:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.rep-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rep-price {
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rep-diff {
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+}
+
+/* Friends table */
+.friends-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.friends-table th,
+.friends-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.friends-table th {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+}
+
+.friends-table .num-col {
+  text-align: right;
+}
+
+.friends-table tr.row-me {
+  background: var(--color-primary-soft);
+}
+
+.fr-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.me-tag {
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.text-muted {
+  color: var(--color-text-muted);
+}
+
+/* History */
+.history-loading {
+  padding: 24px 0;
+  display: flex;
+  justify-content: center;
+}
+
+.history-disclaimer {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+/* Calendar */
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cal-card {
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cal-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.92rem;
+  color: var(--color-text);
+}
+
+.cal-tournament-pill {
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(217, 119, 6, 0.16);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+}
+
+.cal-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+.cal-hill {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.cal-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.cal-deadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+}
+
+.cal-countdown {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.cal-countdown.is-live {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+}
+
+/* --- RESPONSIVE BREAKPOINTS (1280 / 768 / 390) --- */
+@media (max-width: 1100px) {
+  .players-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .modules-grid {
+    grid-template-columns: 1fr;
+  }
+  .module-span-2 {
+    grid-column: span 1;
+  }
+  .calendar-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .my-squad-page {
+    padding: 12px 10px 32px;
+    gap: 14px;
+  }
+  .squad-hero {
+    padding: 16px 14px;
+  }
+  .squad-section-card {
+    padding: 14px 12px;
+  }
+  .roster-block {
+    padding: 10px;
+  }
+  .players-grid {
+    grid-template-columns: 1fr;
+  }
+  .hero-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hero-actions {
+    width: 100%;
+  }
+  .hero-cta {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+</style>

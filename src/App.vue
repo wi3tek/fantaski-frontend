@@ -33,7 +33,7 @@ const envName = (import.meta.env.VITE_ENV_NAME || (import.meta.env.MODE === 'tes
 const showDevLogin = import.meta.env.MODE !== 'production' || import.meta.env.VITE_ENABLE_DEV_LOGIN === 'true'
 
 const isMenuOpen = ref<boolean>(false)
-type NavDropdownKey = 'base' | 'competition' | 'analytics'
+type NavDropdownKey = 'base' | 'statsResults' | 'fantasy'
 const openNavDropdown = ref<NavDropdownKey | null>(null)
 const isUserDropdownOpen = ref<boolean>(false)
 const isNotifDropdownOpen = ref<boolean>(false)
@@ -43,14 +43,37 @@ const toggleNavDropdown = (key: NavDropdownKey) => {
 }
 
 const isBaseActive = computed(() =>
-  ['/athletes', '/sessions', '/weekend', '/hills'].some((p) => route.path.startsWith(p))
+  ['/athletes', '/hills'].some((p) => route.path.startsWith(p))
 )
-const isCompetitionActive = computed(() =>
-  ['/standings', '/draft'].some((p) => route.path.startsWith(p))
+const isStatsResultsActive = computed(() =>
+  ['/standings', '/sessions', '/weekend', '/stats'].some((p) => route.path.startsWith(p))
 )
-const isAnalyticsActive = computed(() =>
-  ['/stats', '/predictions'].some((p) => route.path.startsWith(p))
+const isFantasyActive = computed(() =>
+  ['/my-squad', '/draft', '/predictions'].some((p) => route.path.startsWith(p))
 )
+
+const LAST_SEEN_RESULTS_STORAGE_KEY = 'fantaski_last_seen_results_at'
+
+const readLastSeenResultsAt = (): string => {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage.getItem(LAST_SEEN_RESULTS_STORAGE_KEY) || '' : ''
+  } catch {
+    return ''
+  }
+}
+
+const writeLastSeenResultsAt = (value: string) => {
+  try {
+    if (typeof window !== 'undefined' && value) {
+      window.localStorage.setItem(LAST_SEEN_RESULTS_STORAGE_KEY, value)
+    }
+  } catch {
+    // ignore storage errors (e.g. incognito/restricted mode)
+  }
+}
+
+const lastSeenResultsAt = ref<string>(readLastSeenResultsAt())
+const isSessionsRoute = (path: string) => path === '/sessions' || path.startsWith('/sessions/')
 const deferredInstallPrompt = ref<any>(null)
 const isAppInstalled = ref<boolean>(false)
 const showInstallGuideModal = ref<boolean>(false)
@@ -69,26 +92,84 @@ const liveStatus = ref<{
   pulse_level: 'strong' | 'soft' | 'none'
   active_session?: { event_place?: string | null; title?: string | null } | null
   next_session?: { event_place?: string | null; title?: string | null } | null
+  latest_results_at?: string | null
+  latest_results_session_id?: string | null
+  latest_results_label?: string | null
 }>({
   enabled: false,
   state: 'IDLE',
   pulse_level: 'none',
+  latest_results_at: null,
+  latest_results_session_id: null,
+  latest_results_label: null,
 })
+
+const markResultsSeen = () => {
+  const latest = liveStatus.value.latest_results_at
+  if (!latest) return
+  if (lastSeenResultsAt.value !== latest) {
+    lastSeenResultsAt.value = latest
+    writeLastSeenResultsAt(latest)
+  }
+}
+
+const hasNewResults = computed(() => {
+  const latest = liveStatus.value.latest_results_at
+  const seen = lastSeenResultsAt.value
+  if (!latest || !seen) return false
+  const lt = Date.parse(latest)
+  const st = Date.parse(seen)
+  if (!Number.isNaN(lt) && !Number.isNaN(st)) {
+    return lt > st
+  }
+  return latest > seen
+})
+
+const newResultsTooltip = computed(() => {
+  const label = liveStatus.value.latest_results_label
+  return label ? t('nav.newResultsDotLabel', { label }) : t('nav.newResultsDot')
+})
+
+watch(
+  () => route.path,
+  (path) => {
+    if (isSessionsRoute(path)) {
+      markResultsSeen()
+    }
+  }
+)
 
 const fetchLiveStatus = async () => {
   if (!auth.isAuthenticated.value) {
-    liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none' }
+    liveStatus.value = {
+      enabled: false,
+      state: 'IDLE',
+      pulse_level: 'none',
+      latest_results_at: null,
+      latest_results_session_id: null,
+      latest_results_label: null,
+    }
     return
   }
   try {
     const res = await api.get<any>('/stats/live-status')
     if (res && typeof res.enabled === 'boolean') {
+      const latestAt = typeof res.latest_results_at === 'string' && res.latest_results_at ? res.latest_results_at : null
       liveStatus.value = {
         enabled: res.enabled,
         state: res.state || 'IDLE',
         pulse_level: res.pulse_level || 'none',
         active_session: res.active_session || null,
         next_session: res.next_session || null,
+        latest_results_at: latestAt,
+        latest_results_session_id: typeof res.latest_results_session_id === 'string' ? res.latest_results_session_id : null,
+        latest_results_label: typeof res.latest_results_label === 'string' ? res.latest_results_label : null,
+      }
+      if (latestAt) {
+        if (!lastSeenResultsAt.value || isSessionsRoute(route.path)) {
+          lastSeenResultsAt.value = latestAt
+          writeLastSeenResultsAt(latestAt)
+        }
       }
     }
   } catch {
@@ -392,7 +473,7 @@ onMounted(async () => {
     if (auth.isAuthenticated.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) {
       fetchLiveStatus()
     }
-  }, 60000)
+  }, 30000)
 })
 
 onUnmounted(() => {
@@ -493,10 +574,6 @@ onUnmounted(() => {
                 <AppIcon name="users" :size="15" />
                 <span>{{ t('nav.athletes') }}</span>
               </RouterLink>
-              <RouterLink to="/sessions" @click="closeNavigation">
-                <AppIcon name="calendar" :size="15" />
-                <span>{{ t('nav.sessions') }}</span>
-              </RouterLink>
               <RouterLink to="/hills" @click="closeNavigation">
                 <AppIcon name="mountain" :size="15" />
                 <span>{{ t('nav.hills') }}</span>
@@ -504,23 +581,81 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div class="drawer-section-label">{{ t('nav.eventsSection') }}</div>
+          <div class="drawer-section-label">{{ t('nav.statsResultsSection') }}</div>
           <div class="dropdown-container">
             <button
               type="button"
               class="dropdown-btn"
-              :class="{ active: isCompetitionActive }"
-              :aria-expanded="openNavDropdown === 'competition'"
-              @click.stop="toggleNavDropdown('competition')"
+              :class="{ active: isStatsResultsActive }"
+              :aria-expanded="openNavDropdown === 'statsResults'"
+              :title="hasNewResults ? newResultsTooltip : undefined"
+              @click.stop="toggleNavDropdown('statsResults')"
             >
-              <AppIcon name="trophy" :size="15" />
-              <span>{{ t('nav.competition') }}</span>
-              <span class="arrow" :class="{ up: openNavDropdown === 'competition' }">▾</span>
+              <AppIcon name="bar-chart" :size="15" />
+              <span>{{ t('nav.statsResults') }}</span>
+              <span
+                v-if="hasNewResults"
+                class="new-results-dot"
+                :title="newResultsTooltip"
+                :aria-label="newResultsTooltip"
+              ></span>
+              <span class="arrow" :class="{ up: openNavDropdown === 'statsResults' }">▾</span>
             </button>
-            <div class="dropdown-menu" :class="{ 'is-open': openNavDropdown === 'competition' }">
+            <div class="dropdown-menu" :class="{ 'is-open': openNavDropdown === 'statsResults' }">
               <RouterLink to="/standings" @click="closeNavigation" :title="t('nav.titleStandings')">
                 <AppIcon name="trophy" :size="15" />
                 <span>{{ t('nav.standings') }}</span>
+              </RouterLink>
+              <RouterLink
+                to="/sessions"
+                @click="closeNavigation"
+                :title="hasNewResults ? newResultsTooltip : undefined"
+                :aria-label="hasNewResults ? `${t('nav.sessions')} — ${newResultsTooltip}` : undefined"
+              >
+                <AppIcon name="calendar" :size="15" />
+                <span>{{ t('nav.sessions') }}</span>
+                <span
+                  v-if="hasNewResults"
+                  class="new-results-dot new-results-dot-menu"
+                  aria-hidden="true"
+                ></span>
+              </RouterLink>
+              <RouterLink
+                to="/stats"
+                @click="closeNavigation"
+                :class="{ 'nav-locked': !auth.isAuthenticated.value }"
+                :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleStats')"
+              >
+                <AppIcon name="bar-chart" :size="15" />
+                <span>{{ t('nav.statsShort') }}</span>
+                <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
+              </RouterLink>
+            </div>
+          </div>
+
+          <div class="drawer-section-label">{{ t('nav.fantasySection') }}</div>
+          <div class="dropdown-container">
+            <button
+              type="button"
+              class="dropdown-btn"
+              :class="{ active: isFantasyActive }"
+              :aria-expanded="openNavDropdown === 'fantasy'"
+              @click.stop="toggleNavDropdown('fantasy')"
+            >
+              <AppIcon name="trophy" :size="15" />
+              <span>{{ t('nav.fantasy') }}</span>
+              <span class="arrow" :class="{ up: openNavDropdown === 'fantasy' }">▾</span>
+            </button>
+            <div class="dropdown-menu" :class="{ 'is-open': openNavDropdown === 'fantasy' }">
+              <RouterLink
+                to="/my-squad"
+                @click="closeNavigation"
+                :class="{ 'nav-locked': !auth.isAuthenticated.value }"
+                :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleMySquad')"
+              >
+                <AppIcon name="users" :size="15" />
+                <span>{{ t('nav.mySquad') }}</span>
+                <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
               </RouterLink>
               <RouterLink
                 to="/draft"
@@ -530,34 +665,6 @@ onUnmounted(() => {
               >
                 <AppIcon name="table" :size="15" />
                 <span>{{ t('nav.draft') }}</span>
-                <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
-              </RouterLink>
-            </div>
-          </div>
-
-          <div class="drawer-section-label">{{ t('nav.toolsSection') }}</div>
-          <div class="dropdown-container">
-            <button
-              type="button"
-              class="dropdown-btn"
-              :class="{ active: isAnalyticsActive, 'nav-locked': !auth.isAuthenticated.value }"
-              :aria-expanded="openNavDropdown === 'analytics'"
-              @click.stop="toggleNavDropdown('analytics')"
-            >
-              <AppIcon name="bar-chart" :size="15" />
-              <span>{{ t('nav.analytics') }}</span>
-              <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
-              <span class="arrow" :class="{ up: openNavDropdown === 'analytics' }">▾</span>
-            </button>
-            <div class="dropdown-menu" :class="{ 'is-open': openNavDropdown === 'analytics' }">
-              <RouterLink
-                to="/stats"
-                @click="closeNavigation"
-                :class="{ 'nav-locked': !auth.isAuthenticated.value }"
-                :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleStats')"
-              >
-                <AppIcon name="bar-chart" :size="15" />
-                <span>{{ t('nav.stats') }}</span>
                 <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
               </RouterLink>
               <RouterLink
@@ -824,9 +931,17 @@ onUnmounted(() => {
         to="/sessions"
         class="bottom-tab-item"
         :class="{ active: route.path.startsWith('/sessions') || route.path.startsWith('/weekend') }"
+        :title="hasNewResults ? newResultsTooltip : undefined"
         @click="closeNavigation"
       >
-        <AppIcon name="calendar" :size="20" />
+        <span class="bottom-tab-icon-wrap">
+          <AppIcon name="calendar" :size="20" />
+          <span
+            v-if="hasNewResults"
+            class="new-results-dot bottom-new-results-dot"
+            aria-hidden="true"
+          ></span>
+        </span>
         <span class="bottom-tab-label">{{ t('nav.tab.sessions') }}</span>
       </RouterLink>
 
@@ -841,13 +956,13 @@ onUnmounted(() => {
       </RouterLink>
 
       <RouterLink
-        to="/draft"
+        to="/my-squad"
         class="bottom-tab-item"
-        :class="{ active: route.path.startsWith('/draft') }"
+        :class="{ active: route.path.startsWith('/my-squad') || route.path.startsWith('/draft') }"
         @click="closeNavigation"
       >
         <AppIcon name="trophy" :size="20" />
-        <span class="bottom-tab-label">{{ t('nav.tab.draft') }}</span>
+        <span class="bottom-tab-label">{{ t('nav.tab.squad') }}</span>
       </RouterLink>
     </nav>
 
@@ -1289,6 +1404,28 @@ onUnmounted(() => {
   border-radius: 50%;
   background: var(--color-text-muted);
   flex-shrink: 0;
+}
+
+.new-results-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-warning, #f59e0b);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.new-results-dot-menu {
+  margin-left: auto;
+}
+
+.bottom-new-results-dot {
+  position: absolute;
+  top: -2px;
+  right: -5px;
+  width: 7px;
+  height: 7px;
 }
 
 .nav-live-link.live-strong {

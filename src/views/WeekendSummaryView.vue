@@ -378,11 +378,30 @@ const exportToExcel = async () => {
       throw new Error(`${t('weekend.exportError')} (${res.status})`)
     }
     const blob = await res.blob()
-    const safeKey = eventKey.value.replace(/[^a-zA-Z0-9._-]/g, '_') || 'summary'
+    const disposition = res.headers.get('Content-Disposition') || ''
+    const match = disposition.match(/filename="?([^";]+)"?/i)
+    let filename = match?.[1]?.trim() || ''
+    if (!filename) {
+      const slug = (v?: string | number | null) =>
+        String(v ?? '')
+          .normalize('NFKD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-zA-Z0-9-]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+      const placePart = slug(summary.value?.place)
+      const hsRaw = summary.value?.columns.find((c) => c.hill_size)?.hill_size
+      const hsDigits = String(hsRaw ?? '').replace(/\D+/g, '')
+      const hsPart = hsDigits ? `HS${hsDigits}` : slug(hsRaw)
+      const seasonPart = slug(String(summary.value?.season || '').replace('/', '-'))
+      const catPart = slug(summary.value?.category_code || categoryParam.value).toUpperCase()
+      const parts = [placePart, hsPart, seasonPart, catPart].filter(Boolean)
+      const safeKey = eventKey.value.replace(/[^a-zA-Z0-9._-]/g, '_') || 'summary'
+      filename = parts.length ? `${parts.join('_')}.xlsx` : `weekend_${safeKey}.xlsx`
+    }
     const downloadUrl = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = downloadUrl
-    link.download = `weekend_${safeKey}.xlsx`
+    link.download = filename
     document.body.appendChild(link)
     link.click()
     link.remove()

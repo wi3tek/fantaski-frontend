@@ -71,6 +71,12 @@ const router = createRouter({
       meta: { requiresPro: true },
     },
     {
+      path: '/my-squad',
+      name: 'my-squad',
+      component: () => import('@/views/MySquadView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/draft',
       name: 'draft',
       component: () => import('@/views/DraftView.vue'),

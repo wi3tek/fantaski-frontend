@@ -292,6 +292,20 @@ const groupedSessionWeekends = computed(() => {
       return da.localeCompare(db)
     })
   }
+
+  buckets.sort((a, b) => {
+    const aLatestRes = a.sessions
+      .filter((s) => s.has_results)
+      .reduce((max, s) => ((s.date || '') > max ? s.date || '' : max), '')
+    const bLatestRes = b.sessions
+      .filter((s) => s.has_results)
+      .reduce((max, s) => ((s.date || '') > max ? s.date || '' : max), '')
+    const aHas = aLatestRes ? 1 : 0
+    const bHas = bLatestRes ? 1 : 0
+    if (aHas !== bHas) return bHas - aHas
+    if (aHas === 1 && aLatestRes !== bLatestRes) return bLatestRes.localeCompare(aLatestRes)
+    return (b.maxDate || '').localeCompare(a.maxDate || '')
+  })
   return buckets
 })
 

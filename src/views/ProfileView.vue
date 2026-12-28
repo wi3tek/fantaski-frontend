@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/stores/auth'
@@ -1109,7 +1109,7 @@ const formatDate = (isoString?: string) => {
 }
 
 .profile-tab-btn.active .profile-tab-badge {
-  background: #ffffff;
+  background: var(--color-surface);
   color: #0284c7;
 }
 
@@ -1314,7 +1314,7 @@ const formatDate = (isoString?: string) => {
 .field-label {
   font-size: 0.82rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--color-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
@@ -1322,11 +1322,11 @@ const formatDate = (isoString?: string) => {
 .form-input {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   font-size: 0.92rem;
-  color: #0f172a;
-  background: #ffffff;
+  color: var(--color-text);
+  background: var(--color-surface);
   box-sizing: border-box;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -1339,7 +1339,7 @@ const formatDate = (isoString?: string) => {
 
 .field-hint {
   font-size: 0.78rem;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 /* AVATAR TABS */
@@ -1352,7 +1352,7 @@ const formatDate = (isoString?: string) => {
 .avatar-tabs {
   display: flex;
   gap: 6px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border-subtle);
   padding-bottom: 8px;
   flex-wrap: wrap;
 }
@@ -1363,15 +1363,15 @@ const formatDate = (isoString?: string) => {
   padding: 6px 12px;
   font-size: 0.82rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--color-text-muted);
   cursor: pointer;
   border-radius: 6px;
   transition: all 0.2s;
 }
 
 .avatar-tab-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
 }
 
 .avatar-tab-btn.active {
@@ -1384,15 +1384,15 @@ const formatDate = (isoString?: string) => {
   flex-direction: column;
   gap: 14px;
   padding: 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
 }
 
 .sub-label {
   font-size: 0.78rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--color-text-muted);
   display: block;
   margin-bottom: 6px;
 }
@@ -1415,7 +1415,7 @@ const formatDate = (isoString?: string) => {
   height: 56px;
   border-radius: 50%;
   object-fit: cover;
-  background: #ffffff;
+  background: var(--color-surface);
   border: 2px solid #0284c7;
   flex-shrink: 0;
 }
@@ -1424,7 +1424,7 @@ const formatDate = (isoString?: string) => {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: #e2e8f0;
+  background: var(--color-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1449,8 +1449,8 @@ const formatDate = (isoString?: string) => {
   align-items: center;
   justify-content: center;
   padding: 6px;
-  background: #ffffff;
-  border: 2px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border-subtle);
   border-radius: 10px;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
@@ -1458,12 +1458,12 @@ const formatDate = (isoString?: string) => {
 
 .avatar-thumb-btn:hover {
   border-color: #7dd3fc;
-  background: #f0f9ff;
+  background: var(--color-info-soft);
 }
 
 .avatar-thumb-btn.active {
   border-color: #0284c7;
-  background: #e0f2fe;
+  background: var(--color-info-soft);
 }
 
 .avatar-thumb-img {
@@ -1475,21 +1475,21 @@ const formatDate = (isoString?: string) => {
 }
 
 .style-chip {
-  background: white;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  color: #334155;
+  color: var(--color-text-secondary);
   transition: all 0.15s;
 }
 
 .style-chip.active {
-  background: #e0f2fe;
+  background: var(--color-info-soft);
   border-color: #0284c7;
-  color: #0369a1;
+  color: var(--color-info-text);
 }
 
 .theme-buttons {
@@ -1499,19 +1499,19 @@ const formatDate = (isoString?: string) => {
 }
 
 .theme-btn {
-  background: white;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  color: #334155;
+  color: var(--color-text-secondary);
   transition: all 0.15s;
 }
 
 .theme-btn:hover {
-  background: #f0fdf4;
+  background: var(--color-success-soft);
   border-color: #86efac;
 }
 
@@ -1523,11 +1523,11 @@ const formatDate = (isoString?: string) => {
 }
 
 .upload-dropzone {
-  border: 2px dashed #cbd5e1;
+  border: 2px dashed var(--color-border);
   border-radius: 8px;
   padding: 24px 16px;
   text-align: center;
-  background: white;
+  background: var(--color-surface);
   cursor: pointer;
   transition: border-color 0.2s;
 }
@@ -1550,12 +1550,12 @@ const formatDate = (isoString?: string) => {
 
 .upload-label strong {
   font-size: 0.88rem;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .upload-label small {
   font-size: 0.76rem;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .file-input-hidden {
@@ -1592,9 +1592,9 @@ const formatDate = (isoString?: string) => {
 }
 
 .btn-secondary {
-  background: white;
-  border: 1px solid #cbd5e1;
-  color: #334155;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   padding: 6px 14px;
   border-radius: 6px;
   font-size: 0.82rem;
@@ -1603,13 +1603,13 @@ const formatDate = (isoString?: string) => {
 }
 
 .btn-secondary:hover {
-  background: #f1f5f9;
+  background: var(--color-surface-subtle);
 }
 
 .btn-cancel {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #475569;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
   padding: 10px 16px;
   border-radius: 8px;
   font-size: 0.85rem;
@@ -1618,7 +1618,7 @@ const formatDate = (isoString?: string) => {
 }
 
 .btn-cancel:hover:not(:disabled) {
-  background: #e2e8f0;
+  background: var(--color-border);
 }
 
 .btn-cancel:disabled {
@@ -1629,21 +1629,21 @@ const formatDate = (isoString?: string) => {
 .btn-text {
   background: none;
   border: none;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.8rem;
   cursor: pointer;
 }
 
 .btn-text:hover {
   text-decoration: underline;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 /* PLAN BOX */
 .plan-summary-box {
   border-radius: 8px;
   padding: 16px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border-subtle);
 }
 
 .plan-summary-box h4 {
@@ -1670,7 +1670,7 @@ const formatDate = (isoString?: string) => {
 .features-checklist h5 {
   margin: 0 0 10px 0;
   font-size: 0.85rem;
-  color: #334155;
+  color: var(--color-text-secondary);
 }
 
 .features-checklist ul {
@@ -1684,7 +1684,7 @@ const formatDate = (isoString?: string) => {
 }
 
 .feature-active {
-  color: #15803d;
+  color: var(--color-success-text);
   font-weight: 500;
 }
 
@@ -1694,7 +1694,7 @@ const formatDate = (isoString?: string) => {
 
 .tag-sm {
   font-size: 0.75rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   margin-left: 4px;
 }
 
@@ -1718,8 +1718,8 @@ const formatDate = (isoString?: string) => {
 }
 
 .esm-connected-pill {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
   border: 1px solid #86efac;
   padding: 4px 10px;
   border-radius: 999px;
@@ -1731,8 +1731,8 @@ const formatDate = (isoString?: string) => {
   padding: 7px 14px;
   border-radius: 7px;
   border: 1px solid #0284c7;
-  background: #e0f2fe;
-  color: #0369a1;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
   font-weight: 600;
   font-size: 0.82rem;
   cursor: pointer;
@@ -1747,16 +1747,16 @@ const formatDate = (isoString?: string) => {
   padding: 7px 12px;
   border-radius: 7px;
   border: 1px solid #fecaca;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
   font-weight: 600;
   font-size: 0.8rem;
   cursor: pointer;
 }
 
 .esm-connect-panel {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 10px;
   padding: 14px;
   display: flex;
@@ -1805,7 +1805,7 @@ const formatDate = (isoString?: string) => {
 
 .esm-team-preview {
   border: 1px solid #bae6fd;
-  background: #f0f9ff;
+  background: var(--color-info-soft);
   border-radius: 10px;
   padding: 14px 16px;
 }
@@ -1830,9 +1830,9 @@ const formatDate = (isoString?: string) => {
 }
 
 .esm-stat-chip {
-  background: white;
+  background: var(--color-surface);
   border: 1px solid #7dd3fc;
-  color: #0369a1;
+  color: var(--color-info-text);
   padding: 3px 9px;
   border-radius: 6px;
   font-size: 0.8rem;
@@ -1848,7 +1848,7 @@ const formatDate = (isoString?: string) => {
 .esm-squad-group h5 {
   margin: 0 0 8px 0;
   font-size: 0.82rem;
-  color: #334155;
+  color: var(--color-text-secondary);
 }
 
 .esm-player-list {
@@ -1861,23 +1861,23 @@ const formatDate = (isoString?: string) => {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: white;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 7px;
   padding: 6px 10px;
   font-size: 0.82rem;
 }
 
 .esm-player-chip.bench {
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
   opacity: 0.92;
 }
 
 .esm-p-country {
   font-size: 0.72rem;
   font-weight: 700;
-  background: #e2e8f0;
-  color: #334155;
+  background: var(--color-border);
+  color: var(--color-text-secondary);
   padding: 1px 6px;
   border-radius: 4px;
 }
@@ -1885,17 +1885,17 @@ const formatDate = (isoString?: string) => {
 .esm-p-name {
   flex: 1;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .esm-p-price {
   font-family: 'JetBrains Mono', monospace;
   font-weight: 700;
-  color: #0369a1;
+  color: var(--color-info-text);
 }
 
 .esm-friends-section {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--color-border-subtle);
   padding-top: 14px;
   display: flex;
   flex-direction: column;
@@ -1905,7 +1905,7 @@ const formatDate = (isoString?: string) => {
 .esm-friends-header h5 {
   margin: 0;
   font-size: 0.9rem;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .esm-add-friend-row {
@@ -1921,8 +1921,8 @@ const formatDate = (isoString?: string) => {
 }
 
 .esm-friend-card {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   padding: 10px 12px;
 }
@@ -1941,17 +1941,17 @@ const formatDate = (isoString?: string) => {
 }
 
 .esm-mini-tag {
-  background: white;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 4px;
   padding: 2px 6px;
   font-size: 0.72rem;
-  color: #334155;
+  color: var(--color-text-secondary);
 }
 
 .esm-pending-pill {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
   border: 1px solid #fcd34d;
   border-radius: 999px;
   padding: 4px 10px;
@@ -1965,8 +1965,8 @@ const formatDate = (isoString?: string) => {
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
+  background: var(--color-surface-subtle);
+  border: 1px dashed var(--color-border);
   border-radius: 10px;
   padding: 14px 16px;
 }
@@ -1974,7 +1974,7 @@ const formatDate = (isoString?: string) => {
 .esm-unlinked-text p {
   margin: 4px 0 0 0;
   font-size: 0.85rem;
-  color: #475569;
+  color: var(--color-text-muted);
   max-width: 720px;
 }
 
@@ -1988,7 +1988,7 @@ const formatDate = (isoString?: string) => {
   margin: 0;
   font-size: 0.82rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--color-text-secondary);
 }
 
 .esm-req-list,
@@ -2005,15 +2005,15 @@ const formatDate = (isoString?: string) => {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   padding: 9px 12px;
 }
 
 .esm-req-card.incoming {
   border-color: #93c5fd;
-  background: #eff6ff;
+  background: var(--color-info-soft);
 }
 
 .esm-user-ident {
@@ -2032,7 +2032,7 @@ const formatDate = (isoString?: string) => {
   height: 32px;
   border-radius: 50%;
   object-fit: cover;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border);
 }
 
 .esm-req-actions {
@@ -2052,9 +2052,9 @@ const formatDate = (isoString?: string) => {
 }
 
 .btn-req-reject {
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #475569;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
   border-radius: 7px;
   padding: 5px 10px;
   font-size: 0.78rem;
@@ -2063,8 +2063,8 @@ const formatDate = (isoString?: string) => {
 }
 
 .esm-directory-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 10px;
   padding: 12px 14px;
   display: flex;
@@ -2102,13 +2102,13 @@ const formatDate = (isoString?: string) => {
   flex-wrap: wrap;
   padding: 10px 14px;
   border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-subtle);
 }
 
 .notif-history-item.unread {
   border-color: #93c5fd;
-  background: #eff6ff;
+  background: var(--color-info-soft);
 }
 
 .notif-hist-main {
@@ -2137,14 +2137,14 @@ const formatDate = (isoString?: string) => {
 }
 
 .notif-hist-badge.read {
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--color-border);
+  color: var(--color-text-muted);
 }
 
 .notif-hist-msg {
   margin: 0;
   font-size: 0.85rem;
-  color: #334155;
+  color: var(--color-text-secondary);
 }
 
 @media (max-width: 768px) {
@@ -2287,8 +2287,8 @@ const formatDate = (isoString?: string) => {
   max-height: 420px;
   overflow-y: auto;
   padding: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 10px;
 }
 
@@ -2296,20 +2296,20 @@ const formatDate = (isoString?: string) => {
   max-width: 85%;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
 }
 
 .bubble-user {
   align-self: flex-end;
-  background: #f0f9ff;
+  background: var(--color-info-soft);
   border-color: #bae6fd;
 }
 
 .bubble-admin {
   align-self: flex-start;
-  background: #ffffff;
-  border-color: #cbd5e1;
+  background: var(--color-surface);
+  border-color: var(--color-border);
 }
 
 .sb-meta {
@@ -2318,21 +2318,21 @@ const formatDate = (isoString?: string) => {
   justify-content: space-between;
   gap: 12px;
   font-size: 0.74rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   margin-bottom: 4px;
 }
 
 .sb-ctx {
   font-size: 0.72rem;
   font-weight: 700;
-  color: #0369a1;
+  color: var(--color-info-text);
   margin-bottom: 4px;
 }
 
 .sb-text {
   margin: 0;
   font-size: 0.9rem;
-  color: #0f172a;
+  color: var(--color-text);
   white-space: pre-wrap;
   line-height: 1.4;
 }
@@ -2356,17 +2356,17 @@ const formatDate = (isoString?: string) => {
   gap: 6px;
   padding: 6px 11px;
   border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
-  color: #334155;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .profile-lang-btn.active {
-  background: #f0f9ff;
+  background: var(--color-info-soft);
   border-color: #0284c7;
-  color: #0369a1;
+  color: var(--color-info-text);
 }
 </style>

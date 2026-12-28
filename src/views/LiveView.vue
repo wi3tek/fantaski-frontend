@@ -97,7 +97,7 @@ interface LiveStatusPayload {
   next_session?: LiveSessionSummary | null
 }
 
-const POLL_INTERVAL_MS = 8000
+const POLL_INTERVAL_MS = 4000
 
 const auth = useAuth()
 const { t, bcp47Locale, formatSessionType, formatJumpersCount } = useI18n()
