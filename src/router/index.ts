@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth } from '@/stores/auth'
 import { useNotice } from '@/stores/notice'
 import { translate } from '@/i18n'
+import { ensureFantasyPkConfig } from '@/composables/useFantasyPkConfig'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -89,6 +90,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/fantasy-pk',
+      name: 'fantasy-pk',
+      component: () => import('@/views/fantasyPk/FantasyPkView.vue'),
+      meta: { requiresAuth: true, requiresFantasyPk: true },
+    },
+    {
       path: '/profile',
       name: 'profile',
       component: () => import('@/views/ProfileView.vue'),
@@ -136,6 +143,14 @@ router.beforeEach(async (to, from, next) => {
 
   if ((to.path === '/login' || to.path === '/') && auth.isAuthenticated.value) {
     return next('/dashboard')
+  }
+
+  // Fantasy PK feature flag protection
+  if (to.meta.requiresFantasyPk) {
+    const pkCfg = await ensureFantasyPkConfig()
+    if (!pkCfg.enabled) {
+      return next('/')
+    }
   }
 
   const handleBlockedRoute = (title: string, message: string, badge?: string, requiresLogin = false) => {

@@ -1,8 +1,9 @@
 import { ref, computed, type Ref } from 'vue'
-import { api } from '@/api/client'
+import { api, clearApiCache } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import { useFeedback } from '@/composables/useFeedback'
+import { clearSquadCache } from '@/composables/useSquadCache'
 
 export const ATHLETE_PACKAGES_STORAGE_KEY = 'fantaski_athlete_packages'
 export const ESM_SCOPE_STORAGE_KEY = 'fantaski_esm_squad_scope'
@@ -426,6 +427,8 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     try {
       const res = await api.post('/esm/sync', {})
       esmStatus.value = res
+      clearApiCache('/esm/')
+      clearSquadCache()
       esmActionMessage.value = t('sessionDetail.okEsmSync')
       esmMessageTimer = setTimeout(() => {
         esmActionMessage.value = ''

@@ -5,15 +5,44 @@ export interface FormStripItem {
   rank: number | string | null
   label?: string
   date?: string
+  categoryCode?: string
+}
+
+const WC_TIER_CODES = new Set(['WC', 'OWG', 'WSC', 'SFWC'])
+
+const CATEGORY_SHORT_LABEL: Record<string, string> = {
+  COC: 'PK',
+  FC: 'FC',
+  GP: 'LGP',
+}
+
+const CATEGORY_FULL_LABEL: Record<string, string> = {
+  WC: 'Puchar Świata (WC)',
+  OWG: 'Igrzyska Olimpijskie (OWG)',
+  WSC: 'Mistrzostwa Świata (WSC)',
+  SFWC: 'MŚ w Lotach (SFWC)',
+  COC: 'Puchar Kontynentalny (COC)',
+  FC: 'FIS Cup (FC)',
+  GP: 'Letnie Grand Prix (GP)',
+}
+
+const normalizeCategory = (code?: string): string => (code || '').trim().toUpperCase()
+
+const getCategoryTag = (code?: string): string => {
+  const norm = normalizeCategory(code)
+  if (!norm || WC_TIER_CODES.has(norm)) return ''
+  return CATEGORY_SHORT_LABEL[norm] || norm
 }
 
 const props = withDefaults(
   defineProps<{
     items: FormStripItem[]
     max?: number
+    nowrap?: boolean
   }>(),
   {
     max: 5,
+    nowrap: true,
   }
 )
 
@@ -56,6 +85,10 @@ const getTooltip = (item: FormStripItem): string => {
   const parts: string[] = []
   if (item.label) parts.push(item.label)
   if (item.date) parts.push(item.date)
+  const normCat = normalizeCategory(item.categoryCode)
+  if (normCat) {
+    parts.push(CATEGORY_FULL_LABEL[normCat] || normCat)
+  }
   const val = getDisplayText(item.rank)
   const rankText = normalizeRank(item.rank) !== null ? `#${val}` : val
   return parts.length > 0 ? `${parts.join(' · ')} — ${rankText}` : rankText
@@ -63,25 +96,35 @@ const getTooltip = (item: FormStripItem): string => {
 
 const visibleItems = computed(() =>
   (props.items || []).slice(0, props.max).map((item, idx) => ({
-    key: `${idx}-${item.date ?? ''}-${item.rank ?? 'null'}`,
+    key: `${idx}-${item.date ?? ''}-${item.categoryCode ?? ''}-${item.rank ?? 'null'}`,
     text: getDisplayText(item.rank),
     tone: getTone(item.rank),
+    catTag: getCategoryTag(item.categoryCode),
+    catClass: normalizeCategory(item.categoryCode).toLowerCase(),
     title: getTooltip(item),
   }))
 )
 </script>
 
 <template>
-  <div class="form-strip" role="list">
+  <div class="form-strip" :class="{ 'is-nowrap': props.nowrap }" role="list">
     <span
       v-for="pill in visibleItems"
       :key="pill.key"
-      class="form-pill tabular-nums"
-      :class="`tone-${pill.tone}`"
+      class="form-item-col"
       :title="pill.title"
       role="listitem"
     >
-      {{ pill.text }}
+      <span class="form-pill tabular-nums" :class="`tone-${pill.tone}`">
+        {{ pill.text }}
+      </span>
+      <span
+        v-if="pill.catTag"
+        class="form-cat-tag"
+        :class="`cat-${pill.catClass}`"
+      >
+        {{ pill.catTag }}
+      </span>
     </span>
   </div>
 </template>
@@ -89,18 +132,65 @@ const visibleItems = computed(() =>
 <style scoped>
 .form-strip {
   display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  align-items: flex-start;
+  gap: 4px;
   flex-wrap: wrap;
+}
+
+.form-strip.is-nowrap {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.form-item-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: default;
+  user-select: none;
+}
+
+.form-cat-tag {
+  font-size: 0.56rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+
+.form-cat-tag.cat-coc {
+  color: #b45309;
+}
+
+.form-cat-tag.cat-fc {
+  color: #6d28d9;
+}
+
+.form-cat-tag.cat-gp {
+  color: #047857;
+}
+
+:global(:root[data-theme="dark"]) .form-cat-tag.cat-coc {
+  color: #fbbf24;
+}
+
+:global(:root[data-theme="dark"]) .form-cat-tag.cat-fc {
+  color: #c4b5fd;
+}
+
+:global(:root[data-theme="dark"]) .form-cat-tag.cat-gp {
+  color: #6ee7b7;
 }
 
 .form-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
+  min-width: 24px;
   height: 22px;
-  padding: 0 6px;
+  padding: 0 5px;
   border-radius: 6px;
   font-size: 0.72rem;
   font-weight: 700;

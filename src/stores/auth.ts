@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import { api, clearApiCache } from '@/api/client'
+import { clearSquadCache } from '@/composables/useSquadCache'
 
 export interface User {
   id: string
@@ -58,6 +59,7 @@ const expireSession = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     clearApiCache()
+    clearSquadCache()
     if (hadSession) {
       window.dispatchEvent(new CustomEvent('auth:expired'))
     }
@@ -114,6 +116,7 @@ if (typeof window !== 'undefined') {
     token.value = null
     sessionExpiredReason.value = 'expired'
     clearApiCache()
+    clearSquadCache()
   })
 
   const checkOnReturn = () => {
@@ -137,6 +140,10 @@ export function useAuth() {
   }
 
   const setAuthData = (newToken: string, newUser: User) => {
+    if (user.value?.id && user.value.id !== newUser.id) {
+      clearApiCache()
+      clearSquadCache()
+    }
     sessionExpiredReason.value = null
     token.value = newToken
     user.value = newUser
@@ -153,6 +160,7 @@ export function useAuth() {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     clearApiCache()
+    clearSquadCache()
   }
 
   const fetchMe = async () => {

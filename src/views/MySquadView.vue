@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { api } from '@/api/client'
+import { api, clearApiCache } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import { useAthletePackages, normalizeAthName, type EsmPlayer, type EsmTeam } from '@/composables/useAthletePackages'
+import {
+  clearSquadCache,
+  isSquadCacheFresh,
+  readSquadCache,
+  writeSquadCache,
+  type SquadCacheSnapshot,
+} from '@/composables/useSquadCache'
 import { getCurrentFisSeason } from '@/utils/season'
-import { buildFormStripItems, isHotForm, type DisciplineCardInfo, type RecentFormEntry } from '@/utils/formBadges'
+import { buildFormStripItems, isHotForm, resolveWcRanks, type DisciplineCardInfo, type RecentFormEntry } from '@/utils/formBadges'
 import CountryFlag from '@/components/CountryFlag.vue'
 import FormStrip from '@/components/FormStrip.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -27,6 +34,8 @@ interface AthleteCatalogItem {
   status?: string
   recent_ranks?: (number | string | null)[]
   recent_form?: RecentFormEntry[]
+  recent_ranks_wc?: (number | string | null)[]
+  recent_form_wc?: RecentFormEntry[]
   discipline_card?: DisciplineCardInfo | null
 }
 
@@ -181,8 +190,13 @@ const currentSeason = getCurrentFisSeason()
 
 // Loading & error state
 const isLoading = ref(true)
+const isBackgroundRefreshing = ref(false)
 const loadError = ref('')
 const isLoadingHistory = ref(false)
+let currentDataVersion: string | null = null
+let lastSilentSource: string | null = null
+let activeLoadId = 0
+let isMountedView = true
 
 // Live clock for countdowns
 const nowMs = ref(Date.now())
@@ -258,6 +272,7 @@ let pngMsgTimer: ReturnType<typeof setTimeout> | null = null
 
 // Selected candidate key in "Sprzedaż" to drive "Kupno" replacements
 const selectedSellKey = ref<string>('')
+const transferScope = ref<'wc' | 'all'>('wc')
 
 interface CountrySuitTheme {
   suit: string
@@ -595,7 +610,8 @@ const buildResolvedPlayer = (
 
   const recentRanks = cat?.recent_ranks || []
   const recentForm = cat?.recent_form || []
-  const formScore = computeFormScore(recentRanks)
+  const wcRanks = resolveWcRanks(cat?.recent_ranks_wc, recentRanks)
+  const formScore = computeFormScore(wcRanks)
   const price = cat?.price != null ? Number(cat.price) : raw.price != null ? Number(raw.price) : null
   const priceDelta = cat?.price_delta != null ? Number(cat.price_delta) : null
   const previousPrice = cat?.previous_price != null ? Number(cat.previous_price) : null
@@ -659,7 +675,7 @@ const buildResolvedPlayer = (
 
   // Max 1 badge per card (shown in List & Modal, hidden on Ski Hill Arena & PNG)
   let badge: 'hot' | 'value' | null = null
-  if (isHotForm(recentRanks)) {
+  if (isHotForm(wcRanks)) {
     badge = 'hot'
   } else if (
     !isInjured &&
@@ -1026,11 +1042,22 @@ const transferSuggestions = computed(() => {
       if (a.price == null || a.price <= 0) return false
       return true
     })
-    .map((a) => ({
-      ...a,
-      formScore: computeFormScore(a.recent_ranks),
-      hot: isHotForm(a.recent_ranks),
-    }))
+    .map((a) => {
+      const wcRanks = resolveWcRanks(a.recent_ranks_wc, a.recent_ranks)
+      const wcForm = Array.isArray(a.recent_form_wc) ? a.recent_form_wc : (a.recent_form || [])
+      const isWcMode = transferScope.value === 'wc'
+      const activeRanks = isWcMode ? wcRanks : (a.recent_ranks || [])
+      const activeForm = isWcMode ? wcForm : (a.recent_form || [])
+      return {
+        ...a,
+        display_ranks: activeRanks,
+        display_form: activeForm,
+        hasWcStarts: wcRanks.length > 0,
+        formScore: computeFormScore(activeRanks),
+        hot: isHotForm(wcRanks),
+      }
+    })
+    .filter((a) => (transferScope.value === 'wc' ? a.hasWcStarts : true))
 
   let eligible = maxPrice != null ? pool.filter((a) => (a.price ?? 0) <= maxPrice) : pool
   if (eligible.length < 3 && maxPrice != null) {
@@ -1192,7 +1219,7 @@ const indexCatalog = (items: AthleteCatalogItem[]) => {
   catalogByName.value = byName
 }
 
-const fetchCatalogAndPrices = async () => {
+const fetchCatalogAndPrices = async (forceBypass = false) => {
   const collected: AthleteCatalogItem[] = []
   try {
     const page1 = await api.post<AthleteCatalogItem[]>(
@@ -1222,7 +1249,9 @@ const fetchCatalogAndPrices = async () => {
         price_updated_at?: string | null
         recent_ranks?: (number | string | null)[]
         recent_form?: RecentFormEntry[]
-      }>>('/stats/athletes/with-prices', { cacheTtlMs: 60000 })
+        recent_ranks_wc?: (number | string | null)[]
+        recent_form_wc?: RecentFormEntry[]
+      }>>('/stats/athletes/with-prices', forceBypass ? undefined : { cacheTtlMs: 60000 })
       if (Array.isArray(withPrices)) {
         const existingCodes = new Set(collected.map((a) => String(a.fis_code ?? '')))
         for (const wp of withPrices) {
@@ -1235,6 +1264,8 @@ const fetchCatalogAndPrices = async () => {
               price_updated_at: wp.price_updated_at,
               recent_ranks: wp.recent_ranks,
               recent_form: wp.recent_form,
+              recent_ranks_wc: wp.recent_ranks_wc,
+              recent_form_wc: wp.recent_form_wc,
               discipline_card: (wp as any).discipline_card ?? null,
             })
             existingCodes.add(code)
@@ -1246,7 +1277,9 @@ const fetchCatalogAndPrices = async () => {
     }
   }
 
-  indexCatalog(collected)
+  if (collected.length > 0 || catalogList.value.length === 0) {
+    indexCatalog(collected)
+  }
 }
 
 const fetchMissingSquadAthletes = async () => {
@@ -1287,7 +1320,7 @@ const fetchMissingSquadAthletes = async () => {
   }
 }
 
-const fetchHillStatsForSquad = async () => {
+const fetchHillStatsForSquad = async (forceBypass = false) => {
   if (!upcomingHillType.value) return
   const codes = Array.from(
     new Set(
@@ -1297,12 +1330,15 @@ const fetchHillStatsForSquad = async () => {
         .map((c) => String(c)),
     ),
   )
-  const missing = codes.filter((c) => !athleteHillStats.value[c])
+  const missing = forceBypass ? codes : codes.filter((c) => !athleteHillStats.value[c])
   if (missing.length === 0) return
 
   const results = await Promise.allSettled(
     missing.map(async (code) => {
-      const res = await api.get<any>(`/athletes/${encodeURIComponent(code)}/stats`, { cacheTtlMs: 300000 })
+      const res = await api.get<any>(
+        `/athletes/${encodeURIComponent(code)}/stats`,
+        forceBypass ? undefined : { cacheTtlMs: 300000 },
+      )
       const byHill: Record<string, { starts: number; avgPoints: number | null; bestRank: number | null }> = {}
       const hillData = res?.hill_type_breakdown || {}
       for (const hKey of ['FLYING', 'LARGE', 'NORMAL']) {
@@ -1327,7 +1363,7 @@ const fetchHillStatsForSquad = async () => {
   athleteHillStats.value = next
 }
 
-const fetchSquadHistory = async () => {
+const fetchSquadHistory = async (forceBypass = false) => {
   const starters = resolvedStarters.value
   const bench = resolvedBench.value
   if (starters.length === 0 && bench.length === 0) {
@@ -1349,7 +1385,7 @@ const fetchSquadHistory = async () => {
         batch.map((wk) =>
           api.get<WeekendSummaryPayload>(
             `/stats/weekend/${encodeURIComponent(wk.key)}/summary?category=WC`,
-            { cacheTtlMs: 300000 },
+            forceBypass ? undefined : { cacheTtlMs: 300000 },
           ),
         ),
       )
@@ -1384,51 +1420,161 @@ const fetchSquadHistory = async () => {
   }
 }
 
-const loadAllData = async () => {
-  isLoading.value = true
+const setSquadSourceSilently = (val: string) => {
+  if (selectedSquadSource.value === val) return
+  lastSilentSource = val
+  selectedSquadSource.value = val
+}
+
+const applySnapshotToState = (snap: SquadCacheSnapshot) => {
+  if (snap.esmStatus) {
+    esmStatus.value = snap.esmStatus
+  }
+  indexCatalog(snap.catalogList as AthleteCatalogItem[])
+  weekendSummary.value = (snap.weekendSummary as WeekendSummaryPayload | null) ?? null
+  nextComp.value = (snap.nextComp as NextCompetition) || { found: false }
+  upcomingCalendar.value = snap.upcomingCalendar as CalendarEvent[]
+  seasonWeekends.value = snap.seasonWeekends as WeekendGroupMeta[]
+  historyPoints.value = snap.historyPoints
+  athleteHillStats.value = snap.athleteHillStats
+  currentDataVersion = snap.dataVersion ?? null
+  if (snap.squadSource) {
+    setSquadSourceSilently(snap.squadSource)
+  }
+}
+
+const persistCurrentSnapshot = (userId: string | null | undefined, dataVersion: string | null) => {
+  if (!userId || !isMountedView) return
+  writeSquadCache(userId, selectedSquadSource.value, {
+    dataVersion,
+    esmStatus: esmStatus.value,
+    catalogList: catalogList.value,
+    weekendSummary: weekendSummary.value,
+    nextComp: nextComp.value,
+    upcomingCalendar: upcomingCalendar.value,
+    seasonWeekends: seasonWeekends.value,
+    historyPoints: historyPoints.value,
+    athleteHillStats: athleteHillStats.value,
+  })
+}
+
+const refreshLiveStateOnly = async (
+  forceBypass: boolean,
+  runId: number,
+): Promise<string | null> => {
+  try {
+    const statusRes = await api.get<any>(
+      '/stats/live-status',
+      forceBypass ? undefined : { cacheTtlMs: 15000 },
+    )
+    if (!isMountedView || runId !== activeLoadId || !statusRes) return null
+
+    liveStatus.value = {
+      enabled: Boolean(statusRes.enabled),
+      state: statusRes.state || 'IDLE',
+      pulse_level: statusRes.pulse_level || 'none',
+    }
+    const remoteVersion =
+      typeof statusRes.data_version === 'string' && statusRes.data_version.trim()
+        ? statusRes.data_version.trim()
+        : null
+
+    if (
+      liveStatus.value.enabled &&
+      (liveStatus.value.state === 'LIVE' || liveStatus.value.state === 'STARTING_SOON')
+    ) {
+      try {
+        const snap = await api.get<LiveSnapshot>('/stats/live-results')
+        if (isMountedView && runId === activeLoadId) {
+          liveSnapshot.value = snap
+        }
+      } catch {
+        if (isMountedView && runId === activeLoadId) {
+          liveSnapshot.value = null
+        }
+      }
+    } else {
+      liveSnapshot.value = null
+    }
+    return remoteVersion
+  } catch {
+    return null
+  }
+}
+
+const loadAllData = async (options?: {
+  forceBypass?: boolean
+  keepVisible?: boolean
+  skipEsmFetch?: boolean
+}) => {
+  const forceBypass = Boolean(options?.forceBypass)
+  const keepVisible = Boolean(options?.keepVisible)
+  const skipEsmFetch = Boolean(options?.skipEsmFetch)
+  const runId = ++activeLoadId
+  const userId = auth.user.value?.id || ''
+
   loadError.value = ''
   loadPackagesFromStorage()
 
+  // 1. Natychmiastowy odczyt z cache (bez pełnego SkiLoader)
+  const cached = !forceBypass && userId ? readSquadCache(userId) : null
+  if (cached) {
+    applySnapshotToState(cached)
+    isLoading.value = false
+  } else if (keepVisible) {
+    isLoading.value = false
+    isBackgroundRefreshing.value = true
+  } else {
+    isLoading.value = true
+  }
+
+  // 2. Lekki check /stats/live-status (~20-50ms, cache 15s) + data_version
+  const remoteDataVersion = await refreshLiveStateOnly(forceBypass, runId)
+  if (!isMountedView || runId !== activeLoadId) return
+
+  // 3. Jeśli dataVersion zgadza się i cache ma < 5 min -> ZERO ciężkich refetchów!
+  if (!forceBypass && cached && isSquadCacheFresh(cached, remoteDataVersion)) {
+    currentDataVersion = remoteDataVersion
+    isBackgroundRefreshing.value = false
+    return
+  }
+
+  // 4. Stale / brak cache / forceBypass -> dociągnij świeże dane (w tle jeśli coś już widać)
+  const isBg = Boolean(cached) || keepVisible
+  if (isBg) {
+    isBackgroundRefreshing.value = true
+  }
+
+  let hasLoadFailure = false
   try {
-    const [, , dashRes, liveStatusRes, sessionsRes, calRes] = await Promise.allSettled([
-      fetchEsmStatus(),
-      fetchCatalogAndPrices(),
-      api.get<any>('/stats/dashboard', { cacheTtlMs: 60000 }),
-      api.get<any>('/stats/live-status'),
+    const [, , dashRes, sessionsRes, calRes] = await Promise.allSettled([
+      skipEsmFetch ? Promise.resolve() : fetchEsmStatus(),
+      fetchCatalogAndPrices(forceBypass),
+      api.get<any>('/stats/dashboard', forceBypass ? undefined : { cacheTtlMs: 60000 }),
       api.post<SessionListItem[]>('/stats/sessions', {
         category: 'WC',
         season: currentSeason,
         limit: 80,
         skip: 0,
       }),
-      api.get<{ events?: CalendarEvent[] }>(`/stats/calendar?season=${encodeURIComponent(currentSeason)}&category=WC`, {
-        cacheTtlMs: 300000,
-      }),
+      api.get<{ events?: CalendarEvent[] }>(
+        `/stats/calendar?season=${encodeURIComponent(currentSeason)}&category=WC`,
+        forceBypass ? undefined : { cacheTtlMs: 300000 },
+      ),
     ])
 
+    if (!isMountedView || runId !== activeLoadId) return
+
     if (hasEsmMyTeam.value) {
-      selectedSquadSource.value = 'esm'
-    } else if (customSquads.value.length > 0) {
-      selectedSquadSource.value = customSquads.value[0]!.id
+      if (!cached || selectedSquadSource.value === 'esm' || !customSquads.value.some((s) => s.id === selectedSquadSource.value)) {
+        setSquadSourceSilently('esm')
+      }
+    } else if (customSquads.value.length > 0 && !customSquads.value.some((s) => s.id === selectedSquadSource.value)) {
+      setSquadSourceSilently(customSquads.value[0]!.id)
     }
 
     if (dashRes.status === 'fulfilled' && dashRes.value?.next_competition) {
       nextComp.value = dashRes.value.next_competition
-    }
-
-    if (liveStatusRes.status === 'fulfilled' && liveStatusRes.value) {
-      liveStatus.value = {
-        enabled: Boolean(liveStatusRes.value.enabled),
-        state: liveStatusRes.value.state || 'IDLE',
-        pulse_level: liveStatusRes.value.pulse_level || 'none',
-      }
-      if (liveStatus.value.enabled && (liveStatus.value.state === 'LIVE' || liveStatus.value.state === 'STARTING_SOON')) {
-        try {
-          liveSnapshot.value = await api.get<LiveSnapshot>('/stats/live-results')
-        } catch {
-          liveSnapshot.value = null
-        }
-      }
     }
 
     if (sessionsRes.status === 'fulfilled' && Array.isArray(sessionsRes.value)) {
@@ -1437,12 +1583,17 @@ const loadAllData = async () => {
       const latestWithResults = grouped.find((w) => w.hasCompResults) || grouped.find((w) => w.hasAnyResults)
       if (latestWithResults) {
         try {
-          weekendSummary.value = await api.get<WeekendSummaryPayload>(
+          const freshSummary = await api.get<WeekendSummaryPayload>(
             `/stats/weekend/${encodeURIComponent(latestWithResults.key)}/summary?category=WC`,
-            { cacheTtlMs: 60000 },
+            forceBypass ? undefined : { cacheTtlMs: 60000 },
           )
+          if (isMountedView && runId === activeLoadId) {
+            weekendSummary.value = freshSummary
+          }
         } catch {
-          weekendSummary.value = null
+          if (!isBg && isMountedView && runId === activeLoadId) {
+            weekendSummary.value = null
+          }
         }
       }
     }
@@ -1457,33 +1608,68 @@ const loadAllData = async () => {
     }
 
     await fetchMissingSquadAthletes()
+    if (!isMountedView || runId !== activeLoadId) return
+    currentDataVersion = remoteDataVersion
   } catch {
-    loadError.value = t('mySquad.errorLoad')
+    hasLoadFailure = true
+    if (!isBg) {
+      loadError.value = t('mySquad.errorLoad')
+    }
   } finally {
-    isLoading.value = false
+    if (isMountedView && runId === activeLoadId && !isBg) {
+      isLoading.value = false
+    }
   }
 
-  if (hasAnySquad.value) {
-    fetchSquadHistory()
-    fetchHillStatsForSquad()
+  try {
+    if (hasAnySquad.value && isMountedView && runId === activeLoadId) {
+      await Promise.allSettled([
+        fetchSquadHistory(forceBypass),
+        fetchHillStatsForSquad(forceBypass),
+      ])
+    }
+    if (!hasLoadFailure && isMountedView && runId === activeLoadId && userId) {
+      persistCurrentSnapshot(userId, remoteDataVersion)
+    }
+  } finally {
+    if (isMountedView && runId === activeLoadId) {
+      isLoading.value = false
+      isBackgroundRefreshing.value = false
+    }
   }
 }
 
 const handleSyncEsm = async () => {
+  clearSquadCache()
+  clearApiCache('/stats/')
+  clearApiCache('/esm/')
+  clearApiCache('/athletes/')
   await syncEsmInline()
   if (hasEsmMyTeam.value) {
-    selectedSquadSource.value = 'esm'
+    setSquadSourceSilently('esm')
   }
-  await fetchMissingSquadAthletes()
-  await fetchSquadHistory()
+  await loadAllData({ forceBypass: true, keepVisible: true, skipEsmFetch: true })
 }
 
-watch(selectedSquadSource, async () => {
+watch(selectedSquadSource, async (newVal) => {
+  if (newVal === lastSilentSource) {
+    lastSilentSource = null
+    return
+  }
   selectedSellKey.value = ''
+  clearSquadCache()
   if (!isLoading.value) {
-    await fetchMissingSquadAthletes()
-    await fetchSquadHistory()
-    await fetchHillStatsForSquad()
+    isBackgroundRefreshing.value = true
+    try {
+      await fetchMissingSquadAthletes()
+      await Promise.allSettled([
+        fetchSquadHistory(false),
+        fetchHillStatsForSquad(false),
+      ])
+      persistCurrentSnapshot(auth.user.value?.id, currentDataVersion)
+    } finally {
+      isBackgroundRefreshing.value = false
+    }
   }
 })
 
@@ -1854,6 +2040,7 @@ const handleWindowKeydown = (e: KeyboardEvent) => {
 }
 
 onMounted(() => {
+  isMountedView = true
   loadAllData()
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', handleWindowKeydown)
@@ -1864,6 +2051,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  isMountedView = false
+  activeLoadId += 1
   if (typeof window !== 'undefined') {
     window.removeEventListener('keydown', handleWindowKeydown)
   }
@@ -1949,6 +2138,10 @@ onUnmounted(() => {
               <span v-if="isLiveSessionActive" class="hero-live-pill">
                 <span class="live-dot" aria-hidden="true"></span>
                 LIVE
+              </span>
+              <span v-if="isBackgroundRefreshing" class="hero-refresh-pill" role="status" aria-live="polite">
+                <AppIcon name="refresh" :size="11" class="spinning" />
+                <span>{{ t('common.refreshing') }}</span>
               </span>
             </div>
 
@@ -2640,6 +2833,24 @@ onUnmounted(() => {
                       <AppIcon name="trending-up" :size="13" />
                       {{ t('mySquad.transferBuyTitle') }}
                     </span>
+                    <div class="transfer-scope-toggle" role="group">
+                      <button
+                        type="button"
+                        class="tst-btn"
+                        :class="{ active: transferScope === 'wc' }"
+                        @click="transferScope = 'wc'"
+                      >
+                        {{ t('mySquad.transferScopeWc') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="tst-btn"
+                        :class="{ active: transferScope === 'all' }"
+                        @click="transferScope = 'all'"
+                      >
+                        {{ t('mySquad.transferScopeAll') }}
+                      </button>
+                    </div>
                     <span class="tsb-hint">
                       {{ t('mySquad.transferBuyFor', { name: transferSuggestions.target.name }) }}
                     </span>
@@ -2665,8 +2876,8 @@ onUnmounted(() => {
                           <span class="rep-diff">{{ formatPriceDiff(cand.price, transferSuggestions.target.price) }}</span>
                         </span>
                         <FormStrip
-                          v-if="buildFormStripItems(cand.recent_form, cand.recent_ranks).length > 0"
-                          :items="buildFormStripItems(cand.recent_form, cand.recent_ranks)"
+                          v-if="buildFormStripItems(cand.display_form, cand.display_ranks).length > 0"
+                          :items="buildFormStripItems(cand.display_form, cand.display_ranks)"
                           :max="5"
                         />
                       </div>
@@ -3185,6 +3396,19 @@ onUnmounted(() => {
   background: rgba(225, 29, 72, 0.22);
   border: 1px solid rgba(244, 63, 94, 0.5);
   color: #fecdd3;
+}
+
+.hero-refresh-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 1.5px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  color: #e2e8f0;
 }
 
 .live-dot {
@@ -4460,6 +4684,7 @@ onUnmounted(() => {
 }
 
 .module-body {
+  flex: 1 1 auto;
   padding: 12px 16px 15px;
   border-top: 1px solid var(--color-border-subtle);
   display: flex;
@@ -4474,6 +4699,7 @@ onUnmounted(() => {
 }
 
 .module-footer-link {
+  margin-top: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -4603,6 +4829,38 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.transfer-scope-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  gap: 2px;
+}
+
+.tst-btn {
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.tst-btn:hover {
+  color: var(--color-text-primary);
+}
+
+.tst-btn.active {
+  background: var(--color-primary);
+  color: #fff;
 }
 
 .tsb-pill {
@@ -4911,6 +5169,88 @@ onUnmounted(() => {
 }
 
 /* --- RESPONSIVE BREAKPOINTS --- */
+@media (min-width: 768px) {
+  .squad-hero {
+    padding: 16px 20px;
+    gap: 12px;
+  }
+
+  .hero-kpi-card {
+    padding: 7px 12px;
+    gap: 1px;
+  }
+
+  .hero-actions,
+  .hero-actions.actions-count-2,
+  .hero-actions.actions-count-1 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .hero-cta {
+    flex: 0 0 auto;
+    padding: 7px 14px;
+    font-size: 0.78rem;
+  }
+
+  .hill-arena {
+    max-width: 820px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .arena-layer {
+    padding: 18px 20px 14px;
+    gap: 14px;
+  }
+
+  .arena-row {
+    gap: 14px;
+  }
+
+  .arena-tile {
+    padding: 10px 8px 8px;
+    gap: 8px;
+  }
+
+  .at-bib-wrap {
+    height: 60px;
+  }
+
+  .at-suit-svg {
+    width: 72px;
+    height: 60px;
+  }
+
+  .at-bib-initials {
+    font-size: 0.82rem;
+  }
+
+  .at-nameplate {
+    padding: 4px 6px;
+  }
+
+  .at-name {
+    font-size: 0.84rem;
+  }
+
+  .at-scorebar {
+    padding: 4px 7px;
+    font-size: 0.74rem;
+  }
+
+  .at-price {
+    font-size: 0.7rem;
+  }
+
+  .modules-grid {
+    align-items: stretch;
+  }
+}
+
 @media (max-width: 1023px) {
   /* Break out of App.vue .app-content 12px side padding for full-width squad readability */
   .my-squad-page {

@@ -7,6 +7,7 @@ import { useFeedback } from '@/composables/useFeedback'
 import { useNotifications } from '@/stores/notifications'
 import { useI18n, type LocaleCode } from '@/i18n'
 import { useTheme } from '@/composables/useTheme'
+import { useFantasyPkConfig } from '@/composables/useFantasyPkConfig'
 import AppIcon from '@/components/AppIcon.vue'
 import { api, clearApiCache } from '@/api/client'
 
@@ -17,6 +18,7 @@ const route = useRoute()
 const router = useRouter()
 const { locale, currentOption, locales, setLocale, t } = useI18n()
 const { isDark, toggleTheme } = useTheme()
+const { isEnabled: isFantasyPkEnabled, ensureFantasyPkConfig } = useFantasyPkConfig()
 const isLangDropdownOpen = ref<boolean>(false)
 const {
   unreadCount,
@@ -49,7 +51,7 @@ const isStatsResultsActive = computed(() =>
   ['/standings', '/sessions', '/weekend', '/stats'].some((p) => route.path.startsWith(p))
 )
 const isFantasyActive = computed(() =>
-  ['/my-squad', '/draft', '/predictions'].some((p) => route.path.startsWith(p))
+  ['/my-squad', '/draft', '/predictions', '/fantasy-pk'].some((p) => route.path.startsWith(p))
 )
 
 const LAST_SEEN_RESULTS_STORAGE_KEY = 'fantaski_last_seen_results_at'
@@ -452,6 +454,7 @@ onMounted(async () => {
   window.addEventListener('appinstalled', handleAppInstalled)
   isAppInstalled.value = detectStandaloneMode()
   isIosDevice.value = /iphone|ipad|ipod/i.test(navigator.userAgent || '')
+  ensureFantasyPkConfig()
   if (auth.sessionExpiredReason.value === 'expired' && isProtectedRoute(router.currentRoute.value)) {
     handleAutoExpiredRedirect()
     return
@@ -666,6 +669,18 @@ onUnmounted(() => {
                 <AppIcon name="table" :size="15" />
                 <span>{{ t('nav.draft') }}</span>
                 <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
+              </RouterLink>
+              <RouterLink
+                v-if="isFantasyPkEnabled"
+                to="/fantasy-pk"
+                @click="closeNavigation"
+                :class="{ 'nav-locked': !auth.isAuthenticated.value }"
+                :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleFantasyPk')"
+              >
+                <AppIcon name="mountain" :size="15" />
+                <span>{{ t('nav.fantasyPk') }}</span>
+                <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
+                <span class="badge-beta-mini">{{ t('nav.betaBadge') }}</span>
               </RouterLink>
               <RouterLink
                 to="/predictions"
@@ -1492,6 +1507,24 @@ onUnmounted(() => {
   padding: 1px 4px;
   border-radius: 3px;
   margin-left: auto;
+}
+
+.badge-beta-mini {
+  background: rgba(14, 165, 233, 0.2);
+  color: #0284c7;
+  border: 1px solid rgba(14, 165, 233, 0.45);
+  font-size: 0.58em;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-left: auto;
+  letter-spacing: 0.04em;
+}
+
+:global(:root[data-theme="dark"]) .badge-beta-mini {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.45);
 }
 
 .badge-lite-mini {

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
 import { useI18n } from '@/i18n'
 import { buildFisSeasonOptions, getCurrentFisSeason, getFisSeasonRangeLabel } from '@/utils/season'
 
 const { t, bcp47Locale, formatCategory, formatJumpersCount, formatHillType } = useI18n()
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
-import { api } from '@/api/client'
+import { api, formatApiErrorDetail } from '@/api/client'
 
 interface Hill {
   hill_id: string
@@ -45,6 +45,21 @@ interface AvailableAthlete {
   scored_current_season?: boolean
 }
 
+interface OfficialStartListAthlete {
+  fis_code: number | string
+  full_name: string
+  country_code: string
+  price: number | null
+  has_price: boolean
+}
+
+interface OfficialStartListResponse {
+  found: boolean
+  source_label: string
+  count: number
+  athletes: OfficialStartListAthlete[]
+}
+
 interface AthleteProfile {
   code: string
   icon: string
@@ -77,12 +92,24 @@ interface PredictedAthlete {
   is_tier_debutant?: boolean
   tier_starts_count?: number
   tier_experience_ratio?: number
+  fc_gem?: boolean
+  fc_gem_stats?: {
+    fc_starts: number
+    fc_top10_count: number
+    fc_wins: number
+    fc_best_rank: number | null
+  }
   profiles: AthleteProfile[]
   sequence_index?: number
   effective_headwind?: number
   wind_profile?: string
   headwind_efficiency?: number
   tailwind_penalty?: number
+  discipline_card?: {
+    card?: 'yellow' | 'red' | null
+    dsq_count?: number
+    nps_count?: number
+  } | null
 }
 
 interface WeatherCorridor {
@@ -101,6 +128,11 @@ interface WeekendSessionInfo {
   title: string
   jumpers_count: number
 }
+
+// --- Tryb prognozy: PŚ (WC) vs Puchar Kontynentalny (COC / PK) ---
+const predictionMode = ref<'WC' | 'COC'>('WC')
+const isPkMode = computed(() => predictionMode.value === 'COC')
+let isSwitchingMode = false
 
 // --- Stan Skoczni i Daty ---
 const hills = ref<Hill[]>([])
@@ -122,26 +154,64 @@ const upcomingCompetition = ref<any>(null)
 const isFetchingUpcoming = ref(false)
 const isInitializing = ref(true)
 
+const inferHillType = (size?: number | null, fallback?: string | null): string => {
+  const n = Number(size)
+  if (Number.isFinite(n) && n > 0) {
+    if (n >= 185) return 'FLYING'
+    if (n >= 110) return 'LARGE'
+    if (n >= 85) return 'NORMAL'
+    return 'SMALL'
+  }
+  return (fallback || 'LARGE').toUpperCase()
+}
+
+const applyHillFromCompetitionData = (data: any) => {
+  const targetId = String(data?.hill_id || '').trim()
+  const targetPlace = String(data?.place || '').trim()
+  const targetSize = data?.hill_size ? Number(data.hill_size) : null
+  const placeLow = targetPlace.toLowerCase()
+
+  let matched = targetId ? hills.value.find(h => h.hill_id === targetId) : undefined
+  if (!matched && placeLow) {
+    const candidates = hills.value.filter(h => String(h.place || '').trim().toLowerCase() === placeLow)
+    matched =
+      (targetSize ? candidates.find(h => Number(h.size) === targetSize) : undefined) ||
+      candidates[0]
+  }
+
+  if (matched) {
+    selectedHillId.value = matched.hill_id
+    isCustomHill.value = false
+  } else if (targetPlace) {
+    isCustomHill.value = true
+    customPlace.value = targetPlace
+    customHillSize.value = targetSize || 130
+    customHillType.value = inferHillType(targetSize, data?.hill_type)
+  } else if (hills.value.length > 0 && !hills.value.some(h => h.hill_id === selectedHillId.value)) {
+    selectedHillId.value = hills.value[0]!.hill_id
+    isCustomHill.value = false
+  }
+}
+
 const fetchUpcomingCompetition = async () => {
+  const mode = predictionMode.value
   try {
     isFetchingUpcoming.value = true
-    const data = await api.get('/prediction/next-competition')
+    const data = await api.get(`/prediction/next-competition?category=${encodeURIComponent(mode)}`)
+    if (predictionMode.value !== mode) return
     if (data && data.found) {
       upcomingCompetition.value = data
-      // Automatycznie ustaw najbliższy konkurs w formularzu
-      if (data.hill_id) {
-        selectedHillId.value = data.hill_id
-        isCustomHill.value = false
-      }
+      // Automatycznie ustaw najbliższy konkurs w formularzu (bez pustego selecta)
+      applyHillFromCompetitionData(data)
       if (data.date) {
         selectedDate.value = data.date
       }
       if (data.time) {
         selectedTime.value = data.time
       }
-      if (data.competition_type) {
-        selectedCompetitionType.value = data.competition_type
-      }
+      selectedCompetitionType.value = isPkMode.value ? 'COC' : (data.competition_type || 'WC')
+    } else {
+      upcomingCompetition.value = null
     }
   } catch (e) {
     console.error('Błąd pobierania najbliższych zawodów z kalendarza FIS:', e)
@@ -150,16 +220,14 @@ const fetchUpcomingCompetition = async () => {
   }
 }
 
-const applyUpcomingCompetition = () => {
+const applyUpcomingCompetition = async () => {
   if (!upcomingCompetition.value) return
   const data = upcomingCompetition.value
-  if (data.hill_id) {
-    selectedHillId.value = data.hill_id
-    isCustomHill.value = false
-  }
+  applyHillFromCompetitionData(data)
   if (data.date) selectedDate.value = data.date
   if (data.time) selectedTime.value = data.time
-  if (data.competition_type) selectedCompetitionType.value = data.competition_type
+  selectedCompetitionType.value = isPkMode.value ? 'COC' : (data.competition_type || 'WC')
+  await fetchOfficialStartList()
 }
 
 // --- Stan Pogody ---
@@ -203,7 +271,7 @@ const fetchCalendarForModal = async () => {
     )
     calendarEvents.value = data.events || []
   } catch (e: any) {
-    calendarError.value = e?.message || t('pred.errFetchCal')
+    calendarError.value = formatApiErrorDetail(e?.detail ?? e?.message ?? e, t('pred.errFetchCal'))
   } finally {
     isLoadingCalendar.value = false
   }
@@ -244,7 +312,7 @@ const applyCalendarEvent = async (ev: any) => {
   }
 
   if (ev?.category_code) {
-    selectedCompetitionType.value = ev.category_code
+    selectedCompetitionType.value = isPkMode.value ? 'COC' : ev.category_code
   }
   if (targetSess?.date) {
     selectedDate.value = String(targetSess.date).slice(0, 10)
@@ -256,7 +324,7 @@ const applyCalendarEvent = async (ev: any) => {
   }
 
   showCalendarModal.value = false
-  await fetchWeatherForecast()
+  await Promise.all([fetchWeatherForecast(), fetchOfficialStartList()])
 }
 
 // --- Stan Listy Startowej (Zarządzanie skoczkami z wyceną) ---
@@ -268,6 +336,18 @@ const showAutocomplete = ref(false)
 const showLegendModal = ref(false)
 const expandedPredRow = ref<string | null>(null)
 const isTableFullScreen = ref(false)
+
+// --- Stan Oficjalnej Listy Startowej FIS (PDF) ---
+const officialStartList = ref<OfficialStartListResponse>({
+  found: false,
+  source_label: '',
+  count: 0,
+  athletes: [],
+})
+const isFetchingStartList = ref(false)
+const useOfficialStartList = ref(false)
+let startListRequestSeq = 0
+let startListDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
 const toggleExpandedPredRow = (code: string | number) => {
   const key = String(code)
@@ -348,10 +428,11 @@ const currentHill = computed(() => {
   }
   const found = hills.value.find(h => h.hill_id === selectedHillId.value)
   if (found) {
+    const resolvedSize = found.size || 130
     return {
       place: found.place || 'Zakopane',
-      size: found.size || 130,
-      type: found.type || 'LARGE',
+      size: resolvedSize,
+      type: inferHillType(resolvedSize, found.type),
       id: found.hill_id
     }
   }
@@ -407,18 +488,57 @@ const fetchHills = async () => {
   }
 }
 
-// Pobranie listy dostępnych skoczków (z domyślnym filtrem price != null)
+// Pobranie listy dostępnych skoczków (z domyślnym filtrem price != null lub cen PK w trybie COC)
 const fetchAvailableAthletes = async () => {
+  const mode = predictionMode.value
   try {
-    const data = await api.get('/prediction/available-athletes')
+    const data = await api.get(`/prediction/available-athletes?competition_type=${encodeURIComponent(mode)}`)
+    if (predictionMode.value !== mode) return
     availableAthletes.value = data
-    // Domyślnie załaduj dokładnie skoczków z wyceną (price != null)
+    // Domyślnie załaduj dokładnie skoczków z wyceną (dla WC: price != null, dla PK: ceny PK z pk_athletes_prices)
     selectedFisCodes.value = availableAthletes.value
       .filter(a => a.has_price)
       .map(a => String(a.fis_code))
   } catch (e) {
     console.error('Błąd pobierania skoczków:', e)
   }
+}
+
+// Przełączanie trybu Puchar Świata (WC) <-> Puchar Kontynentalny (PK / COC)
+const switchPredictionMode = async (mode: 'WC' | 'COC') => {
+  if (predictionMode.value === mode) return
+  isSwitchingMode = true
+  try {
+    predictionMode.value = mode
+    selectedCompetitionType.value = mode
+    calendarCategory.value = mode
+    calendarEvents.value = []
+    upcomingCompetition.value = null
+    predictions.value = []
+    detectedWeekendSessions.value = []
+    weatherCorridor.value = null
+    errorMsg.value = null
+    highlightedFisCode.value = null
+    filterMode.value = 'all'
+    tableSearch.value = ''
+    sortKey.value = 'predicted_rank'
+    sortOrder.value = 'asc'
+    currentPreset.value = 'priced'
+    officialStartList.value = { found: false, source_label: '', count: 0, athletes: [] }
+    useOfficialStartList.value = false
+
+    await Promise.all([
+      fetchUpcomingCompetition(),
+      fetchAvailableAthletes(),
+    ])
+    await Promise.all([
+      fetchWeatherForecast(),
+      fetchOfficialStartList(),
+    ])
+  } finally {
+    isSwitchingMode = false
+  }
+  await runPrediction()
 }
 
 // Zarządzanie listą startową
@@ -440,12 +560,89 @@ const removeAthlete = (fisCode: string | number) => {
   })
 }
 
-const currentPreset = ref<'priced' | 'scored' | 'top30' | 'pol' | 'clear' | 'custom'>('priced')
+const currentPreset = ref<'official' | 'priced' | 'scored' | 'top30' | 'pol' | 'clear' | 'custom'>('priced')
 const scoredCount = computed(() => availableAthletes.value.filter(a => a.scored_current_season === true).length)
+
+const applyOfficialStartList = () => {
+  if (!officialStartList.value.found || officialStartList.value.athletes.length === 0) return
+  currentPreset.value = 'official'
+  useOfficialStartList.value = true
+  selectedFisCodes.value = officialStartList.value.athletes.map(a => String(a.fis_code))
+}
+
+const onToggleOfficialStartList = () => {
+  if (!officialStartList.value.found) {
+    useOfficialStartList.value = false
+    return
+  }
+  if (useOfficialStartList.value) {
+    applyOfficialStartList()
+  } else if (currentPreset.value === 'official') {
+    applyAthletePreset('priced')
+  }
+}
+
+const fetchOfficialStartList = async () => {
+  const place = (currentHill.value.place || '').trim()
+  const dateStr = (selectedDate.value || '').trim()
+  const compType = (selectedCompetitionType.value || 'WC').trim()
+  if (!place || !dateStr) {
+    officialStartList.value = { found: false, source_label: '', count: 0, athletes: [] }
+    useOfficialStartList.value = false
+    return
+  }
+
+  const reqId = ++startListRequestSeq
+  isFetchingStartList.value = true
+  try {
+    const data = await api.get<OfficialStartListResponse>(
+      `/prediction/start-list?hill_place=${encodeURIComponent(place)}&date=${encodeURIComponent(dateStr)}&competition_type=${encodeURIComponent(compType)}`
+    )
+    if (reqId !== startListRequestSeq) return
+
+    if (data && data.found && Array.isArray(data.athletes) && data.athletes.length > 0) {
+      officialStartList.value = {
+        found: true,
+        source_label: data.source_label || 'Start List PDF',
+        count: data.count || data.athletes.length,
+        athletes: data.athletes,
+      }
+      useOfficialStartList.value = true
+      selectedFisCodes.value = data.athletes.map(a => String(a.fis_code))
+      currentPreset.value = 'official'
+    } else {
+      officialStartList.value = { found: false, source_label: '', count: 0, athletes: [] }
+      useOfficialStartList.value = false
+      if (currentPreset.value === 'official') {
+        selectedFisCodes.value = availableAthletes.value
+          .filter(a => a.has_price)
+          .map(a => String(a.fis_code))
+        currentPreset.value = 'priced'
+      }
+    }
+  } catch (e) {
+    if (reqId !== startListRequestSeq) return
+    console.warn('Nie udało się sprawdzić oficjalnej listy startowej PDF:', e)
+    officialStartList.value = { found: false, source_label: '', count: 0, athletes: [] }
+    useOfficialStartList.value = false
+  } finally {
+    if (reqId === startListRequestSeq) {
+      isFetchingStartList.value = false
+    }
+  }
+}
+
+const scheduleFetchOfficialStartList = () => {
+  if (startListDebounceTimer) clearTimeout(startListDebounceTimer)
+  startListDebounceTimer = setTimeout(() => {
+    fetchOfficialStartList()
+  }, 350)
+}
 
 // Presety listy startowej
 const applyAthletePreset = (preset: 'priced' | 'scored' | 'top30' | 'pol' | 'clear') => {
   currentPreset.value = preset
+  useOfficialStartList.value = false
   if (preset === 'priced') {
     selectedFisCodes.value = availableAthletes.value
       .filter(a => a.has_price)
@@ -514,7 +711,7 @@ const fetchWeatherForecast = async () => {
 
 // Uruchomienie predykcji
 const runPrediction = async () => {
-  if (selectedFisCodes.value.length === 0) {
+  if (!isPkMode.value && selectedFisCodes.value.length === 0) {
     errorMsg.value = t('pred.errEmptyRoster')
     return
   }
@@ -527,11 +724,12 @@ const runPrediction = async () => {
       hill_size: currentHill.value.size,
       hill_type: currentHill.value.type,
       hill_id: currentHill.value.id,
-      competition_type: selectedCompetitionType.value,
+      competition_type: isPkMode.value ? 'COC' : selectedCompetitionType.value,
       date: selectedDate.value,
       time: selectedTime.value,
       weather: weather.value,
       fis_codes: selectedFisCodes.value,
+      use_official_start_list: useOfficialStartList.value,
       num_simulations: 100
     }
 
@@ -540,7 +738,7 @@ const runPrediction = async () => {
     detectedWeekendSessions.value = data.weekend_sessions_detected || []
     weatherCorridor.value = data.corridor || null
   } catch (err: any) {
-    errorMsg.value = err.message || t('pred.errPredict')
+    errorMsg.value = formatApiErrorDetail(err?.detail ?? err?.message ?? err, t('pred.errPredict'))
   } finally {
     isPredicting.value = false
   }
@@ -581,6 +779,7 @@ const applyWeatherPreset = (type: 'headwind' | 'tailwind' | 'calm' | 'thaw') => 
 
 const profileTagKeyMap: Record<string, { labelKey: string; descKey: string }> = {
   lower_tier_gem: { labelKey: 'pred.profGem', descKey: 'pred.legendGemDesc' },
+  fc_gem: { labelKey: 'pred.profFcGem', descKey: 'pred.legendFcGemDesc' },
   clutch: { labelKey: 'pred.profClutch', descKey: 'pred.legendClutchDesc' },
   training_champ: { labelKey: 'pred.profChoker', descKey: 'pred.legendChokerDesc' },
   balanced_pressure: { labelKey: 'pred.profBalanced', descKey: 'pred.legendBalancedDesc' },
@@ -646,6 +845,209 @@ const podiumAthletes = computed(() => {
   return predictions.value.slice(0, 3)
 })
 
+interface RecommendationCard {
+  key: 'safe' | 'value' | 'gem' | 'risk'
+  tone: 'safe' | 'value' | 'gem' | 'risk'
+  icon: string
+  badge: string
+  athlete: PredictedAthlete
+  primaryMetric: string
+  secondaryMeta: string
+  extraCount?: number
+}
+
+const highlightedFisCode = ref<string | null>(null)
+let highlightTimer: ReturnType<typeof setTimeout> | null = null
+
+const wcRecommendations = computed<RecommendationCard[]>(() => {
+  const list = predictions.value
+  if (!list || list.length === 0) return []
+
+  const cards: RecommendationCard[] = []
+  const byRank = [...list].sort((a, b) => a.predicted_rank - b.predicted_rank)
+
+  // 1. Pewniak (Najbezpieczniejszy): najwyższa łączna prognoza + powtarzalność / szansa na Top 10
+  const maxPts = Math.max(...byRank.map(a => a.predicted_points || 0), 1)
+  const safePool = byRank.slice(0, Math.min(15, byRank.length))
+  const safePick = [...safePool].sort((a, b) => {
+    const scoreA =
+      0.45 * ((a.predicted_points || 0) / maxPts) * 100 +
+      0.30 * (a.top10_probability ?? 0) +
+      0.25 * (a.consistency_score ?? 0)
+    const scoreB =
+      0.45 * ((b.predicted_points || 0) / maxPts) * 100 +
+      0.30 * (b.top10_probability ?? 0) +
+      0.25 * (b.consistency_score ?? 0)
+    return scoreB - scoreA
+  })[0]
+
+  if (safePick) {
+    cards.push({
+      key: 'safe',
+      tone: 'safe',
+      icon: '🛡️',
+      badge: t('pred.recSafeTitle'),
+      athlete: safePick,
+      primaryMetric: `${safePick.predicted_points.toFixed(1)} ${t('common.pts')}`,
+      secondaryMeta: t('pred.recSafeMeta', {
+        rank: safePick.predicted_rank,
+        top10: Math.round(safePick.top10_probability ?? 0),
+        stab: Math.round(safePick.consistency_score ?? 0),
+      }),
+    })
+  }
+
+  // 2. Opłacalny wybór (pkt / cena): tylko gdy użytkownik ma dostęp do cen
+  const priced = list.filter(a => a.price !== null && a.price !== undefined && Number(a.price) > 0)
+  if (priced.length > 0) {
+    const pricedTop30 = priced.filter(a => a.predicted_rank <= 30)
+    const valuePool = pricedTop30.length > 0 ? pricedTop30 : priced
+    const valuePick = [...valuePool].sort((a, b) => {
+      const ratioA = (a.predicted_points || 0) / Number(a.price)
+      const ratioB = (b.predicted_points || 0) / Number(b.price)
+      return ratioB - ratioA
+    })[0]
+
+    if (valuePick) {
+      const ratio = (valuePick.predicted_points || 0) / Number(valuePick.price)
+      cards.push({
+        key: 'value',
+        tone: 'value',
+        icon: '💎',
+        badge: t('pred.recValueTitle'),
+        athlete: valuePick,
+        primaryMetric: t('pred.recValueRatio', { ratio: ratio.toFixed(1) }),
+        secondaryMeta: t(isPkMode.value ? 'pred.recValueMetaPk' : 'pred.recValueMeta', {
+          rank: valuePick.predicted_rank,
+          price: Number(valuePick.price).toFixed(1),
+        }),
+      })
+    }
+  }
+
+  // 3. Czarny koń / Perełka (w trybie PK: „Perełka FC (FIS Cup)” na bazie flagi fc_gem)
+  let excludedCodes = new Set<string>()
+  if (priced.length > 8) {
+    const topPriced = [...priced].sort((a, b) => Number(b.price) - Number(a.price)).slice(0, 8)
+    excludedCodes = new Set(topPriced.map(a => String(a.fis_code)))
+  } else {
+    excludedCodes = new Set(byRank.slice(0, Math.min(3, byRank.length)).map(a => String(a.fis_code)))
+  }
+
+  const outsideTopPriced = byRank.filter(a => !excludedCodes.has(String(a.fis_code)))
+  const fcGemTagged = isPkMode.value
+    ? byRank.filter(a => a.fc_gem || a.profiles?.some(p => p.code === 'fc_gem'))
+    : []
+  const wcGemTagged = !isPkMode.value
+    ? outsideTopPriced.filter(a => a.profiles?.some(p => p.code === 'lower_tier_gem'))
+    : []
+  const gemPick = isPkMode.value
+    ? (fcGemTagged.length > 0 ? fcGemTagged : outsideTopPriced)[0]
+    : (wcGemTagged.length > 0 ? wcGemTagged : outsideTopPriced)[0]
+
+  if (gemPick) {
+    const hasPrice = gemPick.price !== null && gemPick.price !== undefined && Number(gemPick.price) > 0
+    cards.push({
+      key: 'gem',
+      tone: 'gem',
+      icon: isPkMode.value ? '💎' : '🚀',
+      badge: isPkMode.value ? t('pred.recFcGemTitle') : t('pred.recGemTitle'),
+      athlete: gemPick,
+      primaryMetric: `#${gemPick.predicted_rank}`,
+      secondaryMeta: hasPrice
+        ? t(isPkMode.value ? 'pred.recFcGemMetaPrice' : 'pred.recGemMetaPrice', {
+            pts: gemPick.predicted_points.toFixed(1),
+            price: Number(gemPick.price).toFixed(1),
+          })
+        : t(isPkMode.value ? 'pred.recFcGemMetaNoPrice' : 'pred.recGemMetaNoPrice', {
+            pts: gemPick.predicted_points.toFixed(1),
+          }),
+    })
+  }
+
+  // 4. Uwaga / Ryzyko: kartka FIS lub brak na oficjalnej liście PDF wśród faworytów (Top 10), ewentualnie wysoka zmienność
+  const favorites = byRank.slice(0, Math.min(10, byRank.length))
+  const startListSet =
+    officialStartList.value.found && officialStartList.value.athletes.length > 0
+      ? new Set(officialStartList.value.athletes.map(a => String(a.fis_code)))
+      : null
+
+  const cardFlagged = favorites.filter(a => a.discipline_card?.card === 'red' || a.discipline_card?.card === 'yellow')
+  const missingFromPdf = startListSet ? favorites.filter(a => !startListSet.has(String(a.fis_code))) : []
+  const volatileFavs = favorites
+    .filter(a => a.profiles?.some(p => p.code === 'volatile') || (a.consistency_score ?? 100) < 55)
+    .sort((a, b) => (a.consistency_score ?? 100) - (b.consistency_score ?? 100))
+
+  if (cardFlagged.length > 0) {
+    const redFirst = [...cardFlagged].sort((a, b) =>
+      a.discipline_card?.card === 'red' ? -1 : b.discipline_card?.card === 'red' ? 1 : a.predicted_rank - b.predicted_rank
+    )
+    const first = redFirst[0]!
+    const cardLabel = first.discipline_card?.card === 'red' ? t('pred.recRiskRedCard') : t('pred.recRiskYellowCard')
+    cards.push({
+      key: 'risk',
+      tone: 'risk',
+      icon: '⚠️',
+      badge: t('pred.recRiskTitle'),
+      athlete: first,
+      primaryMetric: cardLabel,
+      secondaryMeta: t(isPkMode.value ? 'pred.recCardMetaPk' : 'pred.recRiskCardMeta', { rank: first.predicted_rank }),
+      extraCount: redFirst.length > 1 ? redFirst.length - 1 : undefined,
+    })
+  } else if (missingFromPdf.length > 0) {
+    const first = missingFromPdf[0]!
+    cards.push({
+      key: 'risk',
+      tone: 'risk',
+      icon: '⚠️',
+      badge: t('pred.recRiskTitle'),
+      athlete: first,
+      primaryMetric: t('pred.recRiskNotOnPdf'),
+      secondaryMeta: t('pred.recRiskPdfMeta', { rank: first.predicted_rank }),
+      extraCount: missingFromPdf.length > 1 ? missingFromPdf.length - 1 : undefined,
+    })
+  } else if (volatileFavs.length > 0) {
+    const first = volatileFavs[0]!
+    cards.push({
+      key: 'risk',
+      tone: 'risk',
+      icon: '⚠️',
+      badge: t('pred.recRiskTitle'),
+      athlete: first,
+      primaryMetric: t('pred.recRiskVolatile'),
+      secondaryMeta: t('pred.recRiskVolatileMeta', {
+        rank: first.predicted_rank,
+        stab: Math.round(first.consistency_score ?? 0),
+      }),
+      extraCount: volatileFavs.length > 1 ? volatileFavs.length - 1 : undefined,
+    })
+  }
+
+  return cards
+})
+
+const focusPredictedAthlete = async (fisCode: string | number) => {
+  const code = String(fisCode)
+  const visible = filteredPredictions.value.some(a => String(a.fis_code) === code)
+  if (!visible) {
+    filterMode.value = 'all'
+    tableSearch.value = ''
+  }
+
+  highlightedFisCode.value = code
+  if (highlightTimer) clearTimeout(highlightTimer)
+  highlightTimer = setTimeout(() => {
+    highlightedFisCode.value = null
+  }, 2600)
+
+  await nextTick()
+  const targets = Array.from(document.querySelectorAll(`[data-pred-fis="${code}"]`)) as HTMLElement[]
+  const visibleTarget = targets.find(el => el.offsetParent !== null) || targets[0]
+  if (visibleTarget) {
+    visibleTarget.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+}
+
 const formattedTrainedDate = computed(() => {
   if (!modelMeta.value?.trained_at) return t('pred.recent')
   try {
@@ -657,7 +1059,15 @@ const formattedTrainedDate = computed(() => {
 })
 
 watch([selectedHillId, isCustomHill], () => {
-  fetchWeatherForecast()
+  if (!isSwitchingMode) {
+    fetchWeatherForecast()
+  }
+})
+
+watch([selectedHillId, isCustomHill, customPlace, selectedDate, selectedCompetitionType], () => {
+  if (!isInitializing.value && !isSwitchingMode) {
+    scheduleFetchOfficialStartList()
+  }
 })
 
 const onPredictionsKeydown = (e: KeyboardEvent) => {
@@ -668,6 +1078,8 @@ const onPredictionsKeydown = (e: KeyboardEvent) => {
 }
 
 onUnmounted(() => {
+  if (startListDebounceTimer) clearTimeout(startListDebounceTimer)
+  if (highlightTimer) clearTimeout(highlightTimer)
   if (typeof window !== 'undefined') {
     window.removeEventListener('keydown', onPredictionsKeydown)
   }
@@ -685,7 +1097,10 @@ onMounted(async () => {
       fetchAvailableAthletes(),
       fetchModelInfo(),
     ])
-    await fetchWeatherForecast()
+    await Promise.all([
+      fetchWeatherForecast(),
+      fetchOfficialStartList(),
+    ])
     if (selectedFisCodes.value.length > 0) {
       isPredicting.value = true
     }
@@ -704,13 +1119,40 @@ onMounted(async () => {
     <!-- HERO HEADER -->
     <header class="page-hero">
       <div class="hero-content">
-        <div class="hero-badge">
-          <span class="badge-icon">🔮</span>
-          <span>{{ t('pred.heroBadge') }}</span>
+        <div class="hero-top-row">
+          <div class="hero-badge">
+            <span class="badge-icon">{{ isPkMode ? '🏔️' : '🔮' }}</span>
+            <span>{{ isPkMode ? t('pred.pkHeroBadge') : t('pred.heroBadge') }}</span>
+          </div>
+
+          <!-- Przełącznik trybu PŚ / PK -->
+          <div class="pred-mode-switch" role="tablist" :aria-label="t('nav.predictions')">
+            <button
+              type="button"
+              role="tab"
+              class="pred-mode-btn"
+              :class="{ active: !isPkMode }"
+              :aria-selected="!isPkMode"
+              @click="switchPredictionMode('WC')"
+            >
+              {{ t('pred.modeWc') }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="pred-mode-btn"
+              :class="{ active: isPkMode }"
+              :aria-selected="isPkMode"
+              @click="switchPredictionMode('COC')"
+            >
+              <span>{{ t('pred.modePk') }}</span>
+              <span class="pred-mode-beta">{{ t('pred.modeBeta') }}</span>
+            </button>
+          </div>
         </div>
         <h1 class="hero-title">{{ t('nav.predictions') }}</h1>
         <p class="hero-desc">
-          {{ t('pred.heroDesc') }}
+          {{ isPkMode ? t('pred.pkHeroDesc') : t('pred.heroDesc') }}
         </p>
 
         <div class="hero-meta-toggle-row" v-if="modelMeta">
@@ -753,7 +1195,7 @@ onMounted(async () => {
         <div class="upcoming-comp-left">
           <div class="upcoming-badge">
             <span class="pulse-indicator"></span>
-            <strong>{{ t('pred.upcomingBadge') }}</strong>
+            <strong>{{ isPkMode ? t('pred.pkUpcomingBadge') : t('pred.upcomingBadge') }}</strong>
           </div>
           <div class="upcoming-info">
             <span class="upcoming-event-title">
@@ -803,7 +1245,7 @@ onMounted(async () => {
               <label>{{ t('pred.pickHillLabel') }}</label>
               <select v-model="selectedHillId" class="custom-select">
                 <option v-for="h in hills" :key="h.hill_id" :value="h.hill_id">
-                  {{ h.place }} ({{ h.unit || 'HS' }}{{ h.size }}) &bull; {{ formatHillType(h.type) }} [{{ h.country_code }}]
+                  {{ h.place }} ({{ h.unit || 'HS' }}{{ h.size }}) &bull; {{ formatHillType(inferHillType(h.size, h.type)) }} [{{ h.country_code }}]
                 </option>
               </select>
             </div>
@@ -833,11 +1275,11 @@ onMounted(async () => {
             <!-- Wybór rangi zawodów (Liga FIS) -->
             <div class="form-group">
               <label>{{ t('pred.compRankLabel') }}</label>
-              <select v-model="selectedCompetitionType" class="custom-select tier-select">
-                <option value="WC">{{ t('pred.tierWcOpt') }}</option>
-                <option value="GP">{{ t('pred.tierGpOpt') }}</option>
+              <select v-model="selectedCompetitionType" class="custom-select tier-select" :disabled="isPkMode">
+                <option v-if="!isPkMode" value="WC">{{ t('pred.tierWcOpt') }}</option>
+                <option v-if="!isPkMode" value="GP">{{ t('pred.tierGpOpt') }}</option>
                 <option value="COC">{{ t('pred.tierCocOpt') }}</option>
-                <option value="FC">{{ t('pred.tierFcOpt') }}</option>
+                <option v-if="!isPkMode" value="FC">{{ t('pred.tierFcOpt') }}</option>
               </select>
             </div>
 
@@ -869,7 +1311,7 @@ onMounted(async () => {
               <div class="start-list-info">
                 <span class="sl-title">{{ t('pred.rosterTitle') }}</span>
                 <strong class="sl-count">{{ selectedFisCodes.length }}</strong>
-                <span class="sl-badge">{{ currentPreset === 'scored' ? t('pred.presetScored') : (currentPreset === 'priced' ? t('pred.badgePriced') : (currentPreset === 'top30' ? 'TOP 30' : (currentPreset === 'pol' ? t('pred.badgePol') : t('pred.badgeCustom')))) }}</span>
+                <span class="sl-badge">{{ currentPreset === 'official' ? t('pred.badgeOfficial') : (currentPreset === 'scored' ? t('pred.presetScored') : (currentPreset === 'priced' ? t('pred.badgePriced') : (currentPreset === 'top30' ? 'TOP 30' : (currentPreset === 'pol' ? t('pred.badgePol') : t('pred.badgeCustom'))))) }}</span>
               </div>
               <div class="quick-preset-pills">
                 <button
@@ -895,8 +1337,40 @@ onMounted(async () => {
                 class="manage-list-btn"
                 @click="showStartListManager = !showStartListManager"
               >
-                {{ showStartListManager ? `${t('common.collapse')} ▲` : t('pred.rosterPickOpen') }}
+                {{ showStartListManager ? t('common.collapse') : t('pred.rosterPickOpen') }}
               </button>
+
+              <!-- Przełącznik oficjalnej listy startowej FIS (PDF) -->
+              <div class="official-sl-row">
+                <label class="official-sl-toggle" :class="{ disabled: !officialStartList.found }">
+                  <input
+                    v-model="useOfficialStartList"
+                    type="checkbox"
+                    :disabled="!officialStartList.found || isFetchingStartList"
+                    @change="onToggleOfficialStartList"
+                  />
+                  <span>{{ t('pred.officialStartListToggle') }}</span>
+                </label>
+
+                <span v-if="isFetchingStartList" class="official-sl-hint">
+                  {{ t('pred.officialStartListChecking') }}
+                </span>
+                <template v-else-if="officialStartList.found">
+                  <span class="official-sl-badge">
+                    {{ t('pred.officialStartListBadge', { count: officialStartList.count, source: officialStartList.source_label }) }}
+                  </span>
+                  <button
+                    type="button"
+                    class="official-sl-load-btn"
+                    @click="applyOfficialStartList"
+                  >
+                    {{ t('pred.officialStartListLoadBtn') }}
+                  </button>
+                </template>
+                <span v-else class="official-sl-hint">
+                  {{ isPkMode ? t('pred.officialStartListMissingPk') : t('pred.officialStartListMissing') }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -915,6 +1389,36 @@ onMounted(async () => {
           </div>
 
           <div class="card-body">
+            <div class="official-sl-manager-box" :class="{ 'is-found': officialStartList.found }">
+              <label class="official-sl-toggle" :class="{ disabled: !officialStartList.found }">
+                <input
+                  v-model="useOfficialStartList"
+                  type="checkbox"
+                  :disabled="!officialStartList.found || isFetchingStartList"
+                  @change="onToggleOfficialStartList"
+                />
+                <span>{{ t('pred.officialStartListToggle') }}</span>
+              </label>
+
+              <span v-if="isFetchingStartList" class="official-sl-hint">
+                {{ t('pred.officialStartListChecking') }}
+              </span>
+              <template v-else-if="officialStartList.found">
+                <span class="official-sl-badge">
+                  {{ t('pred.officialStartListBadge', { count: officialStartList.count, source: officialStartList.source_label }) }}
+                </span>
+                <button
+                  type="button"
+                  class="official-sl-load-btn"
+                  @click="applyOfficialStartList"
+                >
+                  {{ t('pred.officialStartListLoadBtn') }}
+                </button>
+              </template>
+              <span v-else class="official-sl-hint">
+                {{ isPkMode ? t('pred.officialStartListMissingPk') : t('pred.officialStartListMissing') }}
+              </span>
+            </div>
             <div class="add-athlete-wrapper">
               <label>{{ t('pred.rosterAddLabel') }}</label>
               <div class="search-box-relative">
@@ -988,7 +1492,7 @@ onMounted(async () => {
                 class="weather-collapse-btn"
                 @click="isWeatherCollapsed = !isWeatherCollapsed"
               >
-                {{ isWeatherCollapsed ? `${t('common.expand')} ▼` : `${t('common.collapse')} ▲` }}
+                {{ isWeatherCollapsed ? t('common.expand') : t('common.collapse') }}
               </button>
             </div>
           </div>
@@ -1216,6 +1720,41 @@ onMounted(async () => {
           </div>
         </div>
 
+        <!-- REKOMENDACJE (PŚ lub PK) — SKAN W 1 SEKUNDĘ -->
+        <div v-if="wcRecommendations.length > 0" class="wc-rec-section">
+          <div class="wc-rec-header">
+            <h3 class="wc-rec-title">{{ isPkMode ? t('pred.recHeadingPk') : t('pred.recHeading') }}</h3>
+            <span class="wc-rec-sub">{{ isPkMode ? t('pred.recSubheadingPk') : t('pred.recSubheading') }}</span>
+          </div>
+          <div class="wc-rec-grid">
+            <button
+              v-for="rec in wcRecommendations"
+              :key="rec.key"
+              type="button"
+              class="wc-rec-card"
+              :class="`tone-${rec.tone}`"
+              :title="t('pred.recClickHint')"
+              @click="focusPredictedAthlete(rec.athlete.fis_code)"
+            >
+              <div class="wc-rec-top">
+                <span class="wc-rec-badge">{{ rec.icon }} {{ rec.badge }}</span>
+                <span v-if="rec.extraCount" class="wc-rec-extra">+{{ rec.extraCount }}</span>
+              </div>
+              <div class="wc-rec-body">
+                <div class="wc-rec-athlete">
+                  <CountryFlag :code="rec.athlete.country" size="sm" />
+                  <span class="wc-rec-name">{{ rec.athlete.name }}</span>
+                </div>
+                <strong class="wc-rec-metric">{{ rec.primaryMetric }}</strong>
+              </div>
+              <div class="wc-rec-meta">
+                <span>{{ rec.secondaryMeta }}</span>
+                <span class="wc-rec-jump">→</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
         <!-- TABELA PEŁNYCH WYNIKÓW -->
         <div class="card table-card">
           <div class="table-toolbar">
@@ -1352,6 +1891,10 @@ onMounted(async () => {
                   <span class="badge-item badge-flying">{{ t('pred.profFlying') }}</span>
                   <p>{{ t('pred.legendFlyingDesc') }}</p>
                 </div>
+                <div v-if="isPkMode" class="legend-item">
+                  <span class="badge-item badge-fc-gem">{{ t('pred.profFcGem') }}</span>
+                  <p>{{ t('pred.legendFcGemDesc') }}</p>
+                </div>
                 <div class="legend-item">
                   <span class="badge-item badge-balanced">{{ t('pred.profBalanced') }}</span>
                   <p>{{ t('pred.legendBalancedDesc') }}</p>
@@ -1412,12 +1955,14 @@ onMounted(async () => {
             <div
               v-for="ath in filteredPredictions"
               :key="'m_' + ath.fis_code"
+              :data-pred-fis="String(ath.fis_code)"
               class="pred-m-card"
               :class="{
                 'row-gold': ath.predicted_rank === 1,
                 'row-silver': ath.predicted_rank === 2,
                 'row-bronze': ath.predicted_rank === 3,
                 'row-top10': ath.predicted_rank > 3 && ath.predicted_rank <= 10,
+                'row-rec-highlight': highlightedFisCode === String(ath.fis_code),
               }"
             >
               <div class="pmc-top">
@@ -1576,9 +2121,9 @@ onMounted(async () => {
                     class="th-price sortable-th"
                     :class="{ 'sorted-th': sortKey === 'price' }"
                     @click="sortBy('price')"
-                    :title="t('pred.sortPriceTitle')"
+                    :title="isPkMode ? t('pred.pkPriceTitle') : t('pred.sortPriceTitle')"
                   >
-                    {{ t('common.price') }}
+                    {{ isPkMode ? t('pred.pkPriceHeader') : t('common.price') }}
                     <span v-if="sortKey === 'price'" class="sort-indicator">
                       {{ sortOrder === 'asc' ? '▲' : '▼' }}
                     </span>
@@ -1657,12 +2202,14 @@ onMounted(async () => {
                 <tr
                   v-for="ath in filteredPredictions"
                   :key="ath.fis_code"
+                  :data-pred-fis="String(ath.fis_code)"
                   :class="{
                     'row-gold': ath.predicted_rank === 1,
                     'row-silver': ath.predicted_rank === 2,
                     'row-bronze': ath.predicted_rank === 3,
                     'row-top10': ath.predicted_rank > 3 && ath.predicted_rank <= 10,
-                    'row-top30': ath.predicted_rank > 10 && ath.predicted_rank <= 30
+                    'row-top30': ath.predicted_rank > 10 && ath.predicted_rank <= 30,
+                    'row-rec-highlight': highlightedFisCode === String(ath.fis_code),
                   }"
                 >
                   <!-- MIEJSCE -->
@@ -1837,12 +2384,13 @@ onMounted(async () => {
               {{ t('common.season') }} {{ getFisSeasonRangeLabel(seasonOpt) }}
             </option>
           </select>
-          <select v-model="calendarCategory" class="custom-select" @change="fetchCalendarForModal">
-            <option value="WC">{{ formatCategory('WC') }} (WC)</option>
-            <option value="GP">{{ formatCategory('GP') }} (GP)</option>
-            <option value="WSC">{{ formatCategory('WSC') }} (WSC)</option>
-            <option value="OWG">{{ formatCategory('OWG') }} (OWG)</option>
-            <option value="SFWC">{{ formatCategory('SFWC') }} (SFWC)</option>
+          <select v-model="calendarCategory" class="custom-select" :disabled="isPkMode" @change="fetchCalendarForModal">
+            <option v-if="!isPkMode" value="WC">{{ formatCategory('WC') }} (WC)</option>
+            <option value="COC">{{ formatCategory('COC') }} (COC)</option>
+            <option v-if="!isPkMode" value="GP">{{ formatCategory('GP') }} (GP)</option>
+            <option v-if="!isPkMode" value="WSC">{{ formatCategory('WSC') }} (WSC)</option>
+            <option v-if="!isPkMode" value="OWG">{{ formatCategory('OWG') }} (OWG)</option>
+            <option v-if="!isPkMode" value="SFWC">{{ formatCategory('SFWC') }} (SFWC)</option>
           </select>
         </div>
 
@@ -2205,6 +2753,93 @@ onMounted(async () => {
 .manage-list-btn:hover {
   background: var(--color-primary-soft);
   border-color: var(--color-info-border);
+}
+
+.official-sl-row {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.official-sl-manager-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.official-sl-manager-box.is-found {
+  background: var(--color-info-soft);
+  border-color: var(--color-info-border);
+}
+
+.official-sl-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.official-sl-toggle input[type='checkbox'] {
+  accent-color: var(--color-primary);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.official-sl-toggle.disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.official-sl-toggle.disabled input[type='checkbox'] {
+  cursor: not-allowed;
+}
+
+.official-sl-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-success-text);
+  background: var(--color-success-soft);
+  border: 1px solid var(--color-success-border);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+.official-sl-load-btn {
+  background: var(--color-surface);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info-text);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.official-sl-load-btn:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.official-sl-hint {
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
 }
 
 @media (max-width: 540px) {
@@ -3501,6 +4136,13 @@ onMounted(async () => {
   border: 1px solid var(--color-warning-border);
 }
 
+.badge-fc-gem {
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  border: 1px solid var(--color-info-border);
+  font-weight: 700;
+}
+
 /* REPEAT BOX */
 .repeat-box {
   display: flex;
@@ -4200,6 +4842,101 @@ onMounted(async () => {
 }
 
 /* NOWE STYLE: HERO META TOGGLE, KALENDARZ MODAL, ZWIJANA POGODA, KOMPAKTOWA LISTA MOBILNA */
+.hero-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.hero-top-row .hero-badge {
+  margin-bottom: 0;
+}
+
+.pred-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.pred-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 6px 13px;
+  border-radius: 9999px;
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pred-mode-btn:hover {
+  color: #ffffff;
+}
+
+.pred-mode-btn.active {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.pred-mode-beta {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .pred-mode-switch {
+    padding: 4px 5px;
+    gap: 4px;
+  }
+  .pred-mode-btn {
+    font-size: 0.72rem;
+    padding: 6px 10px;
+    gap: 5px;
+  }
+  .pred-mode-beta {
+    font-size: 0.56rem;
+    padding: 1px 4px;
+  }
+}
+
+@media (max-width: 420px) {
+  .pred-mode-switch {
+    width: 100%;
+    flex-wrap: wrap;
+    border-radius: 14px;
+    padding: 5px;
+  }
+  .pred-mode-btn {
+    flex: 1 1 auto;
+    padding: 6px 10px;
+  }
+}
+
 .hero-meta-toggle-row {
   margin-top: 8px;
 }
@@ -4550,6 +5287,217 @@ onMounted(async () => {
   background: var(--color-danger-soft);
   color: var(--color-danger-text);
   border: 1px solid var(--color-danger-border);
+}
+
+/* REKOMENDACJE PUCHARU ŚWIATA */
+.wc-rec-section {
+  margin-bottom: 18px;
+}
+
+.wc-rec-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+}
+
+.wc-rec-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--color-text);
+  letter-spacing: -0.01em;
+}
+
+.wc-rec-sub {
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.wc-rec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  gap: 12px;
+}
+
+.wc-rec-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  color: var(--color-text);
+  font-family: inherit;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.wc-rec-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.wc-rec-card:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.wc-rec-card.tone-safe {
+  border-top: 3px solid var(--color-success-border);
+}
+
+.wc-rec-card.tone-value {
+  border-top: 3px solid var(--color-info-border);
+}
+
+.wc-rec-card.tone-gem {
+  border-top: 3px solid var(--color-primary);
+}
+
+.wc-rec-card.tone-risk {
+  border-top: 3px solid var(--color-warning-border);
+}
+
+.wc-rec-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wc-rec-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.tone-safe .wc-rec-badge {
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border-color: var(--color-success-border);
+}
+
+.tone-value .wc-rec-badge {
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  border-color: var(--color-info-border);
+}
+
+.tone-gem .wc-rec-badge {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  border-color: var(--color-info-border);
+}
+
+.tone-risk .wc-rec-badge {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-border);
+}
+
+.wc-rec-extra {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+}
+
+.wc-rec-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wc-rec-athlete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wc-rec-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wc-rec-metric {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--color-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tone-risk .wc-rec-metric {
+  color: var(--color-warning-text);
+  font-size: 0.78rem;
+}
+
+.wc-rec-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--color-text-secondary);
+}
+
+.wc-rec-jump {
+  font-weight: 700;
+  color: var(--color-primary);
+  opacity: 0.8;
+}
+
+.row-rec-highlight {
+  animation: recPulseHighlight 2.6s ease-out;
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+
+@keyframes recPulseHighlight {
+  0%, 35% {
+    background-color: var(--color-info-soft);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@media (max-width: 960px) {
+  .wc-rec-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .wc-rec-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .wc-rec-card {
+    padding: 10px 12px;
+    gap: 6px;
+  }
 }
 
 @media (max-width: 768px), (max-width: 960px) and (max-height: 520px) {

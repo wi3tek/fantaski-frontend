@@ -7,7 +7,7 @@ import FormStrip from '@/components/FormStrip.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
-import { buildFormStripItems, isHotForm, type DisciplineCardInfo, type RecentFormEntry } from '@/utils/formBadges'
+import { buildFormStripItems, isHotForm, resolveWcRanks, type DisciplineCardInfo, type RecentFormEntry } from '@/utils/formBadges'
 
 const auth = useAuth()
 const { t, formatLocaleDate } = useI18n()
@@ -27,6 +27,8 @@ interface Athlete {
   price_updated_at?: string | null
   recent_ranks?: (number | string)[]
   recent_form?: RecentFormEntry[]
+  recent_ranks_wc?: (number | string)[]
+  recent_form_wc?: RecentFormEntry[]
   discipline_card?: DisciplineCardInfo | null
 }
 
@@ -615,7 +617,7 @@ onUnmounted(() => {
                   :aria-label="athlete.discipline_card.card === 'red' ? t('form.cardRed') : t('form.cardYellow')"
                 ></span>
                 <span
-                  v-if="isHotForm(athlete.recent_ranks)"
+                  v-if="isHotForm(resolveWcRanks(athlete.recent_ranks_wc, athlete.recent_ranks))"
                   class="form-signal-badge badge-hot"
                   :title="t('form.badgeHotTitle')"
                 >
@@ -690,7 +692,7 @@ onUnmounted(() => {
                 :aria-label="athlete.discipline_card.card === 'red' ? t('form.cardRed') : t('form.cardYellow')"
               ></span>
               <span
-                v-if="isHotForm(athlete.recent_ranks)"
+                v-if="isHotForm(resolveWcRanks(athlete.recent_ranks_wc, athlete.recent_ranks))"
                 class="form-signal-badge badge-hot"
                 :title="t('form.badgeHotTitle')"
               >
@@ -1144,7 +1146,7 @@ onUnmounted(() => {
 .col-country { width: 70px; text-align: center; }
 .col-name { width: auto; }
 .col-price { width: 138px; text-align: center; }
-.col-form { width: 176px; text-align: center; overflow: visible; }
+.col-form { min-width: 196px; width: 196px; text-align: center; overflow: visible; white-space: nowrap; }
 .col-age { width: 68px; text-align: center; }
 .col-birthdate { width: 118px; white-space: nowrap; }
 .col-club { width: 17%; }

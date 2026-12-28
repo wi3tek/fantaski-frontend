@@ -4,6 +4,7 @@ export interface RecentFormEntry {
   rank: number | string | null
   date?: string
   place?: string
+  category_code?: string
 }
 
 export interface DisciplineCardEvent {
@@ -31,11 +32,25 @@ export function buildFormStripItems(
       rank: entry.rank,
       date: entry.date,
       label: entry.place,
+      categoryCode: entry.category_code,
     }))
   }
   if (Array.isArray(recentRanks) && recentRanks.length > 0) {
     return recentRanks.slice(-max).map((rank) => ({ rank }))
   }
+  return []
+}
+
+/**
+ * Zwraca listę miejsc wyłącznie z PŚ (`recent_ranks_wc`), jeśli pole jest obecne w odpowiedzi API.
+ * Bezpieczny fallback na `recent_ranks` następuje wyłącznie dla starszego formatu bez tego pola (`undefined`/`null`).
+ */
+export function resolveWcRanks(
+  recentRanksWc?: (number | string | null)[] | null,
+  recentRanks?: (number | string | null)[] | null,
+): (number | string | null)[] {
+  if (Array.isArray(recentRanksWc)) return recentRanksWc
+  if (Array.isArray(recentRanks)) return recentRanks
   return []
 }
 

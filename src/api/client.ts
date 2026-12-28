@@ -51,6 +51,43 @@ export const clearApiCache = (prefix?: string) => {
   }
 }
 
+export function formatApiErrorDetail(raw: unknown, fallback = ''): string {
+  if (raw == null || raw === '') return fallback
+  if (typeof raw === 'string') return raw
+  if (Array.isArray(raw)) {
+    const parts = raw
+      .map((item) => {
+        if (typeof item === 'string') return item.trim()
+        if (item && typeof item === 'object') {
+          const obj = item as Record<string, any>
+          const msg = obj.msg || obj.message || ''
+          const loc = Array.isArray(obj.loc)
+            ? obj.loc.filter((seg: any) => seg !== 'body' && seg !== 'query' && seg !== 'path').join('.')
+            : ''
+          if (msg && loc) return `${loc}: ${msg}`
+          if (msg) return String(msg)
+          return ''
+        }
+        return String(item)
+      })
+      .filter(Boolean)
+    return parts.length > 0 ? parts.join('; ') : fallback
+  }
+  if (typeof raw === 'object') {
+    const obj = raw as Record<string, any>
+    if (typeof obj.detail === 'string' || Array.isArray(obj.detail)) {
+      return formatApiErrorDetail(obj.detail, fallback)
+    }
+    if (obj.msg || obj.message) return String(obj.msg || obj.message)
+    try {
+      return JSON.stringify(raw)
+    } catch {
+      return fallback
+    }
+  }
+  return String(raw)
+}
+
 export interface ApiFetchOptions extends RequestInit {
   cacheTtlMs?: number // e.g. 60000 for 1 minute cache
 }
@@ -89,10 +126,12 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
   }
 
   if (!response.ok) {
-    let errorDetail = `${translate('common.serverError')} (${response.status})`
+    const fallbackMsg = `${translate('common.serverError')} (${response.status})`
+    let errorDetail = fallbackMsg
     try {
       const errJson = await response.json()
-      errorDetail = errJson.detail || errJson.message || JSON.stringify(errJson)
+      const rawDetail = errJson?.detail ?? errJson?.message ?? errJson
+      errorDetail = formatApiErrorDetail(rawDetail, fallbackMsg)
     } catch {
       // not JSON
     }

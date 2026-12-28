@@ -640,6 +640,27 @@ th:hover {
     background: var(--color-primary);
 }
 
+/* Ukrycie widocznego paska przewijania na urządzeniach mobilnych (z zachowaniem przewijania) */
+@media (max-width: 768px), (pointer: coarse) {
+    html,
+    body,
+    #app,
+    * {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    #app::-webkit-scrollbar,
+    *::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+        background: transparent;
+    }
+}
+
 /* =========================================
    PRZEŁĄCZNIK GĘSTOŚCI TABELI (Etap 5)
    ========================================= */
