@@ -110,9 +110,8 @@ interface AthleteSpecialMetrics {
 }
 
 const WC_POINTS_TABLE = [
-  100, 80, 60, 50, 45, 40, 36, 32, 29, 26,
-  24, 22, 20, 18, 16, 15, 14, 13, 12, 11,
-  10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+  100, 80, 60, 50, 45, 40, 36, 32, 29, 26, 24, 22, 20, 18, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6,
+  5, 4, 3, 2, 1,
 ]
 
 const SPECIAL_SORT_KEYS: SpecialSortKey[] = [
@@ -290,10 +289,14 @@ const jumpColumns = computed<WeekendColumn[]>(() =>
 const totalJumpSessionsCount = computed<number>(() => jumpColumns.value.length)
 
 const isDnsStatus = (status?: string | null): boolean =>
-  String(status || '').trim().toUpperCase() === 'DNS'
+  String(status || '')
+    .trim()
+    .toUpperCase() === 'DNS'
 
 const isDisqStatus = (status?: string | null): boolean => {
-  const up = String(status || '').trim().toUpperCase()
+  const up = String(status || '')
+    .trim()
+    .toUpperCase()
   return up === 'DSQ' || up === 'DQ' || up === 'NPS' || up === 'DNF'
 }
 
@@ -305,19 +308,23 @@ const jumpColumnEffectiveRanks = computed<Record<string, Record<string, number>>
   for (const col of jumpColumns.value) {
     const colMap: Record<string, number> = {}
     const needsFallback: Array<{ athKey: string; pts: number | null; dist: number | null }> = []
-    const allValidForRanking: Array<{ athKey: string; pts: number | null; dist: number | null }> = []
+    const allValidForRanking: Array<{ athKey: string; pts: number | null; dist: number | null }> =
+      []
 
     for (const ath of athletes) {
       const cell = ath.cells[col.key]
       if (!cell || isDnsStatus(cell.status) || isDisqStatus(cell.status)) continue
 
-      const rawRank = typeof cell.rank === 'number' && Number.isFinite(cell.rank) && cell.rank > 0
-        ? Math.round(cell.rank)
-        : null
-      const pts = typeof cell.points === 'number' && Number.isFinite(cell.points) ? cell.points : null
-      const dist = typeof cell.distance === 'number' && Number.isFinite(cell.distance) && cell.distance > 0
-        ? cell.distance
-        : null
+      const rawRank =
+        typeof cell.rank === 'number' && Number.isFinite(cell.rank) && cell.rank > 0
+          ? Math.round(cell.rank)
+          : null
+      const pts =
+        typeof cell.points === 'number' && Number.isFinite(cell.points) ? cell.points : null
+      const dist =
+        typeof cell.distance === 'number' && Number.isFinite(cell.distance) && cell.distance > 0
+          ? cell.distance
+          : null
 
       if (rawRank !== null) {
         colMap[ath.key] = rawRank
@@ -399,7 +406,8 @@ const athleteSpecialMetrics = computed<Record<string, AthleteSpecialMetrics>>(()
 
       const effRank = ranksByCol[col.key]?.[ath.key] ?? null
       const hasPts = typeof cell.points === 'number' && Number.isFinite(cell.points)
-      const hasDist = typeof cell.distance === 'number' && Number.isFinite(cell.distance) && cell.distance > 0
+      const hasDist =
+        typeof cell.distance === 'number' && Number.isFinite(cell.distance) && cell.distance > 0
 
       if (effRank === null && !hasPts && !hasDist) continue
 
@@ -431,7 +439,8 @@ const athleteSpecialMetrics = computed<Record<string, AthleteSpecialMetrics>>(()
 
     map[ath.key] = {
       virtualPtsSum: roundedVSum,
-      virtualPtsAvg: virtualPtsCount > 0 ? Math.round((roundedVSum / virtualPtsCount) * 10) / 10 : null,
+      virtualPtsAvg:
+        virtualPtsCount > 0 ? Math.round((roundedVSum / virtualPtsCount) * 10) / 10 : null,
       virtualPtsCount,
       notesSum: roundedNSum,
       notesAvg: notesCount > 0 ? Math.round((roundedNSum / notesCount) * 10) / 10 : null,
@@ -684,7 +693,7 @@ const filteredAndSortedAthletes = computed<WeekendAthlete[]>(() => {
     const va = getNumericSortVal(a, key)
     const vb = getNumericSortVal(b, key)
     if (va === null && vb === null) {
-      return (b.weekend_wc_points - a.weekend_wc_points) || a.name.localeCompare(b.name)
+      return b.weekend_wc_points - a.weekend_wc_points || a.name.localeCompare(b.name)
     }
     if (va === null) return 1
     if (vb === null) return -1
@@ -776,7 +785,9 @@ const formatWcPts = (val?: number | null): string => {
 }
 
 const isNonScoringStatus = (status?: string | null): boolean => {
-  const s = String(status || '').trim().toUpperCase()
+  const s = String(status || '')
+    .trim()
+    .toUpperCase()
   return Boolean(s && !['CLASSIFIED', 'OK', 'FIN', 'Q', 'QUALIFIED'].includes(s))
 }
 
@@ -839,11 +850,11 @@ const popoverHasTelemetry = computed(() => {
   const c = activePopover.value?.cell
   if (!c) return false
   return (
-    c.speed !== undefined && c.speed !== null ||
-    c.wind !== undefined && c.wind !== null ||
-    c.wind_comp !== undefined && c.wind_comp !== null ||
-    c.gate !== undefined && c.gate !== null && String(c.gate).trim() !== '' ||
-    c.gate_comp !== undefined && c.gate_comp !== null
+    (c.speed !== undefined && c.speed !== null) ||
+    (c.wind !== undefined && c.wind !== null) ||
+    (c.wind_comp !== undefined && c.wind_comp !== null) ||
+    (c.gate !== undefined && c.gate !== null && String(c.gate).trim() !== '') ||
+    (c.gate_comp !== undefined && c.gate_comp !== null)
   )
 })
 
@@ -876,7 +887,9 @@ const popoverWeatherEntries = computed<Array<{ label: string; value: string }>>(
 
 const formatPendingSessionLabel = (ps: WeekendPendingSession): string => {
   if (ps.title && ps.title.trim()) return ps.title.trim()
-  const code = String(ps.session_type || '').trim().toUpperCase()
+  const code = String(ps.session_type || '')
+    .trim()
+    .toUpperCase()
   if (code === 'QUA' || code === 'QUALIFICATION') return t('weekend.groupQuali')
   if (code === 'COMPETITION') return t('weekend.groupComp')
   if (code === 'TRAINING') return t('weekend.groupTraining')
@@ -942,8 +955,15 @@ onUnmounted(() => {
           <div class="ws-title-block">
             <div class="ws-place-row">
               <h2>{{ summary.place }}</h2>
-              <CountryFlag v-if="summary.country" :code="summary.country" size="md" :show-code="true" />
-              <span v-if="summary.category_code" class="cat-badge">{{ summary.category_code }}</span>
+              <CountryFlag
+                v-if="summary.country"
+                :code="summary.country"
+                size="md"
+                :show-code="true"
+              />
+              <span v-if="summary.category_code" class="cat-badge">{{
+                summary.category_code
+              }}</span>
               <span v-if="seasonDisplayLabel" class="season-badge">{{ seasonDisplayLabel }}</span>
             </div>
             <div class="ws-meta-line">
@@ -958,7 +978,10 @@ onUnmounted(() => {
       </div>
 
       <!-- NADCHODZĄCE / ODWOŁANE SESJE BEZ WYNIKÓW -->
-      <div v-if="summary.pending_sessions && summary.pending_sessions.length > 0" class="pending-strip">
+      <div
+        v-if="summary.pending_sessions && summary.pending_sessions.length > 0"
+        class="pending-strip"
+      >
         <span class="pending-strip-label">
           {{ hasCompColumns ? t('weekend.otherSessionsLabel') : t('weekend.pendingSessionsLabel') }}
         </span>
@@ -986,7 +1009,8 @@ onUnmounted(() => {
               {{ formatJumpersCount(selectedAthletes.length) }} / 8
             </span>
             <span v-if="selectedAthletes.length > 0 && hasCompColumns" class="pkg-sum-chip pts">
-              {{ t('weekend.squadWeekendPts') }}: <strong>{{ currentSelectionPoints.toFixed(1) }}</strong>
+              {{ t('weekend.squadWeekendPts') }}:
+              <strong>{{ currentSelectionPoints.toFixed(1) }}</strong>
             </span>
             <span v-if="currentSelectionPrice > 0" class="pkg-sum-chip price">
               💰 {{ currentSelectionPrice.toFixed(1) }}
@@ -1019,11 +1043,7 @@ onUnmounted(() => {
         </div>
 
         <div v-if="selectedAthletes.length > 0" class="pkg-selected-row">
-          <span
-            v-for="name in selectedAthletes"
-            :key="name"
-            class="sel-pill"
-          >
+          <span v-for="name in selectedAthletes" :key="name" class="sel-pill">
             {{ name }}
             <small v-if="hasCompColumns" class="sel-pill-pts">({{ getAthletePts(name) }})</small>
             <button
@@ -1082,7 +1102,9 @@ onUnmounted(() => {
                 @click="syncEsmInline"
               >
                 <AppIcon :name="isSyncingEsmInline ? 'clock' : 'refresh'" :size="13" />
-                <span>{{ isSyncingEsmInline ? t('common.refreshing') : t('sessionDetail.refreshEsm') }}</span>
+                <span>{{
+                  isSyncingEsmInline ? t('common.refreshing') : t('sessionDetail.refreshEsm')
+                }}</span>
               </button>
               <button type="button" class="btn-ghost-sm" @click="showPackageDrawer = false">
                 ✕
@@ -1097,7 +1119,12 @@ onUnmounted(() => {
               v-for="card in allComparisonSquads"
               :key="card.id"
               class="squad-card"
-              :class="{ leader: hasCompColumns && bestPackagePoints > 0 && calcPackagePoints(card.athletes) === bestPackagePoints }"
+              :class="{
+                leader:
+                  hasCompColumns &&
+                  bestPackagePoints > 0 &&
+                  calcPackagePoints(card.athletes) === bestPackagePoints,
+              }"
             >
               <div class="sq-top">
                 <div class="sq-name-wrap">
@@ -1263,7 +1290,12 @@ onUnmounted(() => {
             <span>{{ isExporting ? t('weekend.exporting') : t('weekend.exportExcel') }}</span>
           </button>
           <span class="filter-counter">
-            {{ t('common.showingCount', { shown: filteredAndSortedAthletes.length, total: summary.athletes.length }) }}
+            {{
+              t('common.showingCount', {
+                shown: filteredAndSortedAthletes.length,
+                total: summary.athletes.length,
+              })
+            }}
           </span>
         </div>
       </div>
@@ -1285,13 +1317,13 @@ onUnmounted(() => {
       <!-- BRAK ZAWODNIKÓW PO FILTRACH -->
       <div v-else-if="filteredAndSortedAthletes.length === 0" class="state-card">
         <p>
-          {{ quickFilter === 'squad' && !hasAnySelectionOrEsm ? t('weekend.emptySquadFilter') : t('weekend.emptyAfterFilters') }}
+          {{
+            quickFilter === 'squad' && !hasAnySelectionOrEsm
+              ? t('weekend.emptySquadFilter')
+              : t('weekend.emptyAfterFilters')
+          }}
         </p>
-        <button
-          type="button"
-          class="btn-secondary"
-          @click="resetFilters"
-        >
+        <button type="button" class="btn-secondary" @click="resetFilters">
           {{ t('common.clearFilters') }}
         </button>
       </div>
@@ -1300,114 +1332,118 @@ onUnmounted(() => {
       <div v-else class="table-scroll-wrap">
         <table class="weekend-table" :class="{ 'density-compact': isCompact }">
           <thead>
-          <!-- RZĄD 1: GRUPY SESJI -->
-          <tr class="hdr-group-row">
-            <th
-              rowspan="2"
-              class="sticky-col th-athlete sortable"
-              :class="{ sorted: sortKey === '__name__' || sortKey === '__price__' }"
-              @click="toggleSort('__name__')"
-            >
-              <div class="th-athlete-inner">
-                <span>{{ t('weekend.thAthlete') }}</span>
-                <span v-if="sortKey === '__name__'" class="sort-ind">{{ getSortIndicator('__name__') }}</span>
-                <button
-                  v-if="hasPricesInTable"
-                  type="button"
-                  class="th-price-sort-btn"
-                  :class="{ active: sortKey === '__price__' }"
-                  :title="t('weekend.sortByPrice')"
-                  @click.stop="toggleSort('__price__')"
-                >
-                  {{ t('weekend.thPrice') }}
-                  <span v-if="sortKey === '__price__'" class="sort-ind">{{ getSortIndicator('__price__') }}</span>
-                </button>
-              </div>
-            </th>
-            <th
-              v-for="grp in headerGroups"
-              :key="grp.group_key"
-              :colspan="grp.colspan"
-              class="th-group group-divider-left"
-              :class="`grp-${grp.group_type.toLowerCase()}`"
-            >
-              <div class="grp-head-inner">
-                <span>{{ grp.label }}</span>
-                <small v-if="grp.date && grp.group_type !== 'TRAINING'" class="grp-date">
-                  {{ formatShortDate(grp.date) }}
-                </small>
-                <span
-                  v-if="grp.results_status === 'PROVISIONAL'"
-                  class="grp-prov-dot"
-                  :title="t('sessions.resultsStatusProvisionalHint')"
-                >
+            <!-- RZĄD 1: GRUPY SESJI -->
+            <tr class="hdr-group-row">
+              <th
+                rowspan="2"
+                class="sticky-col th-athlete sortable"
+                :class="{ sorted: sortKey === '__name__' || sortKey === '__price__' }"
+                @click="toggleSort('__name__')"
+              >
+                <div class="th-athlete-inner">
+                  <span>{{ t('weekend.thAthlete') }}</span>
+                  <span v-if="sortKey === '__name__'" class="sort-ind">{{
+                    getSortIndicator('__name__')
+                  }}</span>
+                  <button
+                    v-if="hasPricesInTable"
+                    type="button"
+                    class="th-price-sort-btn"
+                    :class="{ active: sortKey === '__price__' }"
+                    :title="t('weekend.sortByPrice')"
+                    @click.stop="toggleSort('__price__')"
+                  >
+                    {{ t('weekend.thPrice') }}
+                    <span v-if="sortKey === '__price__'" class="sort-ind">{{
+                      getSortIndicator('__price__')
+                    }}</span>
+                  </button>
+                </div>
+              </th>
+              <th
+                v-for="grp in headerGroups"
+                :key="grp.group_key"
+                :colspan="grp.colspan"
+                class="th-group group-divider-left"
+                :class="`grp-${grp.group_type.toLowerCase()}`"
+              >
+                <div class="grp-head-inner">
+                  <span>{{ grp.label }}</span>
+                  <small v-if="grp.date && grp.group_type !== 'TRAINING'" class="grp-date">
+                    {{ formatShortDate(grp.date) }}
+                  </small>
+                  <span
+                    v-if="grp.results_status === 'PROVISIONAL'"
+                    class="grp-prov-dot"
+                    :title="t('sessions.resultsStatusProvisionalHint')"
+                  >
                     🕒
                   </span>
-              </div>
-            </th>
-            <th
-              v-if="hasCompColumns"
-              rowspan="2"
-              class="th-weekend-sum group-divider-left sortable"
-              :class="{ sorted: sortKey === '__weekend_wc__' }"
-              @click="toggleSort('__weekend_wc__')"
-            >
-              <div class="th-sum-inner">
-                <span>{{ t('weekend.thWeekendSum') }}</span>
-                <span class="sort-ind">{{ getSortIndicator('__weekend_wc__') }}</span>
-              </div>
-            </th>
-            <!-- DYNAMICZNA KOLUMNA SPECJALNEGO SORTOWANIA (OPCJA 3A) -->
-            <th
-              v-if="activeSpecialSort"
-              rowspan="2"
-              class="th-special-metric group-divider-left sortable sorted"
-              :title="t('weekend.colSpecialHint')"
-              @click="toggleSort(activeSpecialSort)"
-            >
-              <div class="th-sum-inner">
-                <span>{{ activeSpecialColLabel }}</span>
-                <span class="sort-ind">{{ getSortIndicator(activeSpecialSort) }}</span>
-              </div>
-            </th>
-          </tr>
+                </div>
+              </th>
+              <th
+                v-if="hasCompColumns"
+                rowspan="2"
+                class="th-weekend-sum group-divider-left sortable"
+                :class="{ sorted: sortKey === '__weekend_wc__' }"
+                @click="toggleSort('__weekend_wc__')"
+              >
+                <div class="th-sum-inner">
+                  <span>{{ t('weekend.thWeekendSum') }}</span>
+                  <span class="sort-ind">{{ getSortIndicator('__weekend_wc__') }}</span>
+                </div>
+              </th>
+              <!-- DYNAMICZNA KOLUMNA SPECJALNEGO SORTOWANIA (OPCJA 3A) -->
+              <th
+                v-if="activeSpecialSort"
+                rowspan="2"
+                class="th-special-metric group-divider-left sortable sorted"
+                :title="t('weekend.colSpecialHint')"
+                @click="toggleSort(activeSpecialSort)"
+              >
+                <div class="th-sum-inner">
+                  <span>{{ activeSpecialColLabel }}</span>
+                  <span class="sort-ind">{{ getSortIndicator(activeSpecialSort) }}</span>
+                </div>
+              </th>
+            </tr>
 
-          <!-- RZĄD 2: POSZCZEGÓLNE SERIE / KOLUMNY -->
-          <tr class="hdr-sub-row">
-            <th
-              v-for="(col, cIdx) in summary.columns"
-              :key="col.key"
-              class="th-sub sortable"
-              :class="[
+            <!-- RZĄD 2: POSZCZEGÓLNE SERIE / KOLUMNY -->
+            <tr class="hdr-sub-row">
+              <th
+                v-for="(col, cIdx) in summary.columns"
+                :key="col.key"
+                class="th-sub sortable"
+                :class="[
                   `sub-${col.sub_type}`,
                   {
                     'group-divider-left': isFirstColOfGroup(cIdx),
                     sorted: sortKey === col.key,
                   },
                 ]"
-              @click="toggleSort(col.key)"
-            >
-              <div class="th-sub-inner">
-                <span>{{ formatSubColLabel(col) }}</span>
-                <span class="sort-ind">{{ getSortIndicator(col.key) }}</span>
-              </div>
-            </th>
-          </tr>
+                @click="toggleSort(col.key)"
+              >
+                <div class="th-sub-inner">
+                  <span>{{ formatSubColLabel(col) }}</span>
+                  <span class="sort-ind">{{ getSortIndicator(col.key) }}</span>
+                </div>
+              </th>
+            </tr>
           </thead>
 
           <tbody>
-          <tr
-            v-for="ath in filteredAndSortedAthletes"
-            :key="ath.key"
-            :class="{
+            <tr
+              v-for="ath in filteredAndSortedAthletes"
+              :key="ath.key"
+              :class="{
                 'row-selected': isAthleteSelected(ath.name),
                 'row-esm-starter': isEsmStarter(ath),
                 'row-esm-bench': isEsmBench(ath),
               }"
-          >
-            <!-- STICKY PIERWSZA KOLUMNA -->
-            <td class="sticky-col td-athlete" @click="toggleAthlete(ath.name)">
-              <div class="ath-cell-wrap">
+            >
+              <!-- STICKY PIERWSZA KOLUMNA -->
+              <td class="sticky-col td-athlete" @click="toggleAthlete(ath.name)">
+                <div class="ath-cell-wrap">
                   <span
                     class="ath-check"
                     :class="{ checked: isAthleteSelected(ath.name) }"
@@ -1415,114 +1451,143 @@ onUnmounted(() => {
                   >
                     {{ isAthleteSelected(ath.name) ? '✓' : '+' }}
                   </span>
-                <div class="ath-info">
-                  <div class="ath-name-line">
-                    <span class="ath-name">{{ ath.name }}</span>
-                    <span v-if="isEsmStarter(ath)" class="esm-mini starter" :title="t('weekend.esmStarterHint')">S</span>
-                    <span v-else-if="isEsmBench(ath)" class="esm-mini bench" :title="t('weekend.esmBenchHint')">B</span>
-                  </div>
-                  <div class="ath-sub-line">
-                    <CountryFlag v-if="ath.country" :code="ath.country" size="sm" />
-                    <span v-if="ath.country" class="ath-country">{{ ath.country }}</span>
-                    <span v-if="getAthletePrice(ath) != null" class="ath-price">
+                  <div class="ath-info">
+                    <div class="ath-name-line">
+                      <span class="ath-name">{{ ath.name }}</span>
+                      <span
+                        v-if="isEsmStarter(ath)"
+                        class="esm-mini starter"
+                        :title="t('weekend.esmStarterHint')"
+                        >S</span
+                      >
+                      <span
+                        v-else-if="isEsmBench(ath)"
+                        class="esm-mini bench"
+                        :title="t('weekend.esmBenchHint')"
+                        >B</span
+                      >
+                    </div>
+                    <div class="ath-sub-line">
+                      <CountryFlag v-if="ath.country" :code="ath.country" size="sm" />
+                      <span v-if="ath.country" class="ath-country">{{ ath.country }}</span>
+                      <span v-if="getAthletePrice(ath) != null" class="ath-price">
                         {{ Number(getAthletePrice(ath)).toFixed(1) }}
                       </span>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    class="ath-info-btn"
+                    :aria-label="t('weekend.openAthleteInfo')"
+                    :title="t('weekend.openAthleteInfo')"
+                    @click.stop="openAthleteModal(ath)"
+                  >
+                    <AppIcon name="info" :size="13" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  class="ath-info-btn"
-                  :aria-label="t('weekend.openAthleteInfo')"
-                  :title="t('weekend.openAthleteInfo')"
-                  @click.stop="openAthleteModal(ath)"
-                >
-                  <AppIcon name="info" :size="13" />
-                </button>
-              </div>
-            </td>
+              </td>
 
-            <!-- KOMÓRKI SERII / KONKURSÓW -->
-            <td
-              v-for="(col, cIdx) in summary.columns"
-              :key="`${ath.key}_${col.key}`"
-              class="td-data"
-              :class="[
+              <!-- KOMÓRKI SERII / KONKURSÓW -->
+              <td
+                v-for="(col, cIdx) in summary.columns"
+                :key="`${ath.key}_${col.key}`"
+                class="td-data"
+                :class="[
                   `cell-${col.sub_type}`,
                   {
                     'group-divider-left': isFirstColOfGroup(cIdx),
-                    'cell-podium': ath.cells[col.key]?.rank != null && (ath.cells[col.key]?.rank ?? 99) <= 3,
+                    'cell-podium':
+                      ath.cells[col.key]?.rank != null && (ath.cells[col.key]?.rank ?? 99) <= 3,
                     'cell-clickable': col.sub_type === 'jump' && Boolean(ath.cells[col.key]),
                   },
                 ]"
-              :title="col.sub_type === 'jump' && ath.cells[col.key] ? t('weekend.openJumpInfo') : undefined"
-              @click="col.sub_type === 'jump' && ath.cells[col.key] ? openCellPopover(ath, col, ath.cells[col.key]!) : undefined"
-            >
-              <template v-if="ath.cells[col.key]">
-                <!-- KOMÓRKA SKOKU (T1..Tn, Trial, QUA, S1, S2) -->
-                <div v-if="col.sub_type === 'jump'" class="jump-cell">
-                  <template v-if="ath.cells[col.key]?.distance != null || ath.cells[col.key]?.points != null">
+                :title="
+                  col.sub_type === 'jump' && ath.cells[col.key]
+                    ? t('weekend.openJumpInfo')
+                    : undefined
+                "
+                @click="
+                  col.sub_type === 'jump' && ath.cells[col.key]
+                    ? openCellPopover(ath, col, ath.cells[col.key]!)
+                    : undefined
+                "
+              >
+                <template v-if="ath.cells[col.key]">
+                  <!-- KOMÓRKA SKOKU (T1..Tn, Trial, QUA, S1, S2) -->
+                  <div v-if="col.sub_type === 'jump'" class="jump-cell">
+                    <template
+                      v-if="
+                        ath.cells[col.key]?.distance != null || ath.cells[col.key]?.points != null
+                      "
+                    >
                       <span v-if="ath.cells[col.key]?.distance != null" class="j-dist">
                         {{ formatDist(ath.cells[col.key]?.distance) }}
                       </span>
-                    <span v-if="ath.cells[col.key]?.points != null" class="j-pts">
+                      <span v-if="ath.cells[col.key]?.points != null" class="j-pts">
                         {{ formatPts(ath.cells[col.key]?.points) }}
                       </span>
-                    <span
-                      v-if="isNonScoringStatus(ath.cells[col.key]?.status)"
-                      class="j-status-pill"
-                    >
+                      <span
+                        v-if="isNonScoringStatus(ath.cells[col.key]?.status)"
+                        class="j-status-pill"
+                      >
                         {{ ath.cells[col.key]?.status }}
                       </span>
-                  </template>
-                  <span v-else-if="ath.cells[col.key]?.status" class="j-status-pill">
+                    </template>
+                    <span v-else-if="ath.cells[col.key]?.status" class="j-status-pill">
                       {{ ath.cells[col.key]?.status }}
                     </span>
-                  <span v-else class="j-empty">—</span>
-                </div>
+                    <span v-else class="j-empty">—</span>
+                  </div>
 
-                <!-- KOMÓRKA SUMY KONKURSU -->
-                <div v-else-if="col.sub_type === 'total'" class="total-cell">
+                  <!-- KOMÓRKA SUMY KONKURSU -->
+                  <div v-else-if="col.sub_type === 'total'" class="total-cell">
                     <span v-if="ath.cells[col.key]?.points != null" class="t-pts">
                       {{ formatPts(ath.cells[col.key]?.points) }}
                     </span>
-                  <span v-else-if="ath.cells[col.key]?.status" class="j-status-pill">
+                    <span v-else-if="ath.cells[col.key]?.status" class="j-status-pill">
                       {{ ath.cells[col.key]?.status }}
                     </span>
-                  <span v-else class="j-empty">—</span>
-                  <small v-if="ath.cells[col.key]?.rank != null && (ath.cells[col.key]?.rank ?? 0) > 0" class="t-rank">
-                    #{{ ath.cells[col.key]?.rank }}
+                    <span v-else class="j-empty">—</span>
+                    <small
+                      v-if="ath.cells[col.key]?.rank != null && (ath.cells[col.key]?.rank ?? 0) > 0"
+                      class="t-rank"
+                    >
+                      #{{ ath.cells[col.key]?.rank }}
+                    </small>
+                  </div>
+
+                  <!-- KOMÓRKA PKT PŚ -->
+                  <div v-else class="wc-cell">
+                    <strong :class="{ 'wc-zero': !ath.cells[col.key]?.points }">
+                      {{ formatWcPts(ath.cells[col.key]?.points) }}
+                    </strong>
+                  </div>
+                </template>
+                <span v-else class="j-empty">—</span>
+              </td>
+
+              <!-- SUMA PKT PŚ WEEKENDU -->
+              <td v-if="hasCompColumns" class="td-weekend-sum group-divider-left">
+                <strong :class="{ 'wc-zero': !ath.weekend_wc_points }">
+                  {{ formatWcPts(ath.weekend_wc_points) }}
+                </strong>
+              </td>
+
+              <!-- DYNAMICZNA KOMÓRKA SPECJALNEGO SORTOWANIA (Z LICZNIKIEM SERII) -->
+              <td
+                v-if="activeSpecialSort"
+                class="td-special-metric group-divider-left tabular-nums"
+              >
+                <div class="special-cell">
+                  <strong :class="{ 'wc-zero': getSpecialCellDisplay(ath).value === '—' }">
+                    {{ getSpecialCellDisplay(ath).value }}
+                  </strong>
+                  <small v-if="getSpecialCellDisplay(ath).count > 0" class="sp-series-count">
+                    ({{ getSpecialCellDisplay(ath).count }}/{{ getSpecialCellDisplay(ath).total }})
                   </small>
                 </div>
-
-                <!-- KOMÓRKA PKT PŚ -->
-                <div v-else class="wc-cell">
-                  <strong :class="{ 'wc-zero': !(ath.cells[col.key]?.points) }">
-                    {{ formatWcPts(ath.cells[col.key]?.points) }}
-                  </strong>
-                </div>
-              </template>
-              <span v-else class="j-empty">—</span>
-            </td>
-
-            <!-- SUMA PKT PŚ WEEKENDU -->
-            <td v-if="hasCompColumns" class="td-weekend-sum group-divider-left">
-              <strong :class="{ 'wc-zero': !ath.weekend_wc_points }">
-                {{ formatWcPts(ath.weekend_wc_points) }}
-              </strong>
-            </td>
-
-            <!-- DYNAMICZNA KOMÓRKA SPECJALNEGO SORTOWANIA (Z LICZNIKIEM SERII) -->
-            <td v-if="activeSpecialSort" class="td-special-metric group-divider-left tabular-nums">
-              <div class="special-cell">
-                <strong :class="{ 'wc-zero': getSpecialCellDisplay(ath).value === '—' }">
-                  {{ getSpecialCellDisplay(ath).value }}
-                </strong>
-                <small v-if="getSpecialCellDisplay(ath).count > 0" class="sp-series-count">
-                  ({{ getSpecialCellDisplay(ath).count }}/{{ getSpecialCellDisplay(ath).total }})
-                </small>
-              </div>
-            </td>
-          </tr>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -1542,23 +1607,29 @@ onUnmounted(() => {
           <div class="sheet-head">
             <div class="sheet-title-wrap">
               <div class="sheet-ath-row">
-                <CountryFlag v-if="activePopover.athlete.country" :code="activePopover.athlete.country" size="sm" />
+                <CountryFlag
+                  v-if="activePopover.athlete.country"
+                  :code="activePopover.athlete.country"
+                  size="sm"
+                />
                 <strong>{{ activePopover.athlete.name }}</strong>
-                <span
-                  v-if="isNonScoringStatus(activePopover.cell.status)"
-                  class="j-status-pill"
-                >
+                <span v-if="isNonScoringStatus(activePopover.cell.status)" class="j-status-pill">
                   {{ activePopover.cell.status }}
                 </span>
               </div>
               <p class="sheet-sub">
                 {{ summary.place }}
-                <template v-if="activePopover.column.date"> · {{ activePopover.column.date }}</template>
-                <template v-if="activePopover.column.time"> {{ activePopover.column.time }}</template>
+                <template v-if="activePopover.column.date">
+                  · {{ activePopover.column.date }}</template
+                >
+                <template v-if="activePopover.column.time">
+                  {{ activePopover.column.time }}</template
+                >
               </p>
               <p class="sheet-session-line">
                 <span class="sheet-round-badge">
-                  {{ formatGroupLabel(activePopover.column) }} — {{ formatSubColLabel(activePopover.column) }}
+                  {{ formatGroupLabel(activePopover.column) }} —
+                  {{ formatSubColLabel(activePopover.column) }}
                 </span>
                 <span v-if="activePopover.column.hill_size" class="sheet-hill">
                   HS {{ activePopover.column.hill_size }}
@@ -1579,15 +1650,23 @@ onUnmounted(() => {
           <div class="sheet-hero-grid">
             <div class="hero-metric">
               <span>{{ t('common.distance') }}</span>
-              <strong>{{ activePopover.cell.distance != null ? formatDist(activePopover.cell.distance) : '—' }}</strong>
+              <strong>{{
+                activePopover.cell.distance != null ? formatDist(activePopover.cell.distance) : '—'
+              }}</strong>
             </div>
             <div class="hero-metric">
               <span>{{ t('common.points') }}</span>
-              <strong>{{ activePopover.cell.points != null ? formatPts(activePopover.cell.points) : '—' }}</strong>
+              <strong>{{
+                activePopover.cell.points != null ? formatPts(activePopover.cell.points) : '—'
+              }}</strong>
             </div>
             <div class="hero-metric">
               <span>{{ t('weekend.rankInRound') }}</span>
-              <strong>{{ activePopover.cell.rank != null && activePopover.cell.rank > 0 ? `#${activePopover.cell.rank}` : '—' }}</strong>
+              <strong>{{
+                activePopover.cell.rank != null && activePopover.cell.rank > 0
+                  ? `#${activePopover.cell.rank}`
+                  : '—'
+              }}</strong>
             </div>
           </div>
 
@@ -1597,22 +1676,35 @@ onUnmounted(() => {
               <span>{{ t('weekend.speed') }}</span>
               <strong>{{ Number(activePopover.cell.speed).toFixed(1) }} km/h</strong>
             </div>
-            <div v-if="activePopover.cell.wind != null || activePopover.cell.wind_comp != null" class="tel-item">
+            <div
+              v-if="activePopover.cell.wind != null || activePopover.cell.wind_comp != null"
+              class="tel-item"
+            >
               <span>{{ t('weekend.wind') }}</span>
               <strong>
-                <template v-if="activePopover.cell.wind != null">{{ formatSigned(activePopover.cell.wind, 'm/s') }}</template>
+                <template v-if="activePopover.cell.wind != null">{{
+                  formatSigned(activePopover.cell.wind, 'm/s')
+                }}</template>
                 <small v-if="activePopover.cell.wind_comp != null" class="tel-comp">
                   ({{ formatSigned(activePopover.cell.wind_comp, t('common.pts')) }})
                 </small>
               </strong>
             </div>
             <div
-              v-if="(activePopover.cell.gate != null && String(activePopover.cell.gate).trim() !== '') || activePopover.cell.gate_comp != null"
+              v-if="
+                (activePopover.cell.gate != null &&
+                  String(activePopover.cell.gate).trim() !== '') ||
+                activePopover.cell.gate_comp != null
+              "
               class="tel-item"
             >
               <span>{{ t('weekend.gate') }}</span>
               <strong>
-                <template v-if="activePopover.cell.gate != null && String(activePopover.cell.gate).trim() !== ''">
+                <template
+                  v-if="
+                    activePopover.cell.gate != null && String(activePopover.cell.gate).trim() !== ''
+                  "
+                >
                   {{ activePopover.cell.gate }}
                 </template>
                 <small v-if="activePopover.cell.gate_comp != null" class="tel-comp">
@@ -1658,15 +1750,17 @@ onUnmounted(() => {
           <div class="sheet-head">
             <div class="sheet-title-wrap">
               <div class="sheet-ath-row">
-                <CountryFlag v-if="activeAthleteModal.country" :code="activeAthleteModal.country" size="sm" />
+                <CountryFlag
+                  v-if="activeAthleteModal.country"
+                  :code="activeAthleteModal.country"
+                  size="sm"
+                />
                 <strong>{{ activeAthleteModal.name }}</strong>
                 <span v-if="getAthletePrice(activeAthleteModal) != null" class="ath-price">
                   {{ Number(getAthletePrice(activeAthleteModal)).toFixed(1) }}
                 </span>
               </div>
-              <p class="sheet-sub">
-                {{ summary.place }} · {{ t('weekend.athleteModalSub') }}
-              </p>
+              <p class="sheet-sub">{{ summary.place }} · {{ t('weekend.athleteModalSub') }}</p>
             </div>
             <button
               type="button"
@@ -1685,54 +1779,71 @@ onUnmounted(() => {
             </div>
             <div class="hero-metric">
               <span>{{ t('weekend.modalBestJump') }}</span>
-              <strong>{{ activeAthleteModal.best_distance != null ? formatDist(activeAthleteModal.best_distance) : '—' }}</strong>
+              <strong>{{
+                activeAthleteModal.best_distance != null
+                  ? formatDist(activeAthleteModal.best_distance)
+                  : '—'
+              }}</strong>
             </div>
             <div class="hero-metric">
               <span>{{ t('weekend.modalBestPts') }}</span>
-              <strong>{{ activeAthleteModal.best_total_points != null ? formatPts(activeAthleteModal.best_total_points) : '—' }}</strong>
+              <strong>{{
+                activeAthleteModal.best_total_points != null
+                  ? formatPts(activeAthleteModal.best_total_points)
+                  : '—'
+              }}</strong>
             </div>
           </div>
 
           <div v-if="athleteModalRows.length > 0" class="ath-modal-table-wrap">
             <table class="ath-modal-table">
               <thead>
-              <tr>
-                <th>{{ t('weekend.modalColSession') }}</th>
-                <th class="num">{{ t('weekend.modalColDist') }}</th>
-                <th class="num">{{ t('weekend.modalColPts') }}</th>
-                <th class="num">{{ t('weekend.modalColRank') }}</th>
-                <th>{{ t('weekend.modalColTelemetry') }}</th>
-              </tr>
+                <tr>
+                  <th>{{ t('weekend.modalColSession') }}</th>
+                  <th class="num">{{ t('weekend.modalColDist') }}</th>
+                  <th class="num">{{ t('weekend.modalColPts') }}</th>
+                  <th class="num">{{ t('weekend.modalColRank') }}</th>
+                  <th>{{ t('weekend.modalColTelemetry') }}</th>
+                </tr>
               </thead>
               <tbody>
-              <tr v-for="r in athleteModalRows" :key="r.column.key">
-                <td class="modal-sess-cell">
-                  <strong>{{ r.sessionLabel }}</strong>
-                  <small v-if="r.weatherSummary">{{ r.weatherSummary }}</small>
-                </td>
-                <td class="num">
-                  <span v-if="r.cell.distance != null">{{ formatDist(r.cell.distance) }}</span>
-                  <span v-else-if="r.cell.status" class="j-status-pill">{{ r.cell.status }}</span>
-                  <span v-else class="j-empty">—</span>
-                </td>
-                <td class="num">
-                  {{ r.cell.points != null ? formatPts(r.cell.points) : '—' }}
-                </td>
-                <td class="num">
-                  {{ r.cell.rank != null && r.cell.rank > 0 ? `#${r.cell.rank}` : '—' }}
-                </td>
-                <td class="modal-tel-cell">
-                  <span v-if="r.cell.speed != null" class="tel-chip">{{ Number(r.cell.speed).toFixed(1) }} km/h</span>
-                  <span v-if="r.cell.wind != null" class="tel-chip">
+                <tr v-for="r in athleteModalRows" :key="r.column.key">
+                  <td class="modal-sess-cell">
+                    <strong>{{ r.sessionLabel }}</strong>
+                    <small v-if="r.weatherSummary">{{ r.weatherSummary }}</small>
+                  </td>
+                  <td class="num">
+                    <span v-if="r.cell.distance != null">{{ formatDist(r.cell.distance) }}</span>
+                    <span v-else-if="r.cell.status" class="j-status-pill">{{ r.cell.status }}</span>
+                    <span v-else class="j-empty">—</span>
+                  </td>
+                  <td class="num">
+                    {{ r.cell.points != null ? formatPts(r.cell.points) : '—' }}
+                  </td>
+                  <td class="num">
+                    {{ r.cell.rank != null && r.cell.rank > 0 ? `#${r.cell.rank}` : '—' }}
+                  </td>
+                  <td class="modal-tel-cell">
+                    <span v-if="r.cell.speed != null" class="tel-chip"
+                      >{{ Number(r.cell.speed).toFixed(1) }} km/h</span
+                    >
+                    <span v-if="r.cell.wind != null" class="tel-chip">
                       {{ formatSigned(r.cell.wind, 'm/s') }}
-                      <template v-if="r.cell.wind_comp != null"> ({{ formatSigned(r.cell.wind_comp) }})</template>
+                      <template v-if="r.cell.wind_comp != null">
+                        ({{ formatSigned(r.cell.wind_comp) }})</template
+                      >
                     </span>
-                  <span v-if="r.cell.gate != null && String(r.cell.gate).trim() !== ''" class="tel-chip">
+                    <span
+                      v-if="r.cell.gate != null && String(r.cell.gate).trim() !== ''"
+                      class="tel-chip"
+                    >
                       B{{ r.cell.gate }}
-                      <template v-if="r.cell.gate_comp != null"> ({{ formatSigned(r.cell.gate_comp) }})</template>
+                      <template v-if="r.cell.gate_comp != null">
+                        ({{ formatSigned(r.cell.gate_comp) }})</template
+                      >
                     </span>
-                </td>
-              </tr>
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -2212,7 +2323,10 @@ onUnmounted(() => {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 .quick-pill:hover {
   background: var(--color-surface-subtle);
@@ -2500,13 +2614,19 @@ onUnmounted(() => {
   background: var(--color-primary-soft) !important;
 }
 .row-selected .sticky-col {
-  box-shadow: inset 3px 0 0 var(--color-primary), 4px 0 10px -4px rgba(2, 6, 23, 0.22);
+  box-shadow:
+    inset 3px 0 0 var(--color-primary),
+    4px 0 10px -4px rgba(2, 6, 23, 0.22);
 }
 .row-esm-starter:not(.row-selected) .sticky-col {
-  box-shadow: inset 3px 0 0 var(--color-success), 4px 0 10px -4px rgba(2, 6, 23, 0.22);
+  box-shadow:
+    inset 3px 0 0 var(--color-success),
+    4px 0 10px -4px rgba(2, 6, 23, 0.22);
 }
 .row-esm-bench:not(.row-selected) .sticky-col {
-  box-shadow: inset 3px 0 0 var(--color-warning), 4px 0 10px -4px rgba(2, 6, 23, 0.22);
+  box-shadow:
+    inset 3px 0 0 var(--color-warning),
+    4px 0 10px -4px rgba(2, 6, 23, 0.22);
 }
 .weekend-table tbody tr:hover td {
   background: var(--color-surface-subtle);
@@ -2556,7 +2676,10 @@ onUnmounted(() => {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .ath-info-btn:hover {
   background: var(--color-primary-soft);
@@ -2622,7 +2745,9 @@ onUnmounted(() => {
 }
 .td-data.cell-clickable {
   cursor: pointer;
-  transition: background 0.12s, box-shadow 0.12s;
+  transition:
+    background 0.12s,
+    box-shadow 0.12s;
 }
 .td-data.cell-clickable:hover {
   background: var(--color-primary-soft) !important;
@@ -2999,15 +3124,31 @@ onUnmounted(() => {
   .weekend-page {
     padding: 12px;
     gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: clip;
   }
   .scroll-hint {
     display: block;
   }
+  .filter-search {
+    flex: 1 1 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .filter-select {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
   .filter-select-special,
   .filter-select-top {
-    flex: 1 1 150px;
-    min-width: 0;
+    flex: 1 1 100%;
+    width: 100%;
   }
+
   .filters-right-group {
     margin-left: 0;
     width: 100%;

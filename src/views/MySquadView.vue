@@ -3206,24 +3206,26 @@ onUnmounted(() => {
   gap: 6px;
   flex-wrap: nowrap;
 }
-
-.hero-squad-select {
+.squad-hero .hero-squad-select {
   background: rgba(255, 255, 255, 0.08);
   color: #f8fafc;
   border: 1px solid var(--color-hero-border);
   border-radius: 8px;
-  padding: 4px 8px;
-  font-size: 0.75rem;
+  padding: 5px 8px;
+  font-size: 0.74rem;
   font-weight: 600;
   max-width: 190px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
 }
 
-.hero-squad-select option {
+.squad-hero .hero-squad-select option {
   background: #0f172a;
   color: #f8fafc;
 }
 
-.hero-sync-btn {
+.squad-hero .hero-sync-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3232,11 +3234,13 @@ onUnmounted(() => {
   color: #f8fafc;
   border: 1px solid var(--color-hero-border);
   border-radius: 8px;
-  padding: 4px 10px;
-  font-size: 0.74rem;
+  padding: 5px 9px;
+  font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
   transition: background-color 0.15s ease;
 }
 
@@ -3467,14 +3471,22 @@ onUnmounted(() => {
   gap: 5px;
   padding: 7px 10px;
   border-radius: 8px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   transition: transform 0.12s ease, background-color 0.15s ease;
 }
+
+.hero-cta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
 
 .hero-cta:hover {
   transform: translateY(-1px);
@@ -4904,6 +4916,7 @@ onUnmounted(() => {
   .my-squad-page {
     margin: 0 -12px;
     width: calc(100% + 24px);
+    max-width: none;
     padding: 0 8px 28px;
     gap: 10px;
   }
@@ -4930,26 +4943,53 @@ onUnmounted(() => {
     gap: 9px;
   }
   .squad-hero {
-    padding: 11px 11px;
+    padding: 10px;
     gap: 8px;
     border-radius: 12px;
   }
   .hero-top-controls {
     width: 100%;
-    justify-content: space-between;
+    gap: 6px;
   }
-  .hero-squad-select {
-    flex: 1 1 auto;
+  .squad-hero .hero-squad-select {
+    flex: 1 1 0;
     max-width: none;
     min-width: 0;
+    font-size: 0.72rem;
+    padding: 5px 6px;
+  }
+  .squad-hero .hero-sync-btn {
+    font-size: 0.7rem;
+    padding: 5px 8px;
   }
   .hero-identity {
     flex: 1 1 100%;
   }
+  .hero-team-title {
+    font-size: 1.15rem;
+  }
+  .hero-meta-chip {
+    font-size: 0.68rem;
+    padding: 2px 7px;
+  }
+  .hero-synced-text {
+    font-size: 0.66rem;
+  }
   .hero-countdown-box {
     width: 100%;
-    padding: 6px 10px;
+    padding: 6px 9px;
+    gap: 8px;
     box-sizing: border-box;
+  }
+  .cd-place {
+    font-size: 0.74rem;
+  }
+  .cd-digits {
+    font-size: 0.82rem;
+    gap: 4px;
+  }
+  .cd-unit strong {
+    font-size: 0.96rem;
   }
   .hero-kpi-grid,
   .hero-kpi-grid.kpi-cols-3 {
@@ -4959,14 +4999,30 @@ onUnmounted(() => {
   .hero-kpi-card {
     padding: 7px 9px;
   }
+  .hk-eyebrow {
+    font-size: 0.6rem;
+  }
+  .hk-num {
+    font-size: 1.05rem;
+  }
+  .hk-unit {
+    font-size: 0.66rem;
+  }
   .hero-actions {
     gap: 6px;
   }
-  .hero-cta {
-    padding: 7px 6px;
-    font-size: 0.72rem;
-    gap: 4px;
+  .hero-actions.actions-count-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .hero-actions.actions-count-3 > :first-child {
+    grid-column: 1 / -1;
+  }
+  .hero-cta {
+    padding: 7px 8px;
+    font-size: 0.72rem;
+    gap: 5px;
+  }
+
   /* Edge-to-edge full width for squad section on mobile */
   .squad-section-card {
     margin: 0 -4px;
