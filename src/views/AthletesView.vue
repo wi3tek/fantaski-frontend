@@ -7,7 +7,7 @@ import FormStrip from '@/components/FormStrip.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
-import { buildFormStripItems, isHotForm, type RecentFormEntry } from '@/utils/formBadges'
+import { buildFormStripItems, isHotForm, type DisciplineCardInfo, type RecentFormEntry } from '@/utils/formBadges'
 
 const auth = useAuth()
 const { t, formatLocaleDate } = useI18n()
@@ -27,6 +27,7 @@ interface Athlete {
   price_updated_at?: string | null
   recent_ranks?: (number | string)[]
   recent_form?: RecentFormEntry[]
+  discipline_card?: DisciplineCardInfo | null
 }
 
 const athletes = ref<Athlete[]>([])
@@ -350,6 +351,19 @@ const getCountryDisplay = (code: string) => {
   return c ? `${c.name} (${code})` : code
 }
 
+const getCardTitle = (cardInfo?: DisciplineCardInfo | null): string => {
+  if (!cardInfo) return ''
+  const eventsText = (cardInfo.events || [])
+    .map((ev) => [ev.place, ev.date, ev.status].filter(Boolean).join(' '))
+    .filter(Boolean)
+    .join(', ')
+  const base =
+    cardInfo.card === 'red'
+      ? t('form.cardRedTitle', { dsq: cardInfo.dsq_count || 0, nps: cardInfo.nps_count || 0 })
+      : t('form.cardYellowTitle', { count: cardInfo.dsq_count || 1 })
+  return eventsText ? `${base} — ${eventsText}` : base
+}
+
 onMounted(() => {
   fetchCountries()
   fetchFiltersMeta()
@@ -594,6 +608,13 @@ onUnmounted(() => {
                 <span v-if="athlete.status !== 'Active'" class="status-dot inactive" :title="t('common.retired')"></span>
                 <span v-else class="status-dot active" :title="t('common.active')"></span>
                 <span
+                  v-if="athlete.discipline_card?.card"
+                  class="fis-card-icon"
+                  :class="`card-${athlete.discipline_card.card}`"
+                  :title="getCardTitle(athlete.discipline_card)"
+                  :aria-label="athlete.discipline_card.card === 'red' ? t('form.cardRed') : t('form.cardYellow')"
+                ></span>
+                <span
                   v-if="isHotForm(athlete.recent_ranks)"
                   class="form-signal-badge badge-hot"
                   :title="t('form.badgeHotTitle')"
@@ -661,6 +682,13 @@ onUnmounted(() => {
               </RouterLink>
               <span v-if="athlete.status !== 'Active'" class="status-dot inactive" :title="t('common.retired')"></span>
               <span v-else class="status-dot active" :title="t('common.active')"></span>
+              <span
+                v-if="athlete.discipline_card?.card"
+                class="fis-card-icon"
+                :class="`card-${athlete.discipline_card.card}`"
+                :title="getCardTitle(athlete.discipline_card)"
+                :aria-label="athlete.discipline_card.card === 'red' ? t('form.cardRed') : t('form.cardYellow')"
+              ></span>
               <span
                 v-if="isHotForm(athlete.recent_ranks)"
                 class="form-signal-badge badge-hot"
@@ -1150,6 +1178,25 @@ onUnmounted(() => {
   background: rgba(234, 88, 12, 0.14);
   color: #c2410c;
   border-color: rgba(234, 88, 12, 0.3);
+}
+
+.fis-card-icon {
+  display: inline-block;
+  width: 9px;
+  height: 13px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+}
+
+.fis-card-icon.card-yellow {
+  background: #facc15;
+  border: 1px solid #ca8a04;
+}
+
+.fis-card-icon.card-red {
+  background: #ef4444;
+  border: 1px solid #991b1b;
 }
 
 :global(:root[data-theme="dark"]) .badge-hot {

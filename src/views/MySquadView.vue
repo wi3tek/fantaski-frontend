@@ -6,7 +6,7 @@ import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import { useAthletePackages, normalizeAthName, type EsmPlayer, type EsmTeam } from '@/composables/useAthletePackages'
 import { getCurrentFisSeason } from '@/utils/season'
-import { buildFormStripItems, isHotForm, type RecentFormEntry } from '@/utils/formBadges'
+import { buildFormStripItems, isHotForm, type DisciplineCardInfo, type RecentFormEntry } from '@/utils/formBadges'
 import CountryFlag from '@/components/CountryFlag.vue'
 import FormStrip from '@/components/FormStrip.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -27,6 +27,7 @@ interface AthleteCatalogItem {
   status?: string
   recent_ranks?: (number | string | null)[]
   recent_form?: RecentFormEntry[]
+  discipline_card?: DisciplineCardInfo | null
 }
 
 interface WeekendCell {
@@ -153,6 +154,7 @@ interface ResolvedSquadPlayer {
   livePts: number | null
   displayPts: number
   readinessStatus: 'active' | 'injured' | 'dsq' | 'dns' | 'dnq'
+  disciplineCard: DisciplineCardInfo | null
   badge: 'hot' | 'value' | null
   formScore: number
   hillFitBonus: number
@@ -248,6 +250,63 @@ const openArenaPlayerModal = (player: ResolvedSquadPlayer) => {
 }
 const closeArenaPlayerModal = () => {
   selectedArenaPlayer.value = null
+}
+
+const isExportingPng = ref(false)
+const pngExportMsg = ref('')
+let pngMsgTimer: ReturnType<typeof setTimeout> | null = null
+
+interface CountrySuitTheme {
+  suit: string
+  stripe1: string
+  stripe2: string
+}
+
+const COUNTRY_SUIT_THEMES: Record<string, CountrySuitTheme> = {
+  POL: { suit: '#991b1b', stripe1: '#ffffff', stripe2: '#ef4444' },
+  AUT: { suit: '#7f1d1d', stripe1: '#ef4444', stripe2: '#ffffff' },
+  NOR: { suit: '#1e3a8a', stripe1: '#ef4444', stripe2: '#ffffff' },
+  GER: { suit: '#18181b', stripe1: '#ef4444', stripe2: '#facc15' },
+  JPN: { suit: '#1e293b', stripe1: '#ffffff', stripe2: '#dc2626' },
+  SLO: { suit: '#1d4ed8', stripe1: '#ffffff', stripe2: '#22c55e' },
+  SUI: { suit: '#991b1b', stripe1: '#ffffff', stripe2: '#ef4444' },
+  FIN: { suit: '#1e40af', stripe1: '#ffffff', stripe2: '#38bdf8' },
+  USA: { suit: '#1e3a8a', stripe1: '#ef4444', stripe2: '#ffffff' },
+  BUL: { suit: '#166534', stripe1: '#ffffff', stripe2: '#ef4444' },
+  FRA: { suit: '#1d4ed8', stripe1: '#ffffff', stripe2: '#ef4444' },
+  ITA: { suit: '#15803d', stripe1: '#ffffff', stripe2: '#ef4444' },
+  EST: { suit: '#1d4ed8', stripe1: '#0f172a', stripe2: '#ffffff' },
+  KAZ: { suit: '#0284c7', stripe1: '#38bdf8', stripe2: '#facc15' },
+  UKR: { suit: '#1d4ed8', stripe1: '#38bdf8', stripe2: '#facc15' },
+  CZE: { suit: '#1e3a8a', stripe1: '#ffffff', stripe2: '#ef4444' },
+  CAN: { suit: '#991b1b', stripe1: '#ffffff', stripe2: '#ef4444' },
+  ROU: { suit: '#1e3a8a', stripe1: '#facc15', stripe2: '#ef4444' },
+  TUR: { suit: '#991b1b', stripe1: '#ffffff', stripe2: '#ef4444' },
+  SVK: { suit: '#1e3a8a', stripe1: '#ffffff', stripe2: '#ef4444' },
+}
+
+const DEFAULT_SUIT_THEME: CountrySuitTheme = {
+  suit: '#0369a1',
+  stripe1: '#38bdf8',
+  stripe2: '#e2e8f0',
+}
+
+const getSuitTheme = (countryCode?: string | null): CountrySuitTheme => {
+  const code = String(countryCode || '').trim().toUpperCase()
+  return COUNTRY_SUIT_THEMES[code] || DEFAULT_SUIT_THEME
+}
+
+const getDisciplineCardTitle = (cardInfo?: DisciplineCardInfo | null): string => {
+  if (!cardInfo) return ''
+  const eventsText = (cardInfo.events || [])
+    .map((ev) => [ev.place, ev.date, ev.status].filter(Boolean).join(' '))
+    .filter(Boolean)
+    .join(', ')
+  const base =
+    cardInfo.card === 'red'
+      ? t('form.cardRedTitle', { dsq: cardInfo.dsq_count || 0, nps: cardInfo.nps_count || 0 })
+      : t('form.cardYellowTitle', { count: cardInfo.dsq_count || 1 })
+  return eventsText ? `${base} — ${eventsText}` : base
 }
 
 const openModules = ref<Record<string, boolean>>({
@@ -549,13 +608,54 @@ const buildResolvedPlayer = (
     if (sessStat) readinessStatus = sessStat
   }
 
-  // Max 1 badge per card: Hot takes priority over Value
+  let disciplineCard: DisciplineCardInfo | null = cat?.discipline_card
+    ? {
+        card: cat.discipline_card.card,
+        dsq_count: Number(cat.discipline_card.dsq_count) || 0,
+        nps_count: Number(cat.discipline_card.nps_count) || 0,
+        events: [...(cat.discipline_card.events || [])],
+      }
+    : null
+
+  // Uwzględnij też świeże DSQ/NPS z bieżącego weekendu lub LIVE, jeśli jeszcze nie trafiły do agregacji
+  if (readinessStatus === 'dsq' || liveRow?.status?.toUpperCase() === 'NPS') {
+    const liveOrWkStatus = String(liveRow?.status || '').toUpperCase() === 'NPS' ? 'NPS' : 'DSQ'
+    const currentPlace = (isLiveSessionActive.value ? liveSnapshot.value?.event_place : weekendSummary.value?.place) || ''
+    const alreadyLogged = (disciplineCard?.events || []).some(
+      (ev) =>
+        ev.status === liveOrWkStatus &&
+        currentPlace &&
+        normalizeAthName(ev.place) === normalizeAthName(currentPlace),
+    )
+    if (!alreadyLogged) {
+      const nextEvents = [
+        ...(disciplineCard?.events || []),
+        {
+          place: currentPlace || undefined,
+          status: liveOrWkStatus,
+        },
+      ]
+      const nextDsq = (disciplineCard?.dsq_count || 0) + (liveOrWkStatus === 'DSQ' ? 1 : 0)
+      const nextNps = (disciplineCard?.nps_count || 0) + (liveOrWkStatus === 'NPS' ? 1 : 0)
+      disciplineCard = {
+        card: nextDsq >= 2 || nextNps >= 1 ? 'red' : 'yellow',
+        dsq_count: nextDsq,
+        nps_count: nextNps,
+        events: nextEvents,
+      }
+    }
+  }
+
+  const isSuspendedRedCard = disciplineCard?.card === 'red'
+
+  // Max 1 badge per card: W formie takes priority over Value
   let badge: 'hot' | 'value' | null = null
   if (isHotForm(recentRanks)) {
     badge = 'hot'
   } else if (
     !isInjured &&
     !isDisabled &&
+    !isSuspendedRedCard &&
     price != null &&
     price > 0 &&
     formScore >= 12 &&
@@ -580,7 +680,7 @@ const buildResolvedPlayer = (
     }
   }
 
-  const optimalScore = isInjured || isDisabled ? -100 : Math.round((formScore + hillFitBonus) * 10) / 10
+  const optimalScore = isInjured || isDisabled || isSuspendedRedCard ? -100 : Math.round((formScore + hillFitBonus) * 10) / 10
 
   return {
     slotIndex,
@@ -600,6 +700,7 @@ const buildResolvedPlayer = (
     livePts,
     displayPts,
     readinessStatus,
+    disciplineCard,
     badge,
     formScore,
     hillFitBonus,
@@ -1101,6 +1202,7 @@ const fetchCatalogAndPrices = async () => {
               price_updated_at: wp.price_updated_at,
               recent_ranks: wp.recent_ranks,
               recent_form: wp.recent_form,
+              discipline_card: (wp as any).discipline_card ?? null,
             })
             existingCodes.add(code)
           }
@@ -1354,6 +1456,375 @@ watch(selectedSquadSource, async () => {
   }
 })
 
+const setPngFeedback = (msg: string) => {
+  pngExportMsg.value = msg
+  if (pngMsgTimer) clearTimeout(pngMsgTimer)
+  pngMsgTimer = setTimeout(() => {
+    pngExportMsg.value = ''
+  }, 4000)
+}
+
+const exportArenaPng = async () => {
+  if (isExportingPng.value || allEight.value.length === 0) return
+  isExportingPng.value = true
+  try {
+    const W = 960
+    const H = 760
+    const canvas = document.createElement('canvas')
+    canvas.width = W
+    canvas.height = H
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Canvas unavailable')
+
+    const rRect = (x: number, y: number, w: number, h: number, r: number) => {
+      const rr = Math.min(r, w / 2, h / 2)
+      ctx.beginPath()
+      ctx.moveTo(x + rr, y)
+      ctx.arcTo(x + w, y, x + w, y + h, rr)
+      ctx.arcTo(x + w, y + h, x, y + h, rr)
+      ctx.arcTo(x, y + h, x, y, rr)
+      ctx.arcTo(x, y, x + w, y, rr)
+      ctx.closePath()
+    }
+
+    // 1. Night ski hill background
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H)
+    bgGrad.addColorStop(0, '#071124')
+    bgGrad.addColorStop(0.55, '#0d1d3a')
+    bgGrad.addColorStop(1, '#11274a')
+    ctx.fillStyle = bgGrad
+    ctx.fillRect(0, 0, W, H)
+
+    // Floodlights
+    const gL = ctx.createRadialGradient(W * 0.14, 24, 10, W * 0.14, 24, 360)
+    gL.addColorStop(0, 'rgba(56, 189, 248, 0.28)')
+    gL.addColorStop(1, 'rgba(7, 17, 36, 0)')
+    ctx.fillStyle = gL
+    ctx.fillRect(0, 0, W, H)
+
+    const gR = ctx.createRadialGradient(W * 0.86, 24, 10, W * 0.86, 24, 360)
+    gR.addColorStop(0, 'rgba(14, 165, 233, 0.24)')
+    gR.addColorStop(1, 'rgba(7, 17, 36, 0)')
+    ctx.fillStyle = gR
+    ctx.fillRect(0, 0, W, H)
+
+    // Perspective inrun & HS arcs
+    ctx.save()
+    ctx.beginPath()
+    ctx.moveTo(W * 0.38, 108)
+    ctx.lineTo(W * 0.62, 108)
+    ctx.lineTo(W * 0.82, 468)
+    ctx.lineTo(W * 0.18, 468)
+    ctx.closePath()
+    const inrunG = ctx.createLinearGradient(0, 108, 0, 468)
+    inrunG.addColorStop(0, 'rgba(125, 211, 252, 0.16)')
+    inrunG.addColorStop(1, 'rgba(56, 189, 248, 0.02)')
+    ctx.fillStyle = inrunG
+    ctx.fill()
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)'
+    ctx.lineWidth = 1.5
+    ctx.setLineDash([8, 6])
+    ctx.beginPath()
+    ctx.moveTo(36, 446)
+    ctx.quadraticCurveTo(W / 2, 492, W - 36, 446)
+    ctx.stroke()
+    ctx.restore()
+
+    // 2. Top Header Banner
+    ctx.fillStyle = '#f8fafc'
+    ctx.font = '800 32px Inter, Segoe UI, Arial, sans-serif'
+    ctx.textBaseline = 'top'
+    ctx.fillText(activeSquadTitle.value.slice(0, 32), 34, 28)
+
+    const subText = weekendSummary.value?.place
+      ? `${weekendSummary.value.place} · ${t('mySquad.rosterTitle')}`
+      : t('mySquad.rosterTitle')
+    ctx.fillStyle = '#94a3b8'
+    ctx.font = '600 17px Inter, Segoe UI, Arial, sans-serif'
+    ctx.fillText(subText, 34, 68)
+
+    // Summary KPI pills on top-right
+    const sPillText = `${t('mySquad.startersTitle')}: ${fmtPts(startersPointsSum.value)} ${t('common.ptsWc')}`
+    const bPillText = `${t('mySquad.benchTitle')}: ${fmtPts(benchPointsSum.value)} ${t('common.ptsWc')}`
+    ctx.font = '700 16px Inter, Segoe UI, Arial, sans-serif'
+    const sW = ctx.measureText(sPillText).width + 28
+    const bW = ctx.measureText(bPillText).width + 28
+    rRect(W - 34 - sW, 24, sW, 34, 17)
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.24)'
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)'
+    ctx.lineWidth = 1.2
+    ctx.stroke()
+    ctx.fillStyle = '#7dd3fc'
+    ctx.fillText(sPillText, W - 34 - sW + 14, 32)
+
+    rRect(W - 34 - bW, 64, bW, 30, 15)
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.14)'
+    ctx.fill()
+    ctx.fillStyle = '#cbd5e1'
+    ctx.font = '600 14px Inter, Segoe UI, Arial, sans-serif'
+    ctx.fillText(bPillText, W - 34 - bW + 14, 72)
+
+    const drawTile = (p: ResolvedSquadPlayer, x: number, y: number, w: number, h: number, isStarter: boolean) => {
+      const isBad = p.readinessStatus === 'injured' || p.readinessStatus === 'dsq' || p.disciplineCard?.card === 'red'
+      rRect(x, y, w, h, 16)
+      ctx.fillStyle = isBad
+        ? 'rgba(127, 29, 29, 0.38)'
+        : isStarter
+          ? 'rgba(15, 23, 42, 0.78)'
+          : 'rgba(15, 23, 42, 0.55)'
+      ctx.fill()
+      ctx.strokeStyle = isBad
+        ? 'rgba(244, 63, 94, 0.65)'
+        : isStarter
+          ? 'rgba(56, 189, 248, 0.48)'
+          : 'rgba(148, 163, 184, 0.24)'
+      ctx.lineWidth = isStarter ? 2 : 1.2
+      ctx.stroke()
+
+      // Country pill + status dot + card icon at top-left
+      const cCode = (p.country || 'FIS').slice(0, 3)
+      ctx.font = '800 13px Inter, Segoe UI, Arial, sans-serif'
+      rRect(x + 10, y + 10, 42, 22, 6)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.1)'
+      ctx.fill()
+      ctx.fillStyle = '#e2e8f0'
+      ctx.fillText(cCode, x + 17, y + 14)
+
+      // Status dot
+      ctx.beginPath()
+      ctx.arc(x + 62, y + 21, 5, 0, Math.PI * 2)
+      ctx.fillStyle =
+        p.readinessStatus === 'injured' || p.readinessStatus === 'dsq'
+          ? '#f43f5e'
+          : p.readinessStatus === 'dns' || p.readinessStatus === 'dnq'
+            ? '#f59e0b'
+            : '#22c55e'
+      ctx.fill()
+
+      // Discipline card icon (Yellow / Red)
+      if (p.disciplineCard?.card) {
+        rRect(x + 73, y + 13, 12, 16, 2)
+        ctx.fillStyle = p.disciplineCard.card === 'red' ? '#ef4444' : '#facc15'
+        ctx.fill()
+        ctx.strokeStyle = p.disciplineCard.card === 'red' ? '#991b1b' : '#ca8a04'
+        ctx.lineWidth = 1
+        ctx.stroke()
+      }
+
+      // Top-right badge (Captain or W formie / Value)
+      if (p.isCaptain) {
+        ctx.beginPath()
+        ctx.arc(x + w - 20, y + 21, 11, 0, Math.PI * 2)
+        ctx.fillStyle = '#d97706'
+        ctx.fill()
+        ctx.fillStyle = '#ffffff'
+        ctx.font = '900 12px Inter, Segoe UI, Arial, sans-serif'
+        ctx.textAlign = 'center'
+        ctx.fillText(t('mySquad.captainShort'), x + w - 20, y + 14)
+        ctx.textAlign = 'left'
+      } else if (p.badge) {
+        const bLbl = p.badge === 'hot' ? t('mySquad.badgeHot').toUpperCase() : 'VAL'
+        ctx.font = '800 10px Inter, Segoe UI, Arial, sans-serif'
+        const bw = ctx.measureText(bLbl).width + 12
+        rRect(x + w - 10 - bw, y + 11, bw, 20, 5)
+        ctx.fillStyle = p.badge === 'hot' ? 'rgba(234, 88, 12, 0.35)' : 'rgba(14, 165, 233, 0.28)'
+        ctx.fill()
+        ctx.fillStyle = p.badge === 'hot' ? '#fdba74' : '#7dd3fc'
+        ctx.fillText(bLbl, x + w - 10 - bw + 6, y + 15)
+      }
+
+      // Ski Jumping Suit Top with national stripes + bib
+      const theme = getSuitTheme(p.country)
+      const cx = x + w / 2
+      const sy = y + 48
+      const sc = 1.68
+      ctx.save()
+      ctx.translate(cx - 32 * sc, sy)
+      ctx.scale(sc, sc)
+
+      // Collar
+      ctx.beginPath()
+      ctx.moveTo(25, 5)
+      ctx.lineTo(39, 5)
+      ctx.lineTo(41, 11)
+      ctx.lineTo(23, 11)
+      ctx.closePath()
+      ctx.fillStyle = theme.suit
+      ctx.fill()
+
+      // Suit torso & sleeves
+      ctx.beginPath()
+      ctx.moveTo(23, 10)
+      ctx.lineTo(11, 14)
+      ctx.lineTo(3, 30)
+      ctx.lineTo(10, 34)
+      ctx.lineTo(17, 22)
+      ctx.lineTo(17, 48)
+      ctx.lineTo(47, 48)
+      ctx.lineTo(47, 22)
+      ctx.lineTo(54, 34)
+      ctx.lineTo(61, 30)
+      ctx.lineTo(53, 14)
+      ctx.lineTo(41, 10)
+      ctx.closePath()
+      ctx.fillStyle = theme.suit
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)'
+      ctx.lineWidth = 0.8
+      ctx.stroke()
+
+      // Shoulder national stripes
+      const drawPoly = (pts: number[][], fill: string) => {
+        ctx.beginPath()
+        pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px!, py!) : ctx.lineTo(px!, py!)))
+        ctx.closePath()
+        ctx.fillStyle = fill
+        ctx.fill()
+      }
+      drawPoly([[22, 10.5], [11.5, 14], [9.2, 18.8], [20.5, 14.5]], theme.stripe1)
+      drawPoly([[20.5, 14.5], [9.2, 18.8], [7.5, 22.3], [19.2, 17.5]], theme.stripe2)
+      drawPoly([[42, 10.5], [52.5, 14], [54.8, 18.8], [43.5, 14.5]], theme.stripe1)
+      drawPoly([[43.5, 14.5], [54.8, 18.8], [56.5, 22.3], [44.8, 17.5]], theme.stripe2)
+
+      // Zipper
+      ctx.beginPath()
+      ctx.moveTo(32, 5.5)
+      ctx.lineTo(32, 21)
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'
+      ctx.lineWidth = 1.1
+      ctx.stroke()
+
+      // White bib / plastron
+      rRect(20, 21, 24, 22, 3.5)
+      ctx.fillStyle = '#f8fafc'
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(15,23,42,0.28)'
+      ctx.lineWidth = 0.8
+      ctx.stroke()
+
+      ctx.fillStyle = '#0f172a'
+      ctx.font = '900 10px Inter, Segoe UI, Arial, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(getPlayerInitials(p.name), 32, 32.5)
+      ctx.restore()
+
+      // Nameplate
+      rRect(x + 10, y + h - 72, w - 20, 30, 7)
+      ctx.fillStyle = '#f8fafc'
+      ctx.fill()
+      ctx.fillStyle = '#0f172a'
+      ctx.font = '800 16px Inter, Segoe UI, Arial, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const shortName = formatShortSurname(p.name)
+      ctx.fillText(shortName.length > 14 ? `${shortName.slice(0, 13)}…` : shortName, x + w / 2, y + h - 57)
+
+      // Footer points + price
+      rRect(x + 10, y + h - 36, w - 20, 26, 7)
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.55)'
+      ctx.fill()
+      ctx.textAlign = 'left'
+      ctx.fillStyle = isLiveSessionActive.value && p.livePts != null ? '#fda4af' : '#f8fafc'
+      ctx.font = '800 15px Inter, Segoe UI, Arial, sans-serif'
+      ctx.fillText(`${fmtPts(p.displayPts)} pkt`, x + 18, y + h - 23)
+      ctx.textAlign = 'right'
+      ctx.fillStyle = '#94a3b8'
+      ctx.font = '700 13px Inter, Segoe UI, Arial, sans-serif'
+      ctx.fillText(fmtPrice(p.price), x + w - 18, y + h - 23)
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'top'
+    }
+
+    const colGap = 16
+    const sidePad = 34
+    const tileW = (W - sidePad * 2 - colGap * 3) / 4
+    const tileH = 238
+
+    // Draw starters row
+    resolvedStarters.value.forEach((p, idx) => {
+      drawTile(p, sidePad + idx * (tileW + colGap), 130, tileW, tileH, true)
+    })
+
+    // Divider pill
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.moveTo(sidePad, 396)
+    ctx.lineTo(W - sidePad, 396)
+    ctx.stroke()
+
+    const divLabel = t('mySquad.benchTitle').toUpperCase()
+    ctx.font = '700 13px Inter, Segoe UI, Arial, sans-serif'
+    const dw = ctx.measureText(divLabel).width + 26
+    rRect((W - dw) / 2, 383, dw, 26, 13)
+    ctx.fillStyle = '#0d1d3a'
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)'
+    ctx.stroke()
+    ctx.fillStyle = '#cbd5e1'
+    ctx.textAlign = 'center'
+    ctx.fillText(divLabel, W / 2, 389)
+    ctx.textAlign = 'left'
+
+    // Draw bench row
+    resolvedBench.value.forEach((p, idx) => {
+      drawTile(p, sidePad + idx * (tileW + colGap), 426, tileW, tileH, false)
+    })
+
+    // Footer watermark
+    ctx.fillStyle = '#64748b'
+    ctx.font = '600 14px Inter, Segoe UI, Arial, sans-serif'
+    ctx.fillText('FantaSKI · fantaski.pl', sidePad, H - 38)
+    ctx.textAlign = 'right'
+    ctx.fillText(formatLocaleDate(new Date().toISOString().slice(0, 10)), W - sidePad, H - 38)
+    ctx.textAlign = 'left'
+
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+    if (!blob) throw new Error('Blob failed')
+
+    const slug = activeSquadTitle.value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gi, '_')
+      .replace(/^_+|_+$/g, '') || 'sklad'
+    const fileName = `fantaski_${slug}.png`
+    const file = new File([blob], fileName, { type: 'image/png' })
+
+    const navAny = navigator as Navigator & {
+      canShare?: (data: ShareData) => boolean
+    }
+    if (typeof navAny.share === 'function' && typeof navAny.canShare === 'function' && navAny.canShare({ files: [file] })) {
+      try {
+        await navAny.share({
+          files: [file],
+          title: activeSquadTitle.value,
+          text: `${activeSquadTitle.value} — ${fmtPts(startersPointsSum.value)} ${t('common.ptsWc')}`,
+        })
+        setPngFeedback(t('mySquad.exportPngSuccess'))
+        return
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return
+      }
+    }
+
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    setPngFeedback(t('mySquad.exportPngSuccess'))
+  } catch {
+    setPngFeedback(t('mySquad.exportPngError'))
+  } finally {
+    isExportingPng.value = false
+  }
+}
+
 const handleWindowKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Escape' && selectedArenaPlayer.value) {
     closeArenaPlayerModal()
@@ -1375,6 +1846,7 @@ onUnmounted(() => {
     window.removeEventListener('keydown', handleWindowKeydown)
   }
   if (clockTimer) clearInterval(clockTimer)
+  if (pngMsgTimer) clearTimeout(pngMsgTimer)
   cleanupPackages()
 })
 </script>
@@ -1610,31 +2082,45 @@ onUnmounted(() => {
               <h2>{{ t('mySquad.rosterTitle') }}</h2>
               <p class="section-sub">{{ t('mySquad.rosterSub') }}</p>
             </div>
-            <div class="roster-view-toggle" role="tablist" :aria-label="t('mySquad.rosterTitle')">
+            <div class="roster-head-controls">
               <button
                 type="button"
-                role="tab"
-                :aria-selected="rosterViewMode === 'hill'"
-                class="rv-btn"
-                :class="{ active: rosterViewMode === 'hill' }"
-                @click="setRosterViewMode('hill')"
+                class="rv-export-btn"
+                :disabled="isExportingPng || allEight.length === 0"
+                :title="t('mySquad.exportPngTitle')"
+                @click="exportArenaPng"
               >
-                <AppIcon name="mountain" :size="14" />
-                <span>{{ t('mySquad.viewHill') }}</span>
+                <AppIcon :name="isExportingPng ? 'clock' : 'download'" :size="14" />
+                <span>{{ isExportingPng ? t('mySquad.exportingPng') : t('mySquad.exportPngBtn') }}</span>
               </button>
-              <button
-                type="button"
-                role="tab"
-                :aria-selected="rosterViewMode === 'list'"
-                class="rv-btn"
-                :class="{ active: rosterViewMode === 'list' }"
-                @click="setRosterViewMode('list')"
-              >
-                <AppIcon name="table" :size="14" />
-                <span>{{ t('mySquad.viewList') }}</span>
-              </button>
+              <div class="roster-view-toggle" role="tablist" :aria-label="t('mySquad.rosterTitle')">
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="rosterViewMode === 'hill'"
+                  class="rv-btn"
+                  :class="{ active: rosterViewMode === 'hill' }"
+                  @click="setRosterViewMode('hill')"
+                >
+                  <AppIcon name="mountain" :size="14" />
+                  <span>{{ t('mySquad.viewHill') }}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="rosterViewMode === 'list'"
+                  class="rv-btn"
+                  :class="{ active: rosterViewMode === 'list' }"
+                  @click="setRosterViewMode('list')"
+                >
+                  <AppIcon name="table" :size="14" />
+                  <span>{{ t('mySquad.viewList') }}</span>
+                </button>
+              </div>
             </div>
           </div>
+
+          <p v-if="pngExportMsg" class="png-export-toast">{{ pngExportMsg }}</p>
 
           <!-- FPL-STYLE NIGHT SKI HILL FORMATION (ALL 8 VISIBLE ON 1 SCREEN) -->
           <div
@@ -1695,7 +2181,7 @@ onUnmounted(() => {
                   type="button"
                   class="arena-tile is-starter"
                   :class="{
-                    'tile-injured': player.readinessStatus === 'injured' || player.readinessStatus === 'dsq',
+                    'tile-injured': player.readinessStatus === 'injured' || player.readinessStatus === 'dsq' || player.disciplineCard?.card === 'red',
                     'tile-warn': player.readinessStatus === 'dns' || player.readinessStatus === 'dnq',
                   }"
                   :title="player.name"
@@ -1706,18 +2192,41 @@ onUnmounted(() => {
                     <div class="at-flag-wrap">
                       <CountryFlag v-if="player.country" :code="player.country" size="xs" />
                       <span class="at-status-dot" :class="`dot-${player.readinessStatus}`" aria-hidden="true"></span>
+                      <span
+                        v-if="player.disciplineCard?.card"
+                        class="at-card-icon"
+                        :class="`card-${player.disciplineCard.card}`"
+                        :title="getDisciplineCardTitle(player.disciplineCard)"
+                      ></span>
                     </div>
                     <span v-if="player.isCaptain" class="at-cap-pill">{{ t('mySquad.captainShort') }}</span>
-                    <span v-else-if="player.badge === 'hot'" class="at-mini-badge mb-hot">HOT</span>
+                    <span v-else-if="player.badge === 'hot'" class="at-mini-badge mb-hot">{{ t('mySquad.badgeHot') }}</span>
                     <span v-else-if="player.badge === 'value'" class="at-mini-badge mb-val">VAL</span>
                   </div>
 
                   <div class="at-bib-wrap" aria-hidden="true">
-                    <svg class="at-bib-svg" viewBox="0 0 44 36">
+                    <svg class="at-suit-svg" viewBox="0 0 64 52">
                       <path
-                        d="M11 4 L17 2 C19 6 25 6 27 2 L33 4 L41 11 L36 18 L32 15 L32 34 L12 34 L12 15 L8 18 L3 11 Z"
-                        fill="currentColor"
+                        d="M25 5 L39 5 L41 11 L23 11 Z"
+                        :fill="getSuitTheme(player.country).suit"
+                        stroke="rgba(255,255,255,0.22)"
+                        stroke-width="0.9"
                       />
+                      <path
+                        d="M23 10 L11 14 L3 30 L10 34 L17 22 L17 48 L47 48 L47 22 L54 34 L61 30 L53 14 L41 10 Z"
+                        :fill="getSuitTheme(player.country).suit"
+                        stroke="rgba(255,255,255,0.3)"
+                        stroke-width="1"
+                        stroke-linejoin="round"
+                      />
+                      <path d="M22 10.5 L11.5 14 L9.2 18.8 L20.5 14.5 Z" :fill="getSuitTheme(player.country).stripe1" opacity="0.95" />
+                      <path d="M20.5 14.5 L9.2 18.8 L7.5 22.3 L19.2 17.5 Z" :fill="getSuitTheme(player.country).stripe2" opacity="0.92" />
+                      <path d="M42 10.5 L52.5 14 L54.8 18.8 L43.5 14.5 Z" :fill="getSuitTheme(player.country).stripe1" opacity="0.95" />
+                      <path d="M43.5 14.5 L54.8 18.8 L56.5 22.3 L44.8 17.5 Z" :fill="getSuitTheme(player.country).stripe2" opacity="0.92" />
+                      <line x1="32" y1="5.5" x2="32" y2="21" stroke="rgba(255,255,255,0.55)" stroke-width="1.2" />
+                      <line x1="23" y1="16" x2="23" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
+                      <line x1="41" y1="16" x2="41" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
+                      <rect x="20" y="21" width="24" height="22" rx="3.5" fill="#f8fafc" stroke="rgba(15,23,42,0.3)" stroke-width="0.9" />
                     </svg>
                     <span class="at-bib-initials">{{ getPlayerInitials(player.name) }}</span>
                   </div>
@@ -1749,7 +2258,7 @@ onUnmounted(() => {
                   type="button"
                   class="arena-tile is-bench"
                   :class="{
-                    'tile-injured': player.readinessStatus === 'injured' || player.readinessStatus === 'dsq',
+                    'tile-injured': player.readinessStatus === 'injured' || player.readinessStatus === 'dsq' || player.disciplineCard?.card === 'red',
                     'tile-warn': player.readinessStatus === 'dns' || player.readinessStatus === 'dnq',
                   }"
                   :title="player.name"
@@ -1760,17 +2269,40 @@ onUnmounted(() => {
                     <div class="at-flag-wrap">
                       <CountryFlag v-if="player.country" :code="player.country" size="xs" />
                       <span class="at-status-dot" :class="`dot-${player.readinessStatus}`" aria-hidden="true"></span>
+                      <span
+                        v-if="player.disciplineCard?.card"
+                        class="at-card-icon"
+                        :class="`card-${player.disciplineCard.card}`"
+                        :title="getDisciplineCardTitle(player.disciplineCard)"
+                      ></span>
                     </div>
-                    <span v-if="player.badge === 'hot'" class="at-mini-badge mb-hot">HOT</span>
+                    <span v-if="player.badge === 'hot'" class="at-mini-badge mb-hot">{{ t('mySquad.badgeHot') }}</span>
                     <span v-else-if="player.badge === 'value'" class="at-mini-badge mb-val">VAL</span>
                   </div>
 
                   <div class="at-bib-wrap" aria-hidden="true">
-                    <svg class="at-bib-svg" viewBox="0 0 44 36">
+                    <svg class="at-suit-svg" viewBox="0 0 64 52">
                       <path
-                        d="M11 4 L17 2 C19 6 25 6 27 2 L33 4 L41 11 L36 18 L32 15 L32 34 L12 34 L12 15 L8 18 L3 11 Z"
-                        fill="currentColor"
+                        d="M25 5 L39 5 L41 11 L23 11 Z"
+                        :fill="getSuitTheme(player.country).suit"
+                        stroke="rgba(255,255,255,0.22)"
+                        stroke-width="0.9"
                       />
+                      <path
+                        d="M23 10 L11 14 L3 30 L10 34 L17 22 L17 48 L47 48 L47 22 L54 34 L61 30 L53 14 L41 10 Z"
+                        :fill="getSuitTheme(player.country).suit"
+                        stroke="rgba(255,255,255,0.3)"
+                        stroke-width="1"
+                        stroke-linejoin="round"
+                      />
+                      <path d="M22 10.5 L11.5 14 L9.2 18.8 L20.5 14.5 Z" :fill="getSuitTheme(player.country).stripe1" opacity="0.95" />
+                      <path d="M20.5 14.5 L9.2 18.8 L7.5 22.3 L19.2 17.5 Z" :fill="getSuitTheme(player.country).stripe2" opacity="0.92" />
+                      <path d="M42 10.5 L52.5 14 L54.8 18.8 L43.5 14.5 Z" :fill="getSuitTheme(player.country).stripe1" opacity="0.95" />
+                      <path d="M43.5 14.5 L54.8 18.8 L56.5 22.3 L44.8 17.5 Z" :fill="getSuitTheme(player.country).stripe2" opacity="0.92" />
+                      <line x1="32" y1="5.5" x2="32" y2="21" stroke="rgba(255,255,255,0.55)" stroke-width="1.2" />
+                      <line x1="23" y1="16" x2="23" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
+                      <line x1="41" y1="16" x2="41" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
+                      <rect x="20" y="21" width="24" height="22" rx="3.5" fill="#f8fafc" stroke="rgba(15,23,42,0.3)" stroke-width="0.9" />
                     </svg>
                     <span class="at-bib-initials">{{ getPlayerInitials(player.name) }}</span>
                   </div>
@@ -1839,6 +2371,15 @@ onUnmounted(() => {
                 <div class="pc-meta-row">
                   <span class="status-pill" :class="`st-${player.readinessStatus}`">
                     {{ getStatusLabel(player.readinessStatus) }}
+                  </span>
+                  <span
+                    v-if="player.disciplineCard?.card"
+                    class="card-pill"
+                    :class="`cp-${player.disciplineCard.card}`"
+                    :title="getDisciplineCardTitle(player.disciplineCard)"
+                  >
+                    <span class="at-card-icon" :class="`card-${player.disciplineCard.card}`"></span>
+                    {{ player.disciplineCard.card === 'red' ? t('form.cardRed') : t('form.cardYellow') }}
                   </span>
                   <span
                     v-if="player.badge === 'hot'"
@@ -1926,6 +2467,15 @@ onUnmounted(() => {
                 <div class="pc-meta-row">
                   <span class="status-pill" :class="`st-${player.readinessStatus}`">
                     {{ getStatusLabel(player.readinessStatus) }}
+                  </span>
+                  <span
+                    v-if="player.disciplineCard?.card"
+                    class="card-pill"
+                    :class="`cp-${player.disciplineCard.card}`"
+                    :title="getDisciplineCardTitle(player.disciplineCard)"
+                  >
+                    <span class="at-card-icon" :class="`card-${player.disciplineCard.card}`"></span>
+                    {{ player.disciplineCard.card === 'red' ? t('form.cardRed') : t('form.cardYellow') }}
                   </span>
                   <span
                     v-if="player.badge === 'hot'"
@@ -2256,6 +2806,15 @@ onUnmounted(() => {
                       {{ getStatusLabel(selectedArenaPlayer.readinessStatus) }}
                     </span>
                     <span
+                      v-if="selectedArenaPlayer.disciplineCard?.card"
+                      class="card-pill"
+                      :class="`cp-${selectedArenaPlayer.disciplineCard.card}`"
+                      :title="getDisciplineCardTitle(selectedArenaPlayer.disciplineCard)"
+                    >
+                      <span class="at-card-icon" :class="`card-${selectedArenaPlayer.disciplineCard.card}`"></span>
+                      {{ selectedArenaPlayer.disciplineCard.card === 'red' ? t('form.cardRed') : t('form.cardYellow') }}
+                    </span>
+                    <span
                       v-if="selectedArenaPlayer.badge === 'hot'"
                       class="signal-badge badge-hot"
                       :title="t('mySquad.badgeHotTitle')"
@@ -2314,6 +2873,23 @@ onUnmounted(() => {
                 :max="5"
               />
               <span v-else class="pc-no-form">–</span>
+            </div>
+
+            <div
+              v-if="selectedArenaPlayer.disciplineCard?.events?.length"
+              class="ams-cards-box"
+              :class="`cp-${selectedArenaPlayer.disciplineCard.card}`"
+            >
+              <span class="ams-stat-lbl">{{ t('mySquad.modalCardLabel') }}</span>
+              <div class="ams-card-events">
+                <span
+                  v-for="(ev, idx) in selectedArenaPlayer.disciplineCard.events"
+                  :key="idx"
+                  class="ams-card-ev"
+                >
+                  {{ [ev.place, ev.date, ev.status].filter(Boolean).join(' · ') }}
+                </span>
+              </div>
             </div>
 
             <div class="ams-actions">
@@ -2881,6 +3457,45 @@ onUnmounted(() => {
   color: var(--color-text-muted);
 }
 
+.roster-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rv-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.rv-export-btn:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.rv-export-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.png-export-toast {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
 .roster-view-toggle {
   display: inline-flex;
   align-items: center;
@@ -2935,10 +3550,10 @@ onUnmounted(() => {
 .arena-layer {
   position: relative;
   z-index: 1;
-  padding: 12px 12px 10px;
+  padding: 16px 16px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .arena-zone-head {
@@ -2974,15 +3589,15 @@ onUnmounted(() => {
 .arena-tile {
   position: relative;
   appearance: none;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 11px;
-  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.66);
   backdrop-filter: blur(6px);
-  padding: 6px 5px 5px;
+  padding: 8px 7px 7px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 5px;
+  gap: 7px;
   color: #f8fafc;
   cursor: pointer;
   min-width: 0;
@@ -3065,12 +3680,84 @@ onUnmounted(() => {
 }
 
 .at-mini-badge {
-  font-size: 0.56rem;
-  font-weight: 900;
+  font-size: 0.54rem;
+  font-weight: 800;
   padding: 1px 4px;
   border-radius: 4px;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.01em;
   flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.at-card-icon {
+  display: inline-block;
+  width: 8px;
+  height: 11px;
+  border-radius: 1.5px;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(2, 6, 23, 0.45);
+}
+
+.at-card-icon.card-yellow {
+  background: #facc15;
+  border: 1px solid #ca8a04;
+}
+
+.at-card-icon.card-red {
+  background: #ef4444;
+  border: 1px solid #991b1b;
+}
+
+.card-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.card-pill.cp-yellow {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-border);
+}
+
+.card-pill.cp-red {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+}
+
+.ams-cards-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+}
+
+.ams-cards-box.cp-yellow {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-border);
+}
+
+.ams-cards-box.cp-red {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+}
+
+.ams-card-events {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .mb-hot {
@@ -3090,46 +3777,41 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 32px;
-  color: #0284c7;
+  height: 48px;
 }
 
 .arena-tile.is-bench .at-bib-wrap {
-  color: #475569;
+  opacity: 0.88;
 }
 
-.arena-tile.tile-injured .at-bib-wrap {
-  color: #be123c;
-}
-
-.at-bib-svg {
-  width: 40px;
-  height: 32px;
-  filter: drop-shadow(0 2px 4px rgba(2, 6, 23, 0.45));
+.at-suit-svg {
+  width: 58px;
+  height: 48px;
+  filter: drop-shadow(0 3px 6px rgba(2, 6, 23, 0.5));
 }
 
 .at-bib-initials {
   position: absolute;
-  top: 54%;
+  top: 61%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #0f172a;
 }
 
 .at-nameplate {
   background: #f8fafc;
   color: #0f172a;
-  border-radius: 5px;
-  padding: 2px 4px;
+  border-radius: 6px;
+  padding: 3px 4px;
   min-width: 0;
 }
 
 .at-name {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
@@ -4101,11 +4783,11 @@ onUnmounted(() => {
 
 @media (max-width: 560px) {
   .my-squad-page {
-    padding: 10px 8px 32px;
-    gap: 12px;
+    padding: 8px 6px 32px;
+    gap: 10px;
   }
   .squad-hero {
-    padding: 14px 12px;
+    padding: 13px 12px;
     gap: 10px;
   }
   .hero-identity {
@@ -4113,40 +4795,55 @@ onUnmounted(() => {
     width: 100%;
   }
   .squad-section-card {
-    padding: 12px 10px;
-    gap: 12px;
+    padding: 10px 6px;
+    gap: 10px;
+  }
+  .section-head {
+    padding: 0 4px;
   }
   .section-sub {
     display: none;
   }
   .arena-layer {
-    padding: 10px 6px 8px;
-    gap: 7px;
+    padding: 12px 5px 10px;
+    gap: 9px;
   }
   .arena-row {
-    gap: 5px;
+    gap: 4px;
   }
   .arena-tile {
-    padding: 5px 4px 4px;
-    gap: 4px;
-    border-radius: 9px;
+    padding: 6px 3px 5px;
+    gap: 5px;
+    border-radius: 10px;
+  }
+  .at-top {
+    min-height: 15px;
+  }
+  .at-mini-badge {
+    font-size: 0.48rem;
+    padding: 1px 3px;
   }
   .at-bib-wrap {
-    height: 26px;
+    height: 38px;
   }
-  .at-bib-svg {
-    width: 34px;
-    height: 26px;
+  .at-suit-svg {
+    width: 46px;
+    height: 38px;
   }
   .at-bib-initials {
-    font-size: 0.6rem;
+    font-size: 0.62rem;
+  }
+  .at-nameplate {
+    padding: 2.5px 2px;
+    border-radius: 5px;
   }
   .at-name {
-    font-size: 0.66rem;
+    font-size: 0.63rem;
+    letter-spacing: -0.025em;
   }
   .at-scorebar {
     padding: 2px 3px;
-    font-size: 0.62rem;
+    font-size: 0.64rem;
   }
   .at-price {
     font-size: 0.58rem;

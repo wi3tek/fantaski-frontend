@@ -6,6 +6,21 @@ export interface RecentFormEntry {
   place?: string
 }
 
+export interface DisciplineCardEvent {
+  date?: string
+  place?: string
+  session_type?: string
+  category_code?: string
+  status?: string
+}
+
+export interface DisciplineCardInfo {
+  card: 'yellow' | 'red'
+  dsq_count: number
+  nps_count: number
+  events?: DisciplineCardEvent[]
+}
+
 export function buildFormStripItems(
   recentForm?: RecentFormEntry[] | null,
   recentRanks?: (number | string | null)[] | null,
@@ -36,7 +51,7 @@ function parsePositiveRank(rank: number | string | null | undefined): number | n
 }
 
 /**
- * Reguła badge'a "Hot": co najmniej 3 miejsca w Top 10 w ostatnich 5 konkursach.
+ * Reguła badge'a "W formie": co najmniej 3 miejsca w Top 10 w ostatnich 5 konkursach.
  */
 export function isHotForm(recentRanks?: (number | string | null)[] | null): boolean {
   if (!Array.isArray(recentRanks) || recentRanks.length === 0) return false
