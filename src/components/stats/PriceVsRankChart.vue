@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from '@/i18n'
 
@@ -791,9 +791,9 @@ const showQuadrantLabels = computed(() => {
 }
 
 .prc-split-pill {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #334155;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   font-size: 0.74rem;
   font-weight: 700;
   padding: 3px 9px;
@@ -992,13 +992,13 @@ const showQuadrantLabels = computed(() => {
 }
 
 .prc-delta-badge.delta-up {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
 }
 
 .prc-delta-badge.delta-down {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
 }
 
 /* MOBILE SELECTED BANNER */
@@ -1101,14 +1101,14 @@ const showQuadrantLabels = computed(() => {
   font-size: 0.74rem;
   font-weight: 800;
   color: #0284c7;
-  background: #e0f2fe;
+  background: var(--color-info-soft);
   padding: 1px 6px;
   border-radius: 4px;
 }
 
 .prc-vr-name {
   font-size: 0.88rem;
-  color: #0f172a;
+  color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1122,9 +1122,9 @@ const showQuadrantLabels = computed(() => {
 }
 
 .prc-vr-price {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  color: #1e293b;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   font-size: 0.76rem;
   font-weight: 800;
   padding: 1px 7px;
@@ -1140,7 +1140,7 @@ const showQuadrantLabels = computed(() => {
 .prc-vr-bar-track {
   flex: 1;
   height: 7px;
-  background: #e2e8f0;
+  background: var(--color-border);
   border-radius: 9999px;
   overflow: hidden;
 }
@@ -1153,14 +1153,14 @@ const showQuadrantLabels = computed(() => {
 
 .prc-vr-eff {
   font-size: 0.82rem;
-  color: #047857;
+  color: var(--color-success-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .prc-vr-eff small {
   font-size: 0.66rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
@@ -1170,7 +1170,7 @@ const showQuadrantLabels = computed(() => {
   align-items: center;
   gap: 6px 12px;
   font-size: 0.74rem;
-  color: #475569;
+  color: var(--color-text-muted);
 }
 
 .prc-trend-chip {
@@ -1181,27 +1181,27 @@ const showQuadrantLabels = computed(() => {
 }
 
 .prc-trend-chip.trend-up {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
 }
 
 .prc-trend-chip.trend-down {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
 }
 
 .prc-trend-chip.trend-neutral {
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
 }
 
 .prc-expand-list-btn {
   width: 100%;
   padding: 8px 12px;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  color: #0369a1;
+  color: var(--color-info-text);
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;

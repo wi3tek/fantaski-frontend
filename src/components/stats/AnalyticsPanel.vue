@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
@@ -1458,7 +1458,7 @@ const emptyRowColspan = computed(() => {
 <style scoped>
 .analytics-card {
   border-left: 4px solid #2563eb;
-  background: white;
+  background: var(--color-surface);
   border-radius: 12px;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
   margin-top: 24px;
@@ -1485,9 +1485,9 @@ const emptyRowColspan = computed(() => {
 }
 
 .hill-filter-badge {
-  background: #f0fdf4;
+  background: var(--color-success-soft);
   border: 1px solid #bbf7d0;
-  color: #166534;
+  color: var(--color-success-text);
   font-size: 0.76rem;
   padding: 2px 8px;
   border-radius: 6px;
@@ -1517,8 +1517,8 @@ const emptyRowColspan = computed(() => {
 .insight-card {
   border-radius: 10px;
   padding: 13px 14px;
-  background: white;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   display: flex;
@@ -1568,14 +1568,14 @@ const emptyRowColspan = computed(() => {
   padding: 2px 6px;
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.05);
-  color: #1e293b;
+  color: var(--color-text-secondary);
   white-space: nowrap;
 }
 
 .insight-val {
   font-size: 0.84rem;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--color-text);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -1583,7 +1583,7 @@ const emptyRowColspan = computed(() => {
 .insight-name {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text);
   margin: 0 0 6px 0;
 }
 
@@ -1595,18 +1595,18 @@ const emptyRowColspan = computed(() => {
 }
 
 .insight-tag {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   font-size: 0.72rem;
   padding: 1px 6px;
   border-radius: 4px;
-  color: #475569;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
 .insight-hint {
   font-size: 0.75rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   line-height: 1.35;
   margin: 0;
 }
@@ -1619,8 +1619,8 @@ const emptyRowColspan = computed(() => {
   justify-content: space-between;
   gap: 10px;
   padding: 10px 14px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   margin-bottom: 16px;
 }
@@ -1634,8 +1634,8 @@ const emptyRowColspan = computed(() => {
 .filter-search-box {
   display: flex;
   align-items: center;
-  background: white;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   padding: 4px 8px;
   min-width: 150px;
@@ -1665,7 +1665,7 @@ const emptyRowColspan = computed(() => {
 }
 
 .clear-search-btn:hover {
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .filter-toggles-row {
@@ -1683,7 +1683,7 @@ const emptyRowColspan = computed(() => {
   gap: 5px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--color-text-secondary);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1698,16 +1698,16 @@ const emptyRowColspan = computed(() => {
 .select-prefix {
   font-size: 0.76rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .filter-inline-select {
-  border: 1px solid #cbd5e1;
-  background: white;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
   border-radius: 6px;
   padding: 4px 7px;
   font-size: 0.76rem;
-  color: #1e293b;
+  color: var(--color-text-secondary);
   outline: none;
   cursor: pointer;
 }
@@ -1718,14 +1718,14 @@ const emptyRowColspan = computed(() => {
   gap: 8px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--color-text-muted);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .btn-reset-filters {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
   border: 1px solid #fecaca;
   border-radius: 4px;
   padding: 3px 8px;
@@ -1742,7 +1742,7 @@ const emptyRowColspan = computed(() => {
 /* TABELA */
 .analytics-table-wrapper {
   overflow-x: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   max-height: 650px;
 }
@@ -1757,12 +1757,12 @@ const emptyRowColspan = computed(() => {
 }
 
 .analytics-table th {
-  background-color: #f8fafc;
-  color: #475569;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text-muted);
   font-weight: 700;
   font-size: 0.7rem;
   padding: 7px 4px;
-  border-bottom: 2px solid #e2e8f0;
+  border-bottom: 2px solid var(--color-border-subtle);
   white-space: normal;
   line-height: 1.2;
   user-select: none;
@@ -1777,20 +1777,20 @@ const emptyRowColspan = computed(() => {
 }
 
 .sortable-th:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text);
 }
 
 .sorted-th {
   color: #2563eb !important;
-  background-color: #eff6ff !important;
+  background-color: var(--color-info-soft) !important;
 }
 
 .th-sticky,
 .td-sticky {
   position: sticky;
   left: 0;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   z-index: 10;
   box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
 }
@@ -1798,16 +1798,16 @@ const emptyRowColspan = computed(() => {
 .th-sticky {
   top: 0;
   z-index: 25;
-  background-color: #f8fafc !important;
+  background-color: var(--color-surface-subtle) !important;
 }
 
 .th-sticky.sorted-th {
-  background-color: #eff6ff !important;
+  background-color: var(--color-info-soft) !important;
 }
 
 .analytics-table td {
   padding: 7px 4px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--color-border-subtle);
   white-space: nowrap;
 }
 
@@ -1817,15 +1817,15 @@ const emptyRowColspan = computed(() => {
 }
 
 .clickable-row:hover td {
-  background-color: #f8fafc;
+  background-color: var(--color-surface-subtle);
 }
 
 .clickable-row:hover .td-sticky {
-  background-color: #f8fafc;
+  background-color: var(--color-surface-subtle);
 }
 
 .is-expanded td {
-  background-color: #eff6ff !important;
+  background-color: var(--color-info-soft) !important;
 }
 
 .expansion-chevron {
@@ -1836,7 +1836,7 @@ const emptyRowColspan = computed(() => {
 
 .athlete-name-text {
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text);
   display: inline-block;
   max-width: 126px;
   overflow: hidden;
@@ -1845,9 +1845,9 @@ const emptyRowColspan = computed(() => {
 }
 
 .price-badge-fantasy {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #1e293b;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
@@ -1859,7 +1859,7 @@ const emptyRowColspan = computed(() => {
 }
 
 .avg-points-val {
-  color: #475569;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
@@ -1873,21 +1873,21 @@ const emptyRowColspan = computed(() => {
 }
 
 .score-high {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
   border: 1px solid #a7f3d0;
 }
 
 .score-med {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
   border: 1px solid #bfdbfe;
 }
 
 .score-low {
-  background: #f8fafc;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border-subtle);
 }
 
 .val-num {
@@ -1900,17 +1900,17 @@ const emptyRowColspan = computed(() => {
 }
 
 .rank-bold {
-  color: #0f172a;
+  color: var(--color-text);
   font-size: 0.84rem;
 }
 
 .median-val {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
 .range-text {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.74rem;
 }
 
@@ -1925,7 +1925,7 @@ const emptyRowColspan = computed(() => {
   flex: 1;
   min-width: 14px;
   height: 5px;
-  background: #f1f5f9;
+  background: var(--color-surface-subtle);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -1952,7 +1952,7 @@ const emptyRowColspan = computed(() => {
   font-weight: 700;
   width: 27px;
   text-align: right;
-  color: #334155;
+  color: var(--color-text-secondary);
 }
 
 .trend-badge {
@@ -1964,18 +1964,18 @@ const emptyRowColspan = computed(() => {
 }
 
 .trend-up {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
 }
 
 .trend-down {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
 }
 
 .trend-neutral {
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
 }
 
 .stat-badge {
@@ -1987,25 +1987,25 @@ const emptyRowColspan = computed(() => {
 }
 
 .stat-badge.good {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
 }
 
 .stat-badge.bad {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
 }
 
 .stat-badge.neutral {
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
 }
 
 .hill-note-tag {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   font-size: 0.7rem;
-  color: #475569;
+  color: var(--color-text-muted);
   padding: 2px 5px;
   border-radius: 4px;
   white-space: nowrap;
@@ -2028,7 +2028,7 @@ const emptyRowColspan = computed(() => {
 
 /* ROZSZERZENIE Z WYKRESEM */
 .expansion-panel-row td {
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
   padding: 14px !important;
 }
 
@@ -2038,21 +2038,21 @@ const emptyRowColspan = computed(() => {
   gap: 6px;
   margin-bottom: 10px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .exp-chip {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  color: #334155;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
   font-size: 0.74rem;
   padding: 2px 8px;
   border-radius: 5px;
 }
 
 .trend-chart-container {
-  background: white;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   padding: 14px;
 }
@@ -2064,7 +2064,7 @@ const emptyRowColspan = computed(() => {
   gap: 8px;
   margin-bottom: 10px;
   font-size: 0.8rem;
-  color: #475569;
+  color: var(--color-text-muted);
 }
 
 .trend-svg {
@@ -2192,9 +2192,9 @@ const emptyRowColspan = computed(() => {
   .amc-jumps-pill {
     font-size: 0.68rem;
     font-weight: 700;
-    color: #475569;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
+    color: var(--color-text-muted);
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-border-subtle);
     padding: 1px 6px;
     border-radius: 9999px;
     white-space: nowrap;
@@ -2245,8 +2245,8 @@ const emptyRowColspan = computed(() => {
     flex-direction: column;
     gap: 6px;
     padding: 9px 10px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-border-subtle);
     border-radius: 8px;
     margin-bottom: 10px;
   }
@@ -2259,26 +2259,26 @@ const emptyRowColspan = computed(() => {
   .mac-sort-row label {
     font-size: 0.72rem;
     font-weight: 700;
-    color: #475569;
+    color: var(--color-text-muted);
     white-space: nowrap;
   }
   .mac-select {
     flex: 1;
     min-width: 0;
     padding: 5px 8px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--color-border);
     border-radius: 6px;
-    background: #ffffff;
-    color: #0f172a;
+    background: var(--color-surface);
+    color: var(--color-text);
     font-size: 0.8rem !important;
     font-weight: 600;
   }
   .mac-order-btn {
     padding: 5px 9px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--color-border);
     border-radius: 6px;
-    background: #ffffff;
-    color: #0369a1;
+    background: var(--color-surface);
+    color: var(--color-info-text);
     font-size: 0.74rem;
     font-weight: 700;
     min-height: 34px;
@@ -2288,14 +2288,14 @@ const emptyRowColspan = computed(() => {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 4px;
-    background: #e2e8f0;
+    background: var(--color-border);
     padding: 3px;
     border-radius: 8px;
   }
   .mac-switch-btn {
     border: none;
     background: transparent;
-    color: #475569;
+    color: var(--color-text-muted);
     padding: 5px 8px;
     border-radius: 6px;
     font-size: 0.75rem;
@@ -2304,7 +2304,7 @@ const emptyRowColspan = computed(() => {
     cursor: pointer;
   }
   .mac-switch-btn.active {
-    background: #ffffff;
+    background: var(--color-surface);
     color: #0284c7;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   }
@@ -2313,8 +2313,8 @@ const emptyRowColspan = computed(() => {
     gap: 8px;
   }
   .analytics-m-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-subtle);
     border-radius: 10px;
     padding: 10px 11px;
     display: flex;
@@ -2342,7 +2342,7 @@ const emptyRowColspan = computed(() => {
   }
   .amc-athlete-name {
     font-size: 0.87rem;
-    color: #0f172a;
+    color: var(--color-text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2351,8 +2351,8 @@ const emptyRowColspan = computed(() => {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-border-subtle);
     border-radius: 8px;
     padding: 10px;
   }
@@ -2368,32 +2368,32 @@ const emptyRowColspan = computed(() => {
     font-size: 0.62rem;
     text-transform: uppercase;
     font-weight: 700;
-    color: #64748b;
+    color: var(--color-text-muted);
   }
   .amc-kpi-val {
     font-size: 0.84rem;
-    color: #0f172a;
+    color: var(--color-text);
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
   .amc-kpi-val.score-high {
-    color: #047857;
+    color: var(--color-success-text);
     background: transparent;
     border: none;
   }
   .amc-kpi-val.score-med {
-    color: #1d4ed8;
+    color: var(--color-info-text);
     background: transparent;
     border: none;
   }
   .amc-kpi-val.score-low {
-    color: #64748b;
+    color: var(--color-text-muted);
     background: transparent;
     border: none;
   }
   .amc-kpi-sub {
     font-size: 0.68rem;
-    color: #64748b;
+    color: var(--color-text-muted);
   }
   .amc-rates-grid {
     display: grid;
@@ -2408,7 +2408,7 @@ const emptyRowColspan = computed(() => {
   .amc-rate-lbl {
     font-size: 0.68rem;
     font-weight: 700;
-    color: #64748b;
+    color: var(--color-text-muted);
   }
   .amc-chips-row {
     display: flex;
@@ -2416,11 +2416,11 @@ const emptyRowColspan = computed(() => {
     align-items: center;
     gap: 6px;
     padding-top: 6px;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--color-border-subtle);
   }
   .amc-chip {
-    background: #f1f5f9;
-    color: #334155;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
     font-size: 0.72rem;
     padding: 2px 7px;
     border-radius: 5px;
@@ -2430,9 +2430,9 @@ const emptyRowColspan = computed(() => {
     padding: 10px;
   }
   .btn-close-chart {
-    background: #eff6ff;
+    background: var(--color-info-soft);
     border: 1px solid #93c5fd;
-    color: #1d4ed8;
+    color: var(--color-info-text);
     border-radius: 5px;
     padding: 2px 8px;
     font-size: 0.74rem;
@@ -2444,13 +2444,13 @@ const emptyRowColspan = computed(() => {
     position: sticky;
     left: 0;
     z-index: 8;
-    background: #ffffff;
+    background: var(--color-surface);
     box-shadow: 4px 0 6px -2px rgba(0, 0, 0, 0.08);
     min-width: 145px;
   }
   .analytics-table th:first-child {
     z-index: 10;
-    background: #f8fafc;
+    background: var(--color-surface-subtle);
   }
   .trend-svg {
     width: 100%;
@@ -2466,8 +2466,8 @@ const emptyRowColspan = computed(() => {
     padding: 6px 10px;
     border-radius: 7px;
     border: 1px solid #bae6fd;
-    background: #f0f9ff;
-    color: #0369a1;
+    background: var(--color-info-soft);
+    color: var(--color-info-text);
     font-size: 0.74rem;
     font-weight: 700;
     cursor: pointer;
@@ -2477,7 +2477,7 @@ const emptyRowColspan = computed(() => {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
-    background: #e2e8f0;
+    background: var(--color-border);
     padding: 3px;
     border-radius: 8px;
   }
@@ -2485,7 +2485,7 @@ const emptyRowColspan = computed(() => {
   .mac-topic-tab {
     border: none;
     background: transparent;
-    color: #475569;
+    color: var(--color-text-muted);
     font-size: 0.7rem;
     font-weight: 700;
     padding: 6px 4px;
@@ -2497,7 +2497,7 @@ const emptyRowColspan = computed(() => {
   }
 
   .mac-topic-tab.active {
-    background: #ffffff;
+    background: var(--color-surface);
     color: #0284c7;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   }
@@ -2515,8 +2515,8 @@ const emptyRowColspan = computed(() => {
   }
 
   .mobile-desktop-hint {
-    background: #eff6ff;
-    color: #1e40af;
+    background: var(--color-info-soft);
+    color: var(--color-info-text);
     border: 1px solid #bfdbfe;
     border-radius: 8px;
     padding: 7px 10px;
@@ -2585,7 +2585,7 @@ const emptyRowColspan = computed(() => {
 
 .badge-value {
   background: rgba(16, 185, 129, 0.14);
-  color: #047857;
+  color: var(--color-success-text);
   border-color: rgba(16, 185, 129, 0.3);
 }
 

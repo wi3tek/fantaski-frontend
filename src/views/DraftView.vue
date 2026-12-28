@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
@@ -823,9 +823,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
 }
-.alert-box.error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
-.alert-box.success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
-.alert-box.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+.alert-box.error { background: var(--color-danger-soft); border: 1px solid #fecaca; color: var(--color-danger-text); }
+.alert-box.success { background: var(--color-success-soft); border: 1px solid #bbf7d0; color: var(--color-success-text); }
+.alert-box.warn { background: var(--color-warning-soft); border: 1px solid #fde68a; color: var(--color-warning-text); }
 .mb-2 { margin-bottom: 12px; }
 
 /* Zaproszenia */
@@ -866,13 +866,13 @@ onUnmounted(() => {
 
 .inv-card-info h3 {
   margin: 0 0 4px;
-  color: #0f172a;
+  color: var(--color-text);
   font-size: 1.08rem;
 }
 
 .inv-card-info p {
   margin: 0;
-  color: #475569;
+  color: var(--color-text-muted);
   font-size: 0.84rem;
 }
 
@@ -894,8 +894,8 @@ onUnmounted(() => {
 }
 
 .btn-decline {
-  background: #ffffff;
-  color: #b91c1c;
+  background: var(--color-surface);
+  color: var(--color-danger-text);
   border: 1px solid #fecaca;
   border-radius: 8px;
   padding: 8px 12px;
@@ -1013,8 +1013,8 @@ onUnmounted(() => {
 }
 
 .league-hub-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 14px;
   text-decoration: none;
   color: inherit;
@@ -1085,8 +1085,8 @@ onUnmounted(() => {
 }
 
 .cat-chip {
-  background: #e0f2fe;
-  color: #0369a1;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
   font-size: 0.72rem;
   font-weight: 800;
   padding: 3px 8px;
@@ -1094,8 +1094,8 @@ onUnmounted(() => {
 }
 
 .season-chip {
-  background: #f1f5f9;
-  color: #334155;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
   font-size: 0.72rem;
   font-weight: 800;
   padding: 3px 8px;
@@ -1110,16 +1110,16 @@ onUnmounted(() => {
   font-weight: 800;
   padding: 3px 9px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #334155;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
   white-space: nowrap;
 }
 
-.status-pill.lobby { background: #fef3c7; color: #92400e; }
-.status-pill.active_draft { background: #dbeafe; color: #1d4ed8; }
+.status-pill.lobby { background: var(--color-warning-soft); color: var(--color-warning-text); }
+.status-pill.active_draft { background: var(--color-info-soft); color: var(--color-info-text); }
 .status-pill.draft_finished { background: #f3e8ff; color: #6b21a8; }
 .status-pill.league_active,
-.status-pill.completed { background: #dcfce7; color: #166534; }
+.status-pill.completed { background: var(--color-success-soft); color: var(--color-success-text); }
 
 .status-dot {
   width: 7px;
@@ -1136,13 +1136,13 @@ onUnmounted(() => {
 .lhc-title-block h3 {
   margin: 0 0 3px;
   font-size: 1.1rem;
-  color: #0f172a;
+  color: var(--color-text);
   line-height: 1.25;
   word-break: break-word;
 }
 
 .lhc-title-block small {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.8rem;
 }
 
@@ -1150,8 +1150,8 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 10px;
   padding: 9px 10px;
 }
@@ -1167,13 +1167,13 @@ onUnmounted(() => {
   font-size: 0.67rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 700;
 }
 
 .lhc-stat strong {
   font-size: 0.82rem;
-  color: #0f172a;
+  color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1192,8 +1192,8 @@ onUnmounted(() => {
   padding: 4px 10px;
   border-radius: 999px;
 }
-.mini-alert.turn { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-.mini-alert.invite { background: #fef3c7; color: #92400e; }
+.mini-alert.turn { background: var(--color-success-soft); color: var(--color-success-text); border: 1px solid #86efac; }
+.mini-alert.invite { background: var(--color-warning-soft); color: var(--color-warning-text); }
 .mini-alert.launch { background: #f3e8ff; color: #6b21a8; }
 
 .lhc-draft-progress {
@@ -1213,12 +1213,12 @@ onUnmounted(() => {
 
 .lhc-turn-other {
   font-size: 0.8rem;
-  color: #475569;
+  color: var(--color-text-muted);
 }
 
 .lhc-progress-track {
   height: 7px;
-  background: #e2e8f0;
+  background: var(--color-border);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -1257,7 +1257,7 @@ onUnmounted(() => {
 }
 
 .lhc-footer {
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--color-border-subtle);
   padding-top: 10px;
   display: flex;
   justify-content: flex-end;
@@ -1283,7 +1283,7 @@ onUnmounted(() => {
 }
 
 .draft-modal-card {
-  background: #ffffff;
+  background: var(--color-surface);
   border-radius: 16px;
   width: 100%;
   max-height: 90vh;
@@ -1331,8 +1331,8 @@ onUnmounted(() => {
 
 .dm-footer {
   padding: 12px 20px;
-  border-top: 1px solid #e2e8f0;
-  background: #f8fafc;
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-subtle);
   display: flex;
   justify-content: flex-end;
   gap: 10px;
@@ -1352,9 +1352,9 @@ onUnmounted(() => {
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .btn-secondary {
-  background: #f1f5f9;
-  color: #1e293b;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 9px 14px;
   font-weight: 700;
@@ -1395,15 +1395,15 @@ onUnmounted(() => {
 .form-group label {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--color-text-secondary);
 }
 .form-input, .form-select {
   width: 100%;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 9px 10px;
   font-size: 0.88rem;
-  background: #ffffff;
+  background: var(--color-surface);
   box-sizing: border-box;
 }
 
@@ -1414,7 +1414,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 8px;
 }
-.hint-text { font-size: 0.78rem; color: #64748b; }
+.hint-text { font-size: 0.78rem; color: var(--color-text-muted); }
 .btn-link-xs {
   background: none;
   border: none;

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useNotice } from '@/stores/notice'
@@ -895,7 +895,7 @@ const submitSearch = () => {
   padding: 0;
 }
 .chip button:hover {
-  color: #0f172a;
+  color: var(--color-text);
 }
 .input-wrapper {
   position: relative;
@@ -916,8 +916,8 @@ const submitSearch = () => {
   top: 100%;
   left: 0;
   width: 100%;
-  background: white;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 4px;
   max-height: 150px;
   overflow-y: auto;
@@ -931,17 +931,17 @@ const submitSearch = () => {
   padding: 8px 12px;
   cursor: pointer;
   font-size: 0.9em;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--color-border-subtle);
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 .autocomplete-list li:hover {
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
   color: #38bdf8;
 }
 .autocomplete-list li.active-item {
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
   color: #38bdf8;
   font-weight: bold;
 }
@@ -967,17 +967,17 @@ const submitSearch = () => {
 .toggle-esm-locked {
   opacity: 0.8;
   cursor: pointer;
-  color: #475569;
+  color: var(--color-text-muted);
   font: inherit;
-  border-color: #cbd5e1;
-  background: #f1f5f9;
+  border-color: var(--color-border);
+  background: var(--color-surface-subtle);
   transition: all 0.15s ease;
 }
 .toggle-esm-locked:hover {
   opacity: 1;
   border-color: #94a3b8;
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--color-border);
+  color: var(--color-text);
 }
 .price-panel-box {
   display: flex;
@@ -1003,21 +1003,21 @@ const submitSearch = () => {
   gap: 8px;
   padding: 8px 12px;
   border-radius: 8px;
-  background: #f0f9ff;
+  background: var(--color-info-soft);
   border: 1px solid #bae6fd;
-  color: #0369a1;
+  color: var(--color-info-text);
   font-size: 0.83rem;
   font-weight: 600;
 }
 .price-live-counter.is-warning {
-  background: #fffbeb;
+  background: var(--color-warning-soft);
   border-color: #fcd34d;
-  color: #92400e;
+  color: var(--color-warning-text);
 }
 .price-live-counter.is-empty {
-  background: #fef2f2;
+  background: var(--color-danger-soft);
   border-color: #fecaca;
-  color: #991b1b;
+  color: var(--color-danger-text);
 }
 .price-live-warn {
   font-weight: 700;
@@ -1037,7 +1037,7 @@ const submitSearch = () => {
   gap: 8px;
 }
 .limit-note {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 500;
   margin-left: 4px;
 }
@@ -1056,26 +1056,26 @@ const submitSearch = () => {
   line-height: 18px;
   font-size: 0.82em;
   font-weight: 500;
-  color: #475569;
+  color: var(--color-text-muted);
   margin-bottom: 4px;
 }
 .set-picker label {
   font-size: 0.85rem;
-  color: #475569;
+  color: var(--color-text-muted);
   font-weight: 500;
   margin-right: 5px;
 }
 .set-picker select {
   padding: 6px 12px;
   border-radius: 6px;
-  border: 1px solid #cbd5e1;
-  background: white;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
   font-size: 0.85rem;
 }
 .btn-save-set {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #334155;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   padding: 6px 12px;
   border-radius: 6px;
   cursor: pointer;
@@ -1088,7 +1088,7 @@ const submitSearch = () => {
   transition: all 0.2s;
 }
 .btn-save-set:hover {
-  background: #e2e8f0;
+  background: var(--color-border);
   border-color: #94a3b8;
 }
 .save-set-inline-modal {
@@ -1116,8 +1116,8 @@ const submitSearch = () => {
   white-space: nowrap;
 }
 .btn-cancel-save {
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--color-border);
+  color: var(--color-text-muted);
   border: none;
   padding: 6px 12px;
   border-radius: 6px;
@@ -1134,10 +1134,10 @@ const submitSearch = () => {
   gap: 6px;
   max-height: 120px;
   overflow-y: auto;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border);
   border-radius: 4px;
   padding: 8px;
-  background: white;
+  background: var(--color-surface);
   scrollbar-width: thin;
 }
 .list-checkbox {
@@ -1146,9 +1146,9 @@ const submitSearch = () => {
 }
 .dropdown-trigger {
   padding: 8px 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border);
   border-radius: 4px;
-  background: white;
+  background: var(--color-surface);
   cursor: pointer;
   font-size: 1em;
   display: flex;
@@ -1158,7 +1158,7 @@ const submitSearch = () => {
 }
 .dropdown-trigger:hover {
   border-color: #94a3b8;
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
 }
 .custom-dropdown {
   position: absolute;
@@ -1177,8 +1177,8 @@ const submitSearch = () => {
   gap: 8px;
   flex-wrap: wrap;
   padding: 10px 14px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   margin-bottom: 16px;
 }
@@ -1186,13 +1186,13 @@ const submitSearch = () => {
 .presets-intro {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #475569;
+  color: var(--color-text-muted);
 }
 
 .preset-chip {
-  background: white;
-  border: 1px solid #cbd5e1;
-  color: #334155;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   padding: 4px 10px;
   border-radius: 9999px;
   font-size: 0.78rem;
@@ -1204,7 +1204,7 @@ const submitSearch = () => {
 .preset-chip:hover {
   border-color: #0284c7;
   color: #0284c7;
-  background: #f0f9ff;
+  background: var(--color-info-soft);
 }
 
 .preset-chip.active {
@@ -1215,14 +1215,14 @@ const submitSearch = () => {
 
 .preset-chip.reset-chip {
   margin-left: auto;
-  color: #64748b;
+  color: var(--color-text-muted);
   border-style: dashed;
 }
 
 .preset-chip.reset-chip:hover {
   color: #dc2626;
   border-color: #dc2626;
-  background: #fef2f2;
+  background: var(--color-danger-soft);
 }
 
 /* AKORDEON FILTRÓW ZAAWANSOWANYCH */
@@ -1231,8 +1231,8 @@ const submitSearch = () => {
   justify-content: space-between;
   align-items: center;
   padding: 10px 14px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   cursor: pointer;
   user-select: none;
@@ -1241,13 +1241,13 @@ const submitSearch = () => {
 }
 
 .advanced-filters-toggle:hover {
-  background: #e2e8f0;
+  background: var(--color-border);
 }
 
 .toggle-text {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--color-text-secondary);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1276,7 +1276,7 @@ const submitSearch = () => {
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  background: #f0f9ff;
+  background: var(--color-info-soft);
   border: 1px solid #bae6fd;
   border-radius: 8px;
   margin-top: 14px;
@@ -1287,7 +1287,7 @@ const submitSearch = () => {
 .active-label {
   font-size: 0.78rem;
   font-weight: 700;
-  color: #0369a1;
+  color: var(--color-info-text);
 }
 
 .active-chips-wrap {
@@ -1301,9 +1301,9 @@ const submitSearch = () => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: white;
+  background: var(--color-surface);
   border: 1px solid #93c5fd;
-  color: #1e40af;
+  color: var(--color-info-text);
   padding: 2px 8px;
   border-radius: 9999px;
   font-size: 0.75rem;
@@ -1344,9 +1344,9 @@ const submitSearch = () => {
 }
 
 .btn-clear {
-  background: white;
-  color: #64748b;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
   padding: 12px 20px;
   border-radius: 6px;
   font-size: 1rem;
@@ -1361,8 +1361,8 @@ const submitSearch = () => {
 }
 
 .btn-clear:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
   border-color: #94a3b8;
 }
 
@@ -1450,14 +1450,14 @@ const submitSearch = () => {
 .sets-label {
   font-size: 0.78rem;
   font-weight: 700;
-  color: #475569;
+  color: var(--color-text-muted);
 }
 
 .saved-set-pill {
   display: inline-flex;
   align-items: center;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -1465,7 +1465,7 @@ const submitSearch = () => {
 .btn-load-set {
   border: none;
   background: transparent;
-  color: #0369a1;
+  color: var(--color-info-text);
   font-size: 0.78rem;
   font-weight: 700;
   padding: 4px 8px 4px 10px;
@@ -1473,14 +1473,14 @@ const submitSearch = () => {
 }
 
 .btn-load-set:hover {
-  background: #e0f2fe;
+  background: var(--color-info-soft);
 }
 
 .btn-del-set {
   border: none;
-  border-left: 1px solid #cbd5e1;
+  border-left: 1px solid var(--color-border);
   background: transparent;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.72rem;
   font-weight: 700;
   padding: 4px 8px;
@@ -1488,8 +1488,8 @@ const submitSearch = () => {
 }
 
 .btn-del-set:hover {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
 }
 
 .search-collapsed-bar {
@@ -1499,7 +1499,7 @@ const submitSearch = () => {
   gap: 10px;
   padding: 10px 14px;
   margin-bottom: 12px;
-  background: #ffffff;
+  background: var(--color-surface);
   border: 1px solid #bae6fd;
   border-left: 4px solid #0284c7;
 }
@@ -1514,7 +1514,7 @@ const submitSearch = () => {
 .scb-title {
   font-size: 0.84rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1522,14 +1522,14 @@ const submitSearch = () => {
 
 .scb-meta {
   font-size: 0.72rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
 .btn-scb-edit {
   border: 1px solid #bae6fd;
-  background: #f0f9ff;
-  color: #0369a1;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
   font-size: 0.76rem;
   font-weight: 700;
   padding: 6px 10px;

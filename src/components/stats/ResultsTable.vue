@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from '@/i18n'
 
@@ -494,7 +494,7 @@ const getSessionName = (code: string) => formatSessionType(code)
 .mobile-only { display: none; }
 
 .view-filters-card {
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
   border-left: 4px solid #38bdf8;
 }
 .frontend-filters-row {
@@ -510,39 +510,39 @@ const getSessionName = (code: string) => formatSessionType(code)
 }
 .results-container {
   margin-top: 10px;
-  background: white;
+  background: var(--color-surface);
   border-radius: 8px;
   box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
   padding: 0;
 }
 .table-layout-wrapper {
   align-items: stretch;
-  background: white;
+  background: var(--color-surface);
   width: 100%;
 }
 .nav-horizontal {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #f1f5f9;
+  background: var(--color-surface-subtle);
   padding: 10px 20px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border);
   border-radius: 8px 8px 0 0;
 }
 .nav-vertical {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  background: #f1f5f9;
+  background: var(--color-surface-subtle);
   padding: 10px;
-  border-top: 1px solid #cbd5e1;
-  border-bottom: 1px solid #cbd5e1;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
 }
 .nav-left {
-  border-left: 1px solid #cbd5e1;
+  border-left: 1px solid var(--color-border);
 }
 .nav-right {
-  border-right: 1px solid #cbd5e1;
+  border-right: 1px solid var(--color-border);
 }
 .sticky-nav-buttons {
   display: flex;
@@ -557,12 +557,12 @@ const getSessionName = (code: string) => formatSessionType(code)
 }
 .nav-label {
   font-size: 0.9em;
-  color: #475569;
+  color: var(--color-text-muted);
 }
 .nav-btn {
-  background: white;
+  background: var(--color-surface);
   border: 1px solid #94a3b8;
-  color: #0f172a;
+  color: var(--color-text);
   padding: 8px 12px;
   border-radius: 4px;
   cursor: pointer;
@@ -574,8 +574,8 @@ const getSessionName = (code: string) => formatSessionType(code)
   gap: 4px;
 }
 .nav-btn:hover:not(:disabled) {
-  background: #e2e8f0;
-  border-color: #475569;
+  background: var(--color-border);
+  border-color: var(--color-text-muted);
 }
 .nav-btn:disabled {
   opacity: 0.3;
@@ -586,10 +586,10 @@ const getSessionName = (code: string) => formatSessionType(code)
   min-width: 0;
   overflow: auto;
   max-height: 75vh;
-  border-top: 1px solid #cbd5e1;
-  border-bottom: 1px solid #cbd5e1;
-  border-left: 1px solid #cbd5e1;
-  border-right: 1px solid #cbd5e1;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
 }
 .results-table {
   width: max-content;
@@ -601,8 +601,8 @@ const getSessionName = (code: string) => formatSessionType(code)
   font-size: 0.9em;
 }
 .results-table th {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text-muted);
   font-weight: bold;
   text-align: center;
   text-transform: uppercase;
@@ -611,7 +611,7 @@ const getSessionName = (code: string) => formatSessionType(code)
   position: sticky;
   top: 0;
   z-index: 30;
-  border-bottom: 2px solid #cbd5e1;
+  border-bottom: 2px solid var(--color-border);
   box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08);
 }
 .results-table th.athlete-col {
@@ -619,8 +619,8 @@ const getSessionName = (code: string) => formatSessionType(code)
 }
 .results-table td {
   padding: 12px 10px;
-  border-bottom: 1px solid #e2e8f0;
-  background-color: #ffffff;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background-color: var(--color-surface);
 }
 .sticky-col-1 {
   position: sticky;
@@ -636,7 +636,7 @@ const getSessionName = (code: string) => formatSessionType(code)
   width: 260px;
   min-width: 260px;
   max-width: 260px;
-  border-right: 2px solid #cbd5e1;
+  border-right: 2px solid var(--color-border);
   z-index: 15;
   white-space: normal;
   word-wrap: break-word;
@@ -645,13 +645,13 @@ const getSessionName = (code: string) => formatSessionType(code)
 .results-table th.sticky-col-2 {
   z-index: 50;
   top: 0;
-  background-color: #e2e8f0 !important;
+  background-color: var(--color-border) !important;
   padding: 12px 10px;
   vertical-align: middle;
 }
 .results-table td.sticky-col-1,
 .results-table td.sticky-col-2 {
-  background-color: #f8fafc !important;
+  background-color: var(--color-surface-subtle) !important;
 }
 .athlete-col,
 .athlete-cell {
@@ -662,7 +662,7 @@ const getSessionName = (code: string) => formatSessionType(code)
   position: relative;
 }
 .athlete-cell {
-  border-left: 1px solid #e2e8f0;
+  border-left: 1px solid var(--color-border-subtle);
   text-align: center;
   vertical-align: middle;
 }
@@ -746,8 +746,8 @@ const getSessionName = (code: string) => formatSessionType(code)
 @media (max-width: 768px), (max-width: 960px) and (max-height: 520px) {
   .mobile-only-block {
     display: block;
-    background: #eff6ff;
-    color: #1e40af;
+    background: var(--color-info-soft);
+    color: var(--color-info-text);
     border: 1px solid #bfdbfe;
     border-radius: 8px;
     padding: 8px 12px;
@@ -772,7 +772,7 @@ const getSessionName = (code: string) => formatSessionType(code)
 @media (max-width: 768px), (max-width: 960px) and (max-height: 520px) {
   /* Przełączanie trybów wyświetlania - gasimy desktop, zapalamy mobile */
   .desktop-only { display: none !important; }
-  .mobile-only { display: flex; flex-direction: column; gap: 15px; padding: 10px; background: #f8fafc; }
+  .mobile-only { display: flex; flex-direction: column; gap: 15px; padding: 10px; background: var(--color-surface-subtle); }
 
   /* Modyfikacja paska nawigacyjnego (D-Pad w dół/górę) */
   .filter-topn-group {
@@ -803,17 +803,17 @@ const getSessionName = (code: string) => formatSessionType(code)
 
   /* --- STYLIZACJA KART MOBILNYCH (Cards Layout) --- */
   .m-card {
-    background: white;
-    border: 1px solid #cbd5e1;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 8px;
     overflow: hidden;
     box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
   }
 
   .m-card-header {
-    background: #f1f5f9;
+    background: var(--color-surface-subtle);
     padding: 15px;
-    border-bottom: 2px solid #e2e8f0;
+    border-bottom: 2px solid var(--color-border-subtle);
   }
 
   .m-date-row {
@@ -821,18 +821,18 @@ const getSessionName = (code: string) => formatSessionType(code)
     justify-content: space-between;
     margin-bottom: 4px;
   }
-  .m-date { font-weight: 800; color: #334155; font-size: 0.9em; }
-  .m-time { color: #64748b; font-size: 0.85em; }
+  .m-date { font-weight: 800; color: var(--color-text-secondary); font-size: 0.9em; }
+  .m-time { color: var(--color-text-muted); font-size: 0.85em; }
 
   .m-title {
     font-weight: 800;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 1.15em;
     margin: 4px 0;
     line-height: 1.3;
   }
 
-  .m-subtitle { font-size: 0.85em; color: #475569; margin-bottom: 8px; }
+  .m-subtitle { font-size: 0.85em; color: var(--color-text-muted); margin-bottom: 8px; }
   .m-link {
     font-size: 0.85em;
     color: #0284c7;
@@ -852,7 +852,7 @@ const getSessionName = (code: string) => formatSessionType(code)
     flex-direction: column;
     gap: 8px;
     padding: 12px 15px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--color-border-subtle);
   }
   .m-athlete-row:last-child { border-bottom: none; }
 
@@ -862,12 +862,12 @@ const getSessionName = (code: string) => formatSessionType(code)
     gap: 10px;
     width: 100%;
   }
-  .m-ath-name { font-weight: 700; font-size: 1em; color: #1e293b; }
+  .m-ath-name { font-weight: 700; font-size: 1em; color: var(--color-text-secondary); }
 
   .m-btn-close {
-    background: #f1f5f9;
+    background: var(--color-surface-subtle);
     color: #94a3b8;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--color-border);
     border-radius: 4px;
     width: 24px;
     height: 24px;
@@ -880,10 +880,10 @@ const getSessionName = (code: string) => formatSessionType(code)
 
   .m-ath-results {
     width: 100%;
-    background: #f8fafc;
+    background: var(--color-surface-subtle);
     border-radius: 6px;
     padding: 10px;
-    border: 1px dashed #e2e8f0;
+    border: 1px dashed var(--color-border-subtle);
   }
 
   .m-jump-data {
@@ -894,27 +894,27 @@ const getSessionName = (code: string) => formatSessionType(code)
     font-size: 0.9em;
   }
   .m-stat {
-    color: #475569;
+    color: var(--color-text-muted);
     white-space: nowrap;
   }
   .m-card-footer {
     padding: 8px 12px 10px;
-    background: #f8fafc;
-    border-top: 1px solid #e2e8f0;
+    background: var(--color-surface-subtle);
+    border-top: 1px solid var(--color-border-subtle);
   }
   .m-show-more-btn {
     width: 100%;
     padding: 8px 12px;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 6px;
-    color: #0369a1;
+    color: var(--color-info-text);
     font-size: 0.78rem;
     font-weight: 700;
     cursor: pointer;
   }
   .m-show-more-btn:hover {
-    background: #f1f5f9;
+    background: var(--color-surface-subtle);
   }
   .m-no-jump { color: #94a3b8; font-style: italic; font-size: 0.9em; text-align: center; width: 100%; }
 
@@ -928,9 +928,9 @@ const getSessionName = (code: string) => formatSessionType(code)
   .vf-mobile-toggle {
     display: inline-flex;
     align-items: center;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #0369a1;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-info-text);
     border-radius: 7px;
     padding: 5px 10px;
     font-size: 0.74rem;
@@ -949,8 +949,8 @@ const getSessionName = (code: string) => formatSessionType(code)
     justify-content: space-between;
     gap: 8px;
     padding: 8px 10px;
-    background: #f8fafc;
-    border-bottom: 1px solid #e2e8f0;
+    background: var(--color-surface-subtle);
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
   .rt-switch-group {
@@ -958,7 +958,7 @@ const getSessionName = (code: string) => formatSessionType(code)
     grid-template-columns: 1fr 1fr;
     gap: 4px;
     flex: 1;
-    background: #e2e8f0;
+    background: var(--color-border);
     padding: 3px;
     border-radius: 8px;
   }
@@ -966,7 +966,7 @@ const getSessionName = (code: string) => formatSessionType(code)
   .rt-switch-btn {
     border: none;
     background: transparent;
-    color: #475569;
+    color: var(--color-text-muted);
     font-size: 0.74rem;
     font-weight: 700;
     padding: 6px 8px;
@@ -975,15 +975,15 @@ const getSessionName = (code: string) => formatSessionType(code)
   }
 
   .rt-switch-btn.active {
-    background: #ffffff;
+    background: var(--color-surface);
     color: #0284c7;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   }
 
   .rt-fs-btn {
     border: 1px solid #bae6fd;
-    background: #f0f9ff;
-    color: #0369a1;
+    background: var(--color-info-soft);
+    color: var(--color-info-text);
     border-radius: 7px;
     padding: 6px 9px;
     font-size: 0.73rem;
@@ -1020,7 +1020,7 @@ const getSessionName = (code: string) => formatSessionType(code)
   }
 
   .m-round {
-    color: #64748b;
+    color: var(--color-text-muted);
     font-weight: 600;
   }
 
@@ -1076,7 +1076,7 @@ const getSessionName = (code: string) => formatSessionType(code)
   position: fixed;
   inset: 0;
   z-index: 10500;
-  background: #ffffff;
+  background: var(--color-surface);
   overflow: auto;
   margin: 0 !important;
   border-radius: 0 !important;
