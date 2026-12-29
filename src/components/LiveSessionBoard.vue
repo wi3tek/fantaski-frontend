@@ -4,6 +4,7 @@ import CountryFlag from '@/components/CountryFlag.vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
+import MediaStatsModal from '@/components/MediaStatsModal.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
@@ -193,6 +194,12 @@ const isFinishingSession = ref(false)
 const finishMessage = ref('')
 const confirmFinishOpen = ref(false)
 const koModalTarget = ref<TcsKoTarget | null>(null)
+const mediaStatsModal = ref<{ open: boolean; sessionId: string | null; place: string | null; fallbackUrl: string | null }>({
+  open: false,
+  sessionId: null,
+  place: null,
+  fallbackUrl: null,
+})
 
 // Tryby tabeli LIVE
 type FisTab = 'ranking' | 'speed' | 'judges' | 'distance' | 'startlist'
@@ -894,6 +901,20 @@ const sessionDocuments = computed<LiveDocument[]>(() => {
   return resolvedLiveSession.value?.documents || []
 })
 
+const isMediaStatsDoc = (doc?: LiveDocument | null): boolean =>
+  Boolean(doc && /media/i.test(String(doc.type || '')))
+
+const openMediaStatsFromLive = (doc: LiveDocument) => {
+  const sid = snapshot.value?.session_id || resolvedLiveSession.value?.id || props.sessionId || null
+  if (!sid) return
+  mediaStatsModal.value = {
+    open: true,
+    sessionId: String(sid),
+    place: displayEventPlace.value || null,
+    fallbackUrl: doc.url || null,
+  }
+}
+
 const openKoModalFromLive = () => {
   const s = resolvedLiveSession.value
   if (!s) return
@@ -1398,16 +1419,25 @@ onUnmounted(() => {
               ⚔️ {{ t('sessions.koBtnLabel') }}
             </button>
 
-            <a
-              v-for="doc in sessionDocuments.slice(0, 3)"
-              :key="doc.url"
-              :href="doc.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="lo-chip-link"
-            >
-              📄 {{ doc.type }} ↗
-            </a>
+            <template v-for="doc in sessionDocuments.slice(0, 4)" :key="doc.url">
+              <button
+                v-if="isMediaStatsDoc(doc)"
+                type="button"
+                class="lo-chip-btn trivia"
+                @click="openMediaStatsFromLive(doc)"
+              >
+                ✨ {{ t('mediaStats.btnLabel') }}
+              </button>
+              <a
+                v-else
+                :href="doc.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="lo-chip-link"
+              >
+                📄 {{ doc.type }} ↗
+              </a>
+            </template>
 
             <RouterLink
               v-if="canOpenFullSessionDetails"
@@ -1609,16 +1639,25 @@ onUnmounted(() => {
               ⚔️ {{ t('sessions.koBtnLabel') }}
             </button>
 
-            <a
-              v-for="doc in sessionDocuments.slice(0, 3)"
-              :key="doc.url"
-              :href="doc.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="lo-chip-link"
-            >
-              📄 {{ doc.type }} ↗
-            </a>
+            <template v-for="doc in sessionDocuments.slice(0, 4)" :key="doc.url">
+              <button
+                v-if="isMediaStatsDoc(doc)"
+                type="button"
+                class="lo-chip-btn trivia"
+                @click="openMediaStatsFromLive(doc)"
+              >
+                ✨ {{ t('mediaStats.btnLabel') }}
+              </button>
+              <a
+                v-else
+                :href="doc.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="lo-chip-link"
+              >
+                📄 {{ doc.type }} ↗
+              </a>
+            </template>
 
             <RouterLink
               v-if="canOpenFullSessionDetails"
@@ -2378,6 +2417,14 @@ onUnmounted(() => {
       :open="Boolean(koModalTarget)"
       :target="koModalTarget"
       @close="koModalTarget = null"
+    />
+
+    <MediaStatsModal
+      :open="mediaStatsModal.open"
+      :session-id="mediaStatsModal.sessionId"
+      :place="mediaStatsModal.place"
+      :fallback-doc-url="mediaStatsModal.fallbackUrl"
+      @close="mediaStatsModal.open = false"
     />
 
     <Teleport to="body">

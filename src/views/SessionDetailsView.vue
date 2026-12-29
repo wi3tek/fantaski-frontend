@@ -5,6 +5,7 @@ import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import LiveSessionBoard from '@/components/LiveSessionBoard.vue'
 import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
+import MediaStatsModal from '@/components/MediaStatsModal.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
@@ -53,6 +54,26 @@ const sessionId = computed(() => String(route.params.id || ''))
 const session = ref<any>(null)
 const loading = ref(true)
 const koTarget = ref<TcsKoTarget | null>(null)
+const mediaStatsOpen = ref(false)
+const mediaStatsFallbackUrl = ref<string | null>(null)
+
+const isMediaStatsDoc = (doc: any): boolean =>
+  Boolean(doc && /media/i.test(String(doc.type || doc.name || '')))
+
+const openMediaStats = (doc: any) => {
+  mediaStatsFallbackUrl.value = doc?.url || null
+  mediaStatsOpen.value = true
+}
+
+const sessionNonMediaDocs = computed(() => {
+  const docs = Array.isArray(session.value?.documents) ? session.value.documents : []
+  return docs.filter((d: any) => d && d.url && !isMediaStatsDoc(d))
+})
+
+const sessionMediaStatsDoc = computed(() => {
+  const docs = Array.isArray(session.value?.documents) ? session.value.documents : []
+  return docs.find((d: any) => isMediaStatsDoc(d)) || null
+})
 
 const hasResults = computed(() => Boolean(session.value?.results_data?.results?.length))
 const isCancelled = computed(() =>
@@ -304,8 +325,16 @@ onUnmounted(() => {
         <div v-if="session.documents && session.documents.length > 0" class="embedded-docs-bar">
           <span class="embedded-docs-label">📄 {{ t('sessionDetail.pdfs') }}:</span>
           <div class="doc-links">
+            <button
+              v-if="sessionMediaStatsDoc"
+              type="button"
+              class="doc-trivia-btn"
+              @click="openMediaStats(sessionMediaStatsDoc)"
+            >
+              ✨ {{ t('mediaStats.btnLabel') }}
+            </button>
             <a
-              v-for="doc in session.documents.slice(0, 4)"
+              v-for="doc in sessionNonMediaDocs.slice(0, 4)"
               :key="doc.url"
               :href="doc.url"
               target="_blank"
@@ -348,7 +377,15 @@ onUnmounted(() => {
           <div class="card-text">
             <span class="card-label">{{ t('sessionDetail.pdfs') }}</span>
             <div class="doc-links">
-              <a v-for="doc in session.documents.slice(0, 2)" :key="doc.url" :href="doc.url" target="_blank" rel="noopener noreferrer" class="doc-link">
+              <button
+                v-if="sessionMediaStatsDoc"
+                type="button"
+                class="doc-trivia-btn"
+                @click="openMediaStats(sessionMediaStatsDoc)"
+              >
+                ✨ {{ t('mediaStats.btnLabel') }}
+              </button>
+              <a v-for="doc in sessionNonMediaDocs.slice(0, 3)" :key="doc.url" :href="doc.url" target="_blank" rel="noopener noreferrer" class="doc-link">
                 {{ doc.type }} ↗
               </a>
             </div>
@@ -977,6 +1014,14 @@ onUnmounted(() => {
         :target="koTarget"
         @close="koTarget = null"
       />
+
+      <MediaStatsModal
+        :open="mediaStatsOpen"
+        :session-id="session?._id ? String(session._id) : null"
+        :place="session?.event_place || null"
+        :fallback-doc-url="mediaStatsFallbackUrl"
+        @close="mediaStatsOpen = false"
+      />
     </div>
   </div>
 </template>
@@ -1191,8 +1236,26 @@ onUnmounted(() => {
 }
 .doc-links {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-top: 2px;
+}
+.doc-trivia-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 0.8em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.doc-trivia-btn:hover {
+  border-color: var(--color-primary);
 }
 .doc-link {
   color: var(--color-primary);
