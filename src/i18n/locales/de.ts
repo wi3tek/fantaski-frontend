@@ -345,7 +345,7 @@ const de: Record<I18nKey, string> = {
   'auth.planFreeDesc':
     'FIS-Datenbanken, Wertungen, Vergleich (max. 2 Springer / 10 Sprünge) und 1 Draft-Liga.',
   'auth.planProDesc':
-    'Unbegrenzter Vergleich & ESM-Teams, unbegrenzte Draft-Ligen, Fantasy-Preise und KI-Prognosen.',
+    'Unbegrenzter Vergleich-Teams, unbegrenzte Draft-Ligen, Fantasy-Preise und KI-Prognosen.',
   'auth.freeBadge': 'FREE (angemeldet)',
   'auth.loginError': 'Fehler bei der Test-Anmeldung',
   'auth.googleError': 'Google-Anmeldefehler',
@@ -396,7 +396,7 @@ const de: Record<I18nKey, string> = {
   'login.featDraftTitle': 'Draft-Ligen',
   'login.featDraftDesc':
     'Erstellen Sie Ihre eigene Liga oder treten Sie per 8-stelligem Code bei (1 Liga kostenlos, unbegrenzt in PRO).',
-  'login.featStatsTitle': 'Springervergleich & ESM',
+  'login.featStatsTitle': 'Springervergleich',
   'login.featStatsDesc':
     'Vergleichen Sie Form und Sprungserien (bis 2 Springer / 10 Sprünge gratis, unbegrenzt + ESM in PRO).',
   'login.featDbTitle': 'FIS-Datenbank & Kalender',

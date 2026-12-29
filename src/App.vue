@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { RouterLink, RouterView, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
+import {
+  RouterLink,
+  RouterView,
+  useRoute,
+  useRouter,
+  type RouteLocationNormalizedLoaded,
+} from 'vue-router'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useNotice } from '@/stores/notice'
@@ -31,8 +37,11 @@ const {
   markAsRead,
   markAllAsRead,
 } = useNotifications()
-const envName = (import.meta.env.VITE_ENV_NAME || (import.meta.env.MODE === 'test' ? 'TEST' : '')).toUpperCase()
-const showDevLogin = import.meta.env.MODE !== 'production' || import.meta.env.VITE_ENABLE_DEV_LOGIN === 'true'
+const envName = (
+  import.meta.env.VITE_ENV_NAME || (import.meta.env.MODE === 'test' ? 'TEST' : '')
+).toUpperCase()
+const showDevLogin =
+  import.meta.env.MODE !== 'production' || import.meta.env.VITE_ENABLE_DEV_LOGIN === 'true'
 
 const isMenuOpen = ref<boolean>(false)
 type NavDropdownKey = 'base' | 'statsResults' | 'fantasy'
@@ -45,20 +54,22 @@ const toggleNavDropdown = (key: NavDropdownKey) => {
 }
 
 const isBaseActive = computed(() =>
-  ['/athletes', '/hills', '/calendar'].some((p) => route.path.startsWith(p))
+  ['/athletes', '/hills', '/calendar'].some((p) => route.path.startsWith(p)),
 )
 const isStatsResultsActive = computed(() =>
-  ['/standings', '/sessions', '/weekend', '/stats'].some((p) => route.path.startsWith(p))
+  ['/standings', '/sessions', '/weekend', '/stats'].some((p) => route.path.startsWith(p)),
 )
 const isFantasyActive = computed(() =>
-  ['/my-squad', '/draft', '/predictions', '/fantasy-pk'].some((p) => route.path.startsWith(p))
+  ['/my-squad', '/draft', '/predictions', '/fantasy-pk'].some((p) => route.path.startsWith(p)),
 )
 
 const LAST_SEEN_RESULTS_STORAGE_KEY = 'fantaski_last_seen_results_at'
 
 const readLastSeenResultsAt = (): string => {
   try {
-    return typeof window !== 'undefined' ? window.localStorage.getItem(LAST_SEEN_RESULTS_STORAGE_KEY) || '' : ''
+    return typeof window !== 'undefined'
+      ? window.localStorage.getItem(LAST_SEEN_RESULTS_STORAGE_KEY) || ''
+      : ''
   } catch {
     return ''
   }
@@ -138,7 +149,7 @@ watch(
     if (isSessionsRoute(path)) {
       markResultsSeen()
     }
-  }
+  },
 )
 
 const fetchLiveStatus = async () => {
@@ -156,7 +167,10 @@ const fetchLiveStatus = async () => {
   try {
     const res = await api.get<any>('/stats/live-status')
     if (res && typeof res.enabled === 'boolean') {
-      const latestAt = typeof res.latest_results_at === 'string' && res.latest_results_at ? res.latest_results_at : null
+      const latestAt =
+        typeof res.latest_results_at === 'string' && res.latest_results_at
+          ? res.latest_results_at
+          : null
       liveStatus.value = {
         enabled: res.enabled,
         state: res.state || 'IDLE',
@@ -164,8 +178,10 @@ const fetchLiveStatus = async () => {
         active_session: res.active_session || null,
         next_session: res.next_session || null,
         latest_results_at: latestAt,
-        latest_results_session_id: typeof res.latest_results_session_id === 'string' ? res.latest_results_session_id : null,
-        latest_results_label: typeof res.latest_results_label === 'string' ? res.latest_results_label : null,
+        latest_results_session_id:
+          typeof res.latest_results_session_id === 'string' ? res.latest_results_session_id : null,
+        latest_results_label:
+          typeof res.latest_results_label === 'string' ? res.latest_results_label : null,
       }
       if (latestAt) {
         if (!lastSeenResultsAt.value || isSessionsRoute(route.path)) {
@@ -180,7 +196,11 @@ const fetchLiveStatus = async () => {
 }
 
 const handleLiveVisibility = () => {
-  if (typeof document !== 'undefined' && document.visibilityState === 'visible' && auth.isAuthenticated.value) {
+  if (
+    typeof document !== 'undefined' &&
+    document.visibilityState === 'visible' &&
+    auth.isAuthenticated.value
+  ) {
     fetchLiveStatus()
   }
 }
@@ -246,6 +266,11 @@ const syncBodyOverflow = () => {
 
 watch(isMenuOpen, syncBodyOverflow)
 watch(() => feedback.confirmState.value.isOpen, syncBodyOverflow)
+watch(isDark, () => {
+  if (auth.isAuthModalOpen.value) {
+    initGoogleSignIn()
+  }
+})
 
 const handleGlobalKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Escape' && feedback.confirmState.value.isOpen) {
@@ -255,7 +280,9 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
 }
 
 const isProtectedRoute = (r: RouteLocationNormalizedLoaded) =>
-  Boolean(r.meta?.requiresAuth || r.meta?.requiresSearch || r.meta?.requiresPro || r.meta?.requiresAdmin)
+  Boolean(
+    r.meta?.requiresAuth || r.meta?.requiresSearch || r.meta?.requiresPro || r.meta?.requiresAdmin,
+  )
 
 const handleAutoExpiredRedirect = () => {
   closeNavigation()
@@ -275,20 +302,17 @@ const handleAutoExpiredRedirect = () => {
   }
 }
 
-watch(
-  [() => auth.isAuthenticated.value, () => router.currentRoute.value.fullPath],
-  ([isAuth]) => {
-    const cur = router.currentRoute.value
-    if (!isAuth && isProtectedRoute(cur)) {
-      closeNavigation()
-      if (auth.sessionExpiredReason.value === 'expired') {
-        router.replace({ path: '/login', query: { expired: '1', redirect: cur.fullPath } })
-      } else {
-        router.replace('/')
-      }
+watch([() => auth.isAuthenticated.value, () => router.currentRoute.value.fullPath], ([isAuth]) => {
+  const cur = router.currentRoute.value
+  if (!isAuth && isProtectedRoute(cur)) {
+    closeNavigation()
+    if (auth.sessionExpiredReason.value === 'expired') {
+      router.replace({ path: '/login', query: { expired: '1', redirect: cur.fullPath } })
+    } else {
+      router.replace('/')
     }
   }
-)
+})
 
 const handleLogout = () => {
   auth.logout()
@@ -303,7 +327,7 @@ const detectStandaloneMode = () => {
   if (typeof window === 'undefined') return false
   return Boolean(
     window.matchMedia?.('(display-mode: standalone)').matches ||
-      (window.navigator as any)?.standalone === true,
+    (window.navigator as any)?.standalone === true,
   )
 }
 
@@ -380,7 +404,9 @@ const initGoogleSignIn = () => {
 
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
   if (!clientId) {
-    console.error('BŁĄD: Brak zmiennej VITE_GOOGLE_CLIENT_ID w pliku .env frontendu! Zrestartuj "npm run dev".')
+    console.error(
+      'BŁĄD: Brak zmiennej VITE_GOOGLE_CLIENT_ID w pliku .env frontendu! Zrestartuj "npm run dev".',
+    )
     return
   }
 
@@ -400,11 +426,12 @@ const initGoogleSignIn = () => {
 
     const btnEl = document.getElementById('google-btn-container')
     if (btnEl) {
+      btnEl.innerHTML = ''
       google.accounts.id.renderButton(btnEl, {
-        theme: 'filled_blue',
+        theme: isDark.value ? 'filled_black' : 'filled_blue',
         size: 'large',
         text: 'signin_with',
-        shape: 'rectangular',
+        shape: 'pill',
         width: 280,
       })
     }
@@ -419,7 +446,7 @@ watch(
     if (open) {
       setTimeout(initGoogleSignIn, 150)
     }
-  }
+  },
 )
 
 const handleDevLogin = async () => {
@@ -442,7 +469,7 @@ watch(
       stopEventStream()
       liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none' }
     }
-  }
+  },
 )
 
 onMounted(async () => {
@@ -455,7 +482,10 @@ onMounted(async () => {
   isAppInstalled.value = detectStandaloneMode()
   isIosDevice.value = /iphone|ipad|ipod/i.test(navigator.userAgent || '')
   ensureFantasyPkConfig()
-  if (auth.sessionExpiredReason.value === 'expired' && isProtectedRoute(router.currentRoute.value)) {
+  if (
+    auth.sessionExpiredReason.value === 'expired' &&
+    isProtectedRoute(router.currentRoute.value)
+  ) {
     handleAutoExpiredRedirect()
     return
   }
@@ -473,7 +503,10 @@ onMounted(async () => {
     }
   }, 45000)
   liveStatusPollTimer = setInterval(() => {
-    if (auth.isAuthenticated.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) {
+    if (
+      auth.isAuthenticated.value &&
+      (typeof document === 'undefined' || document.visibilityState === 'visible')
+    ) {
       fetchLiveStatus()
     }
   }, 30000)
@@ -509,7 +542,9 @@ onUnmounted(() => {
           <div class="logo">
             <img src="/logo.png" alt="FantaSKI Logo" class="brand-logo-img" />
             <span class="logo-text">Fanta<strong>SKI</strong></span>
-            <span v-if="envName === 'TEST'" class="env-pill-test" :title="t('nav.envTestTitle')">TEST</span>
+            <span v-if="envName === 'TEST'" class="env-pill-test" :title="t('nav.envTestTitle')"
+              >TEST</span
+            >
           </div>
         </RouterLink>
 
@@ -519,7 +554,13 @@ onUnmounted(() => {
               <img src="/logo.png" alt="FantaSKI" class="drawer-logo-img" />
               <span>Fanta<strong>SKI</strong></span>
             </div>
-            <button class="drawer-close-btn" @click="closeNavigation" :aria-label="t('nav.closeMenu')">&times;</button>
+            <button
+              class="drawer-close-btn"
+              @click="closeNavigation"
+              :aria-label="t('nav.closeMenu')"
+            >
+              &times;
+            </button>
           </div>
 
           <div v-if="auth.isAuthenticated.value" class="drawer-user-card-mobile">
@@ -532,11 +573,20 @@ onUnmounted(() => {
             <span v-else class="user-avatar-fallback">👤</span>
             <div class="drawer-user-meta">
               <div class="drawer-user-name">{{ auth.user.value?.name }}</div>
-              <div class="drawer-user-plan">{{ t('nav.planLabel') }}: <strong>{{ getRoleBadgeLabel(auth.user.value?.role) }}</strong></div>
+              <div class="drawer-user-plan">
+                {{ t('nav.planLabel') }}:
+                <strong>{{ getRoleBadgeLabel(auth.user.value?.role) }}</strong>
+              </div>
             </div>
           </div>
           <div v-else class="drawer-guest-card-mobile">
-            <button class="drawer-login-btn" @click="auth.isAuthModalOpen.value = true; closeNavigation()">
+            <button
+              class="drawer-login-btn"
+              @click="
+                auth.isAuthModalOpen.value = true
+                closeNavigation()
+              "
+            >
               {{ t('nav.loginMobile') }}
             </button>
           </div>
@@ -617,7 +667,9 @@ onUnmounted(() => {
                 to="/sessions"
                 @click="closeNavigation"
                 :title="hasNewResults ? newResultsTooltip : undefined"
-                :aria-label="hasNewResults ? `${t('nav.sessions')} — ${newResultsTooltip}` : undefined"
+                :aria-label="
+                  hasNewResults ? `${t('nav.sessions')} — ${newResultsTooltip}` : undefined
+                "
               >
                 <AppIcon name="calendar" :size="15" />
                 <span>{{ t('nav.sessions') }}</span>
@@ -631,7 +683,9 @@ onUnmounted(() => {
                 to="/stats"
                 @click="closeNavigation"
                 :class="{ 'nav-locked': !auth.isAuthenticated.value }"
-                :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleStats')"
+                :title="
+                  !auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleStats')
+                "
               >
                 <AppIcon name="bar-chart" :size="15" />
                 <span>{{ t('nav.statsShort') }}</span>
@@ -658,7 +712,9 @@ onUnmounted(() => {
                 to="/my-squad"
                 @click="closeNavigation"
                 :class="{ 'nav-locked': !auth.isAuthenticated.value }"
-                :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleMySquad')"
+                :title="
+                  !auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleMySquad')
+                "
               >
                 <AppIcon name="users" :size="15" />
                 <span>{{ t('nav.mySquad') }}</span>
@@ -668,7 +724,9 @@ onUnmounted(() => {
                 to="/draft"
                 @click="closeNavigation"
                 :class="{ 'nav-locked': !auth.isAuthenticated.value }"
-                :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleDraft')"
+                :title="
+                  !auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleDraft')
+                "
               >
                 <AppIcon name="table" :size="15" />
                 <span>{{ t('nav.draft') }}</span>
@@ -679,7 +737,9 @@ onUnmounted(() => {
                 to="/fantasy-pk"
                 @click="closeNavigation"
                 :class="{ 'nav-locked': !auth.isAuthenticated.value }"
-                :title="!auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleFantasyPk')"
+                :title="
+                  !auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleFantasyPk')
+                "
               >
                 <AppIcon name="mountain" :size="15" />
                 <span>{{ t('nav.fantasyPk') }}</span>
@@ -774,7 +834,9 @@ onUnmounted(() => {
             <div class="dropdown-menu user-dropdown" v-if="isUserDropdownOpen">
               <div class="user-info-box">
                 <div class="user-info-email">{{ auth.user.value?.email }}</div>
-                <div class="user-info-role">Plan: <strong>{{ getRoleFullLabel(auth.user.value?.role) }}</strong></div>
+                <div class="user-info-role">
+                  Plan: <strong>{{ getRoleFullLabel(auth.user.value?.role) }}</strong>
+                </div>
               </div>
               <RouterLink to="/profile" @click="closeNavigation">
                 <AppIcon name="users" :size="15" />
@@ -794,7 +856,10 @@ onUnmounted(() => {
           <button
             v-else-if="route.path !== '/' && route.path !== '/login'"
             class="login-btn desktop-only"
-            @click="auth.isAuthModalOpen.value = true; closeNavigation()"
+            @click="
+              auth.isAuthModalOpen.value = true
+              closeNavigation()
+            "
           >
             {{ t('nav.login') }}
           </button>
@@ -840,7 +905,10 @@ onUnmounted(() => {
             <button
               type="button"
               class="notif-bell-btn"
-              @click.stop="isNotifDropdownOpen = !isNotifDropdownOpen; if (isNotifDropdownOpen) fetchNotifications()"
+              @click.stop="
+                isNotifDropdownOpen = !isNotifDropdownOpen
+                if (isNotifDropdownOpen) fetchNotifications()
+              "
               :title="t('nav.notificationsTooltip')"
             >
               🔔
@@ -876,7 +944,11 @@ onUnmounted(() => {
                   <span class="notif-item-msg">{{ n.message }}</span>
                 </button>
               </div>
-              <RouterLink to="/profile?tab=notifications" class="notif-history-link" @click="closeNavigation">
+              <RouterLink
+                to="/profile?tab=notifications"
+                class="notif-history-link"
+                @click="closeNavigation"
+              >
                 {{ t('nav.notifHistory') }}
               </RouterLink>
             </div>
@@ -1056,11 +1128,7 @@ onUnmounted(() => {
     </div>
 
     <!-- CUSTOMOWY MODAL BRAKU DOSTĘPU / POWIADOMIENIA -->
-    <div
-      v-if="notice.isOpen.value"
-      class="auth-modal-overlay"
-      @click.self="notice.closeNotice()"
-    >
+    <div v-if="notice.isOpen.value" class="auth-modal-overlay" @click.self="notice.closeNotice()">
       <div class="auth-modal notice-modal">
         <button class="auth-close-btn" @click="notice.closeNotice()">&times;</button>
         <div class="notice-modal-header">
@@ -1078,7 +1146,10 @@ onUnmounted(() => {
           <button
             v-if="notice.noticeData.value.requiresLogin"
             class="btn-notice-action"
-            @click="notice.closeNotice(); auth.isAuthModalOpen.value = true"
+            @click="
+              notice.closeNotice()
+              auth.isAuthModalOpen.value = true
+            "
           >
             {{ t('notice.loginCta') }}
           </button>
@@ -1097,11 +1168,7 @@ onUnmounted(() => {
     </div>
 
     <!-- KOMUNIKATOR: WIADOMOŚĆ DO ADMINISTRATORA -->
-    <div
-      v-if="showSupportModal"
-      class="auth-modal-overlay"
-      @click.self="showSupportModal = false"
-    >
+    <div v-if="showSupportModal" class="auth-modal-overlay" @click.self="showSupportModal = false">
       <div class="auth-modal notice-modal">
         <button class="auth-close-btn" @click="showSupportModal = false">&times;</button>
         <div class="notice-modal-header">
@@ -1119,11 +1186,14 @@ onUnmounted(() => {
 
         <div v-if="supportSendSuccess" class="support-success-box">
           <p>{{ t('support.sent') }}</p>
-          <div class="notice-modal-actions" style="margin-top: 10px;">
+          <div class="notice-modal-actions" style="margin-top: 10px">
             <button
               type="button"
               class="btn-notice-action"
-              @click="showSupportModal = false; router.push('/profile?tab=messages')"
+              @click="
+                showSupportModal = false
+                router.push('/profile?tab=messages')
+              "
             >
               {{ t('support.goMessages') }}
             </button>
@@ -1142,7 +1212,7 @@ onUnmounted(() => {
             :placeholder="t('support.ph')"
           ></textarea>
           <div v-if="supportSendError" class="auth-error-msg">{{ supportSendError }}</div>
-          <div class="notice-modal-actions" style="margin-top: 10px;">
+          <div class="notice-modal-actions" style="margin-top: 10px">
             <button type="submit" class="btn-notice-action" :disabled="isSendingSupport">
               {{ isSendingSupport ? t('common.sending') : t('support.sendBtn') }}
             </button>
@@ -1164,7 +1234,11 @@ onUnmounted(() => {
         <button class="auth-close-btn" @click="showInstallGuideModal = false">&times;</button>
         <div class="notice-modal-header">
           <div class="notice-icon-box">
-            <img src="/pwa-192x192.png" alt="FantaSKI" style="width: 34px; height: 34px; object-fit: contain;" />
+            <img
+              src="/pwa-192x192.png"
+              alt="FantaSKI"
+              style="width: 34px; height: 34px; object-fit: contain"
+            />
           </div>
           <span class="notice-badge">{{ t('pwa.badge') }}</span>
           <h3>{{ t('pwa.title') }}</h3>
@@ -1211,18 +1285,17 @@ onUnmounted(() => {
           &times;
         </button>
         <div class="feedback-confirm-header">
-          <div class="feedback-confirm-icon" :class="{ danger: feedback.confirmState.value.danger }">
+          <div
+            class="feedback-confirm-icon"
+            :class="{ danger: feedback.confirmState.value.danger }"
+          >
             <span>{{ feedback.confirmState.value.danger ? '⚠️' : '❓' }}</span>
           </div>
           <h3>{{ feedback.confirmState.value.title }}</h3>
           <p class="feedback-confirm-msg">{{ feedback.confirmState.value.message }}</p>
         </div>
         <div class="feedback-confirm-actions">
-          <button
-            type="button"
-            class="btn-fb-cancel"
-            @click="feedback.resolveConfirm(false)"
-          >
+          <button type="button" class="btn-fb-cancel" @click="feedback.resolveConfirm(false)">
             {{ feedback.confirmState.value.cancelText || t('common.cancel') }}
           </button>
           <button
@@ -1274,10 +1347,20 @@ onUnmounted(() => {
   min-height: 100vh;
   max-width: 100%;
   overflow-x: clip;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
   background-color: var(--color-bg);
   color: var(--color-text);
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
 /* --- STICKY HEADER (ALPINE TELEMETRY) --- */
@@ -1293,7 +1376,10 @@ onUnmounted(() => {
   padding: 10px 0;
   width: 100%;
   max-width: 100%;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .header-container {
@@ -1379,7 +1465,9 @@ onUnmounted(() => {
   font-weight: 500;
   padding: 6px 9px;
   border-radius: 7px;
-  transition: color 0.18s ease, background-color 0.18s ease;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1474,7 +1562,8 @@ onUnmounted(() => {
 }
 
 @keyframes navLivePulseStrong {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
     box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.65);
   }
@@ -1525,7 +1614,7 @@ onUnmounted(() => {
   letter-spacing: 0.04em;
 }
 
-:global(:root[data-theme="dark"]) .badge-beta-mini {
+:global(:root[data-theme='dark']) .badge-beta-mini {
   background: rgba(56, 189, 248, 0.2);
   color: #7dd3fc;
   border-color: rgba(56, 189, 248, 0.45);
@@ -1544,7 +1633,9 @@ onUnmounted(() => {
 .nav-locked {
   opacity: 0.82;
   color: var(--color-text-muted) !important;
-  transition: opacity 0.2s, filter 0.2s;
+  transition:
+    opacity 0.2s,
+    filter 0.2s;
 }
 
 .nav-locked:hover {
@@ -1595,7 +1686,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   font-size: 0.85em;
-  transition: border-color 0.2s, background-color 0.2s;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
 }
 
 .user-btn:hover {
@@ -1918,7 +2011,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  transition: color 0.18s ease, background-color 0.18s ease;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
 }
 
 .dropdown-btn:hover {
@@ -2088,7 +2183,9 @@ onUnmounted(() => {
     background: var(--color-primary);
     opacity: 0;
     transform: scaleX(0.4);
-    transition: opacity 0.18s ease, transform 0.18s ease;
+    transition:
+      opacity 0.18s ease,
+      transform 0.18s ease;
   }
 
   .bottom-tab-item.active {
@@ -2158,7 +2255,9 @@ onUnmounted(() => {
   }
 
   .app-content {
-    padding-bottom: calc(var(--bottom-tab-height) + env(safe-area-inset-bottom, 0px) + 16px) !important;
+    padding-bottom: calc(
+      var(--bottom-tab-height) + env(safe-area-inset-bottom, 0px) + 16px
+    ) !important;
   }
 
   .app-footer {
@@ -2210,8 +2309,14 @@ onUnmounted(() => {
 }
 
 @keyframes modalIn {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .notice-modal {
@@ -2345,6 +2450,7 @@ onUnmounted(() => {
   display: flex;
   justify-content: center;
   width: 100%;
+  color-scheme: light;
 }
 
 .gsi-hint {
@@ -2827,7 +2933,10 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+  transition:
+    border-color 0.2s,
+    color 0.2s,
+    background-color 0.2s;
 }
 
 .theme-toggle-btn:hover {
@@ -2944,7 +3053,9 @@ onUnmounted(() => {
   font-size: 0.9rem;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 .btn-fb-cancel {
   background: var(--color-surface-subtle);

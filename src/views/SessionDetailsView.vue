@@ -44,7 +44,7 @@ const session = ref<any>(null)
 const loading = ref(true)
 
 // ========================================================
-// --- SYSTEM PAKIETÓW ZAWODNIKÓW & ESM (WSPÓŁDZIELONY) ---
+// --- SYSTEM PAKIETÓW ZAWODNIKÓW (WSPÓŁDZIELONY) ---
 // ========================================================
 const sessionResultsList = computed<any[]>(() => session.value?.results_data?.results || [])
 const {

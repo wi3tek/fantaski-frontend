@@ -3,7 +3,9 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
+import { useTheme } from '@/composables/useTheme'
 
+const { isDark } = useTheme()
 const auth = useAuth()
 const route = useRoute()
 const router = useRouter()
@@ -18,7 +20,7 @@ const devError = ref('')
 const gsiError = ref('')
 
 const isExpired = computed(
-  () => route.query.expired === '1' || auth.sessionExpiredReason.value === 'expired'
+  () => route.query.expired === '1' || auth.sessionExpiredReason.value === 'expired',
 )
 
 const safeRedirectTarget = computed(() => {
@@ -41,8 +43,12 @@ watch(
       redirectAfterLogin()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
+
+watch(isDark, () => {
+  initPageGoogleSignIn()
+})
 
 const initPageGoogleSignIn = () => {
   if (typeof window === 'undefined') return
@@ -74,10 +80,10 @@ const initPageGoogleSignIn = () => {
     if (btnEl) {
       btnEl.innerHTML = ''
       google.accounts.id.renderButton(btnEl, {
-        theme: 'filled_blue',
+        theme: isDark.value ? 'filled_black' : 'filled_blue',
         size: 'large',
         text: 'signin_with',
-        shape: 'rectangular',
+        shape: 'pill',
         width: 280,
       })
     }
@@ -184,11 +190,22 @@ onMounted(() => {
           <form class="dev-form" @submit.prevent="handleDevLogin">
             <div class="form-group">
               <label>{{ t('auth.emailLabel') }}</label>
-              <input v-model="devEmail" type="email" class="login-input" :placeholder="t('auth.emailPh')" required />
+              <input
+                v-model="devEmail"
+                type="email"
+                class="login-input"
+                :placeholder="t('auth.emailPh')"
+                required
+              />
             </div>
             <div class="form-group">
               <label>{{ t('auth.nameLabel') }}</label>
-              <input v-model="devName" type="text" class="login-input" :placeholder="t('auth.namePh')" />
+              <input
+                v-model="devName"
+                type="text"
+                class="login-input"
+                :placeholder="t('auth.namePh')"
+              />
             </div>
             <button type="submit" class="login-submit-btn" :disabled="auth.isLoading.value">
               {{ auth.isLoading.value ? t('auth.loggingIn') : t('login.devBtn') }}
@@ -435,6 +452,7 @@ onMounted(() => {
   display: flex;
   justify-content: center;
   width: 100%;
+  color-scheme: light;
 }
 
 .login-separator {

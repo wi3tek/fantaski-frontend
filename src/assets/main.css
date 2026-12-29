@@ -233,6 +233,12 @@ label {
     letter-spacing: 0.01em;
 }
 
+/* Przezroczyste tło iframe Google Sign-In na ciemnym motywie */
+:root[data-theme="dark"] iframe[src*="accounts.google.com/gsi/"] {
+    color-scheme: light;
+    background: transparent !important;
+}
+
 /* Natywne kontrolki w trybie ciemnym */
 :root[data-theme="dark"] input,
 :root[data-theme="dark"] select,

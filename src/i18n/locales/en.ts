@@ -341,7 +341,7 @@ const en: Record<I18nKey, string> = {
   'auth.planFreeDesc':
     'FIS databases, standings, Comparison (up to 2 jumpers & 10 jumps) and 1 Draft league.',
   'auth.planProDesc':
-    'Unlimited Comparison & ESM squads, unlimited Draft leagues, Fantasy prices and AI Predictions.',
+    'Unlimited Comparison squads, unlimited Draft leagues, Fantasy prices and AI Predictions.',
   'auth.freeBadge': 'FREE (signed in)',
   'auth.loginError': 'Test login error',
   'auth.googleError': 'Google Sign-In error',
@@ -391,7 +391,7 @@ const en: Record<I18nKey, string> = {
   'login.featDraftTitle': 'Draft Leagues',
   'login.featDraftDesc':
     'Create your own league or join with an 8-character invite code and compete across the season (1 league free, unlimited in PRO).',
-  'login.featStatsTitle': 'Jumper Comparison & ESM',
+  'login.featStatsTitle': 'Jumper Comparison',
   'login.featStatsDesc':
     'Compare jump form and series (up to 2 jumpers / 10 jumps free, unlimited + ESM squads in PRO).',
   'login.featDbTitle': 'FIS Database & Calendar',

@@ -353,11 +353,11 @@ export const pl = {
   'auth.planFreeDesc':
     'Bazy FIS, klasyfikacje generalne, Porównywarka (max 2 skoczków i 10 skoków) oraz 1 liga Drafta.',
   'auth.planProDesc':
-    'Nielimitowana Porównywarka & ESM, nieograniczone ligi Drafta, wyceny Fantasy oraz Prognozy AI.',
-  'auth.freeBadge': 'PODSTAWOWE (po zalogowaniu)',
+    'Nielimitowana Porównywarka, nieograniczone ligi Drafta, wyceny Fantasy oraz Prognozy AI.',
+  'auth.freeBadge': 'Po zalogowaniu',
   'auth.loginError': 'Błąd logowania testowego',
   'auth.googleError': 'Błąd logowania przez Google',
-  'notice.loginCta': '🔑 Zaloguj się do FantaSKI',
+  'notice.loginCta': '🔑 Zaloguj się',
   'notice.contactAdmin': '✨ Skontaktuj się z administratorem',
   'support.badge': 'KONTAKT Z ADMINISTRATOREM',
   'support.title': 'Napisz wiadomość',
@@ -386,11 +386,11 @@ export const pl = {
   'router.blockedBadge': 'ZABLOKOWANE',
   'router.loginReqTitle': 'Wymagane logowanie',
   'router.loginReqMsg':
-    'Zaloguj się bezpłatnie kontem Google, aby korzystać z porównywarki skoczków i lig Drafta.',
-  'router.loginReqBadge': 'ZALOGUJ SIĘ',
+    'Zaloguj się aby uzyskać pełny dostęp do FantaSKI',
+  'router.loginReqBadge': 'STOP',
   'router.proLoginTitle': 'Wymagane logowanie',
   'router.proLoginMsg':
-    'Dostęp do modułu przewidywań AI wymaga zalogowania i aktywnego pakietu PRO.',
+    'Dostęp do modułu Prognoz AI wymaga zalogowania i aktywnego konta PRO.',
   'router.proReqTitle': 'Wymagany pakiet FantaSKI PRO',
   'router.proReqMsg':
     'Prognozy wyników i modele sztucznej inteligencji (AI) są dostępne wyłącznie w ramach pakietu FantaSKI PRO. Skontaktuj się z administratorem serwisu, aby aktywować pakiet.',
@@ -399,30 +399,30 @@ export const pl = {
   'login.badge': 'SEZON ZIMOWY 2026/27',
   'login.subtitle':
     'Twoje centrum skoków narciarskich: wyniki FIS, porównywarka skoczków, ligi Drafta oraz prognozy AI na zawody.',
-  'login.cardTitle': 'Zaloguj się do FantaSKI',
-  'login.cardSub': 'Szybki dostęp przez konto Google — bez haseł i zbędnych formularzy.',
+  'login.cardTitle': 'Logowanie',
+  'login.cardSub': 'Zaloguj przez Google',
   'login.devTitle': 'Logowanie testowe (Dev)',
   'login.devBtn': 'Zaloguj się',
   'login.guestHint': 'Przeglądaj jako gość:',
   'login.featDraftTitle': 'Ligi Drafta',
   'login.featDraftDesc':
-    'Załóż własną ligę lub dołącz 8-znakowym kodem od znajomych i zbieraj punkty w trakcie sezonu (1 liga za darmo, bez limitu w PRO).',
-  'login.featStatsTitle': 'Porównywarka Skoczków & ESM',
+    'Załóż własną ligę lub dołącz 8-znakowym kodem od znajomych i zbieraj punkty w trakcie sezonu.',
+  'login.featStatsTitle': 'Porównywarka Skoczków',
   'login.featStatsDesc':
-    'Zestawiaj formę i serie skoków (do 2 skoczków i 10 prób za darmo, bez limitu oraz ze składami znajomych ESM w PRO).',
+    'Zestawiaj formę i serie skoków w zaawansowanej Porównywarce',
   'login.featDbTitle': 'Baza FIS & Kalendarz PŚ',
   'login.featDbDesc':
     'Kompletne wyniki treningów, kwalifikacji, konkursów, profile skoczni oraz klasyfikacje generalne FIS.',
   'login.featAiTitle': 'Prognozy AI (PRO)',
   'login.featAiDesc':
-    'Sieć neuronowa, 300 symulacji Monte Carlo, prognoza wiatru oraz wyceny Fantasy przed każdym konkursem.',
+    'Sieć neuronowa, 300 symulacji, prognoza wiatru oraz wyceny Fantasy przed każdym konkursem.',
   'login.expiredTitle': 'Wylogowano automatycznie',
   'login.expiredDesc':
     'Twoja sesja wygasła po upływie czasu ważności tokenu. Zaloguj się ponownie, aby kontynuować.',
   'login.freeSmall':
     '1 liga Drafta (tworzenie lub dołączenie), Porównywarka (max 2 skoczków / 10 skoków), Bazy i Klasyfikacje FIS.',
   'login.proSmall':
-    'Nielimitowane ligi Drafta, pełna Porównywarka + składy ESM, wyceny oraz Prognozy AI.',
+    'Nielimitowane ligi Fantasy PK / Drafta, pełna Porównywarka + składy ESM, wyceny oraz Prognozy AI.',
 
   // === DASHBOARD ===
   'dash.loading': 'Przygotowujemy Twój pulpit FantaSKI...',
