@@ -167,6 +167,8 @@ const athletesList = computed<WeekendAthlete[]>(() => summary.value?.athletes ||
 const {
   selectedAthletes,
   newPackageName,
+  editingPackageId,
+  editingPackageName,
   showPackageDrawer,
   esmStatus,
   esmSquadScope,
@@ -187,6 +189,9 @@ const {
   clearSelection,
   saveCurrentPackage,
   applyPackageToSelection,
+  startEditPackage,
+  cancelEditPackage,
+  saveEditedPackage,
   deletePackage,
   isEsmStarter,
   isEsmBench,
@@ -1057,16 +1062,39 @@ onUnmounted(() => {
           </span>
 
           <div v-if="auth.isPro.value" class="pkg-save-inline">
-            <input
-              v-model="newPackageName"
-              type="text"
-              class="pkg-name-input"
-              :placeholder="t('sessionDetail.squadNamePh')"
-              @keyup.enter="saveCurrentPackage"
-            />
-            <button type="button" class="btn-save-pkg" @click="saveCurrentPackage">
-              {{ t('sessionDetail.saveAsSquad') }}
-            </button>
+            <template v-if="editingPackageId">
+              <input
+                v-model="editingPackageName"
+                type="text"
+                class="pkg-name-input"
+                :placeholder="t('sessionDetail.squadNamePh')"
+                @keyup.enter="saveEditedPackage"
+                @keyup.escape="cancelEditPackage"
+              />
+              <button type="button" class="btn-save-pkg" @click="saveEditedPackage">
+                {{ t('sessionDetail.saveEditedSquad') }}
+              </button>
+              <button
+                type="button"
+                class="btn-ghost-sm"
+                :title="t('sessionDetail.cancelEditSquad')"
+                @click="cancelEditPackage"
+              >
+                ✕
+              </button>
+            </template>
+            <template v-else>
+              <input
+                v-model="newPackageName"
+                type="text"
+                class="pkg-name-input"
+                :placeholder="t('sessionDetail.squadNamePh')"
+                @keyup.enter="saveCurrentPackage"
+              />
+              <button type="button" class="btn-save-pkg" @click="saveCurrentPackage">
+                {{ t('sessionDetail.saveAsSquad') }}
+              </button>
+            </template>
           </div>
         </div>
 
@@ -1123,52 +1151,111 @@ onUnmounted(() => {
               class="squad-card"
               :class="{
                 leader:
+                  editingPackageId !== card.id &&
                   hasCompColumns &&
                   bestPackagePoints > 0 &&
                   calcPackagePoints(card.athletes) === bestPackagePoints,
+                editing: editingPackageId === card.id,
               }"
             >
               <div class="sq-top">
-                <div class="sq-name-wrap">
+                <template v-if="editingPackageId === card.id">
+                  <input
+                    v-model="editingPackageName"
+                    type="text"
+                    class="sq-edit-input"
+                    :placeholder="t('sessionDetail.squadNamePh')"
+                    @keyup.enter="saveEditedPackage"
+                    @keyup.escape="cancelEditPackage"
+                  />
+                </template>
+                <div v-else class="sq-name-wrap">
                   <span class="sq-badge">{{ card.badge }}</span>
                   <strong>{{ card.name }}</strong>
                 </div>
                 <span class="sq-pts">
-                  {{ calcPackagePoints(card.athletes).toFixed(1) }} {{ t('common.pts') }}
+                  {{ calcPackagePoints(editingPackageId === card.id ? selectedAthletes : card.athletes).toFixed(1) }}
+                  {{ t('common.pts') }}
                 </span>
               </div>
               <div class="sq-meta">
-                <span>{{ formatJumpersCount(card.athletes.length) }}</span>
-                <span v-if="calcPackagePrice(card.athletes) > 0">
-                  • 💰 {{ calcPackagePrice(card.athletes).toFixed(1) }}
+                <span>
+                  {{ formatJumpersCount((editingPackageId === card.id ? selectedAthletes : card.athletes).length) }}
+                </span>
+                <span v-if="calcPackagePrice(editingPackageId === card.id ? selectedAthletes : card.athletes) > 0">
+                  • 💰 {{ calcPackagePrice(editingPackageId === card.id ? selectedAthletes : card.athletes).toFixed(1) }}
                 </span>
               </div>
+              <p v-if="editingPackageId === card.id" class="sq-edit-hint">
+                {{ t('sessionDetail.editSquadHint') }}
+              </p>
               <div class="sq-athletes">
-                <span v-for="an in card.athletes" :key="an" class="sq-ath-tag">
+                <span
+                  v-for="an in (editingPackageId === card.id ? selectedAthletes : card.athletes)"
+                  :key="an"
+                  class="sq-ath-tag"
+                >
                   {{ an }}
                   <small v-if="hasCompColumns">({{ getAthletePts(an) }})</small>
                   <small v-if="getAthletePriceByName(an) != null" class="sq-price">
                     ${{ Number(getAthletePriceByName(an)).toFixed(1) }}
                   </small>
+                  <button
+                    v-if="editingPackageId === card.id"
+                    type="button"
+                    class="sq-ath-x"
+                    :title="t('sessionDetail.removeFromSquad')"
+                    @click="toggleAthlete(an)"
+                  >
+                    ×
+                  </button>
                 </span>
               </div>
               <div class="sq-actions">
-                <button
-                  type="button"
-                  class="btn-sq-apply"
-                  @click="applyPackageToSelection(card.athletes)"
-                >
-                  {{ t('sessionDetail.showInTable') }}
-                </button>
-                <button
-                  v-if="card.removable"
-                  type="button"
-                  class="btn-sq-del"
-                  :title="t('sessionDetail.delSquadTitle')"
-                  @click="deletePackage(card.id)"
-                >
-                  🗑️
-                </button>
+                <template v-if="editingPackageId === card.id">
+                  <button
+                    type="button"
+                    class="btn-sq-save"
+                    @click="saveEditedPackage"
+                  >
+                    {{ t('sessionDetail.saveEditedSquad') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-ghost-sm"
+                    :title="t('sessionDetail.cancelEditSquad')"
+                    @click="cancelEditPackage"
+                  >
+                    ✕
+                  </button>
+                </template>
+                <template v-else>
+                  <button
+                    type="button"
+                    class="btn-sq-apply"
+                    @click="applyPackageToSelection(card.athletes)"
+                  >
+                    {{ t('sessionDetail.showInTable') }}
+                  </button>
+                  <div v-if="card.removable" class="sq-corner-btns">
+                    <button
+                      type="button"
+                      class="btn-sq-edit"
+                      :title="t('sessionDetail.editSquadTitle')"
+                      @click="startEditPackage(card)"
+                    >
+                      ✏️
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-sq-del"
+                      :title="t('sessionDetail.delSquadTitle')"
+                      @click="deletePackage(card.id)"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                </template>
               </div>
             </div>
           </div>
@@ -2265,6 +2352,64 @@ onUnmounted(() => {
   border-radius: 5px;
   padding: 3px 7px;
   cursor: pointer;
+}
+.sq-corner-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.btn-sq-edit {
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-secondary);
+  border-radius: 5px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.btn-sq-edit:hover {
+  background: var(--color-surface-subtle);
+}
+.btn-sq-save {
+  background: var(--color-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 0.75em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.squad-card.editing {
+  outline: 2px solid var(--color-primary);
+}
+.sq-edit-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.82em;
+  font-weight: 600;
+}
+.sq-edit-hint {
+  margin: 0;
+  font-size: 0.72em;
+  color: var(--color-primary);
+  line-height: 1.3;
+}
+.sq-ath-x {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  margin-left: 4px;
+  padding: 0 2px;
+  font-weight: 700;
+}
+.sq-ath-x:hover {
+  color: var(--color-danger-text);
 }
 .drawer-empty {
   margin: 0;

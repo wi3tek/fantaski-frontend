@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import LiveSessionBoard from '@/components/LiveSessionBoard.vue'
+import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
@@ -25,7 +27,15 @@ export type { AthletePackage, EsmPlayer, EsmTeam, EsmFriendTeam, EsmStatusRespon
 const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
-const { t, bcp47Locale, formatSessionType, formatHillType, formatJumpersCount } = useI18n()
+const {
+  t,
+  bcp47Locale,
+  formatSessionType,
+  formatHillType,
+  formatJumpersCount,
+  formatCompetitionTitle,
+  formatTournamentLabel,
+} = useI18n()
 
 const sessionResultsStatus = computed(() => resolveResultsStatus(session.value))
 const sessionResultsStatusLabel = computed(() => {
@@ -38,10 +48,50 @@ const sessionResultsStatusLabel = computed(() => {
 const sessionLastCheckedFormatted = computed(() =>
   formatSessionTimestamp(getLastCheckedRaw(session.value), bcp47Locale.value),
 )
-const sessionId = route.params.id
+const sessionId = computed(() => String(route.params.id || ''))
 
 const session = ref<any>(null)
 const loading = ref(true)
+const koTarget = ref<TcsKoTarget | null>(null)
+
+const hasResults = computed(() => Boolean(session.value?.results_data?.results?.length))
+const isCancelled = computed(() =>
+  Boolean(session.value?.is_cancelled || session.value?.results_data?.is_cancelled),
+)
+const showEmbeddedLive = computed(() =>
+  Boolean(session.value && !hasResults.value && !isCancelled.value && auth.isAuthenticated.value),
+)
+const sessionTournamentLabel = computed(() =>
+  session.value
+    ? formatTournamentLabel(
+        session.value.tournament_tag,
+        session.value.tournament_season,
+        session.value.category_code,
+      )
+    : '',
+)
+const sessionSubtitleLabel = computed(() =>
+  session.value
+    ? formatCompetitionTitle({
+        sessionType: session.value.session_type,
+        title: session.value.title,
+        type: session.value.type,
+        hillSize: session.value.hillSize,
+        hillType: session.value.hillType,
+      }) || session.value.title || ''
+    : '',
+)
+
+const openKoModal = () => {
+  if (!session.value) return
+  koTarget.value = {
+    place: session.value.event_place || null,
+    country: session.value.event_country || null,
+    date: session.value.date ? String(session.value.date).slice(0, 10) : null,
+    season: session.value.season || null,
+    event_id: session.value.event_id || null,
+  }
+}
 
 // ========================================================
 // --- SYSTEM PAKIETÓW ZAWODNIKÓW (WSPÓŁDZIELONY) ---
@@ -50,6 +100,8 @@ const sessionResultsList = computed<any[]>(() => session.value?.results_data?.re
 const {
   selectedAthletes,
   newPackageName,
+  editingPackageId,
+  editingPackageName,
   showPackageDrawer,
   esmStatus,
   esmSquadScope,
@@ -70,6 +122,9 @@ const {
   clearSelection,
   saveCurrentPackage,
   applyPackageToSelection,
+  startEditPackage,
+  cancelEditPackage,
+  saveEditedPackage,
   deletePackage,
   isEsmStarter,
   isEsmBench,
@@ -82,8 +137,10 @@ const {
 })
 
 const fetchDetails = async () => {
+  if (!sessionId.value) return
+  loading.value = !session.value || String(session.value._id || '') !== sessionId.value
   try {
-    session.value = await api.get(`/stats/sessions/${sessionId}`)
+    session.value = await api.get(`/stats/sessions/${encodeURIComponent(sessionId.value)}`)
   } catch (e) {
     console.error('Błąd:', e)
     alert(t('sessionDetail.notFoundAlert'))
@@ -163,6 +220,13 @@ const toggleExpandedRow = (key: string) => {
   expandedSessionRow.value = expandedSessionRow.value === key ? null : key
 }
 
+watch(sessionId, (nextId, prevId) => {
+  if (nextId && nextId !== prevId) {
+    session.value = null
+    fetchDetails()
+  }
+})
+
 onMounted(() => {
   initPackages()
   fetchDetails()
@@ -182,11 +246,14 @@ onUnmounted(() => {
       <div class="header">
         <button @click="router.back()" class="btn-back">{{ t('common.back') }}</button>
         <div class="title-section">
+          <span v-if="sessionTournamentLabel" class="session-tour-eyebrow">
+            {{ sessionTournamentLabel }}
+          </span>
           <div class="place-row">
             <h2>{{ session.event_place }}</h2>
             <CountryFlag v-if="session.event_country" :code="session.event_country" size="md" :show-code="true" />
           </div>
-          <h3 class="session-sub">{{ session.title }}</h3>
+          <h3 v-if="sessionSubtitleLabel" class="session-sub">{{ sessionSubtitleLabel }}</h3>
         </div>
         <div class="badges">
           <span class="badge blue">{{ session.category_code }}</span>
@@ -206,6 +273,15 @@ onUnmounted(() => {
             {{ t('sessions.lastCheckedAt', { date: sessionLastCheckedFormatted }) }}
           </span>
           <button
+            v-if="session.is_tcs_ko"
+            type="button"
+            class="btn-ko-session"
+            :title="t('sessions.koBtnTitle')"
+            @click="openKoModal"
+          >
+            ⚔️ {{ t('sessions.koBtnLabel') }}
+          </button>
+          <button
             v-if="canRefreshSession"
             type="button"
             class="btn-refresh-session"
@@ -223,6 +299,32 @@ onUnmounted(() => {
       <p v-if="sessionRefreshNotice" class="refresh-feedback-ok">{{ sessionRefreshNotice }}</p>
       <p v-if="sessionRefreshError" class="refresh-feedback-err">{{ sessionRefreshError }}</p>
 
+      <!-- ZINTEGROWANY WIDOK LIVE DLA NADCHODZĄCEJ / TRWAJĄCEJ SESJI -->
+      <template v-if="showEmbeddedLive">
+        <div v-if="session.documents && session.documents.length > 0" class="embedded-docs-bar">
+          <span class="embedded-docs-label">📄 {{ t('sessionDetail.pdfs') }}:</span>
+          <div class="doc-links">
+            <a
+              v-for="doc in session.documents.slice(0, 4)"
+              :key="doc.url"
+              :href="doc.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="doc-link"
+            >
+              {{ doc.type }} ↗
+            </a>
+          </div>
+        </div>
+        <LiveSessionBoard
+          :session-id="String(session._id)"
+          :initial-session="session"
+          :embedded="true"
+          @session-finished="fetchDetails"
+        />
+      </template>
+
+      <template v-else>
       <!-- KARTY INFORMACYJNE O SKOCZNI I SESJI -->
       <div class="info-grid">
         <div class="info-card">
@@ -344,16 +446,39 @@ onUnmounted(() => {
           </div>
 
           <div v-if="auth.isPro.value" class="quick-save-form">
-            <input
-              type="text"
-              v-model="newPackageName"
-              :placeholder="t('sessionDetail.squadNamePh')"
-              class="save-input-compact"
-              @keyup.enter="saveCurrentPackage"
-            />
-            <button @click="saveCurrentPackage" class="btn-save-compact">
-              {{ t('sessionDetail.saveAsSquad') }}
-            </button>
+            <template v-if="editingPackageId">
+              <input
+                type="text"
+                v-model="editingPackageName"
+                :placeholder="t('sessionDetail.squadNamePh')"
+                class="save-input-compact"
+                @keyup.enter="saveEditedPackage"
+                @keyup.escape="cancelEditPackage"
+              />
+              <button @click="saveEditedPackage" class="btn-save-compact">
+                {{ t('sessionDetail.saveEditedSquad') }}
+              </button>
+              <button
+                type="button"
+                @click="cancelEditPackage"
+                class="btn-clear-micro"
+                :title="t('sessionDetail.cancelEditSquad')"
+              >
+                ✕
+              </button>
+            </template>
+            <template v-else>
+              <input
+                type="text"
+                v-model="newPackageName"
+                :placeholder="t('sessionDetail.squadNamePh')"
+                class="save-input-compact"
+                @keyup.enter="saveCurrentPackage"
+              />
+              <button @click="saveCurrentPackage" class="btn-save-compact">
+                {{ t('sessionDetail.saveAsSquad') }}
+              </button>
+            </template>
           </div>
         </div>
 
@@ -405,61 +530,115 @@ onUnmounted(() => {
               v-for="sq in allComparisonSquads"
               :key="sq.id"
               class="pkg-compact-card"
-              :class="{ 'is-leader': calcPackagePoints(sq.athletes) === bestPackagePoints && bestPackagePoints > 0 }"
+              :class="{
+                'is-leader': calcPackagePoints(sq.athletes) === bestPackagePoints && bestPackagePoints > 0,
+                'is-editing': editingPackageId === sq.id,
+              }"
             >
               <div class="card-top">
-                <div class="title-with-actions">
-                  <span class="squad-origin-tag">{{ sq.badge }}</span>
-                  <strong class="pkg-label">{{ sq.name }}</strong>
-                </div>
+                <template v-if="editingPackageId === sq.id">
+                  <input
+                    v-model="editingPackageName"
+                    type="text"
+                    class="pkg-edit-input"
+                    :placeholder="t('sessionDetail.squadNamePh')"
+                    @keyup.enter="saveEditedPackage"
+                    @keyup.escape="cancelEditPackage"
+                  />
+                  <div class="card-corner-actions">
+                    <button
+                      type="button"
+                      @click="saveEditedPackage"
+                      class="btn-apply-micro btn-save-edit-micro"
+                      :title="t('sessionDetail.saveEditedSquad')"
+                    >
+                      💾
+                    </button>
+                    <button
+                      type="button"
+                      @click="cancelEditPackage"
+                      class="btn-delete-micro"
+                      :title="t('sessionDetail.cancelEditSquad')"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </template>
+                <template v-else>
+                  <div class="title-with-actions">
+                    <span class="squad-origin-tag">{{ sq.badge }}</span>
+                    <strong class="pkg-label">{{ sq.name }}</strong>
+                  </div>
 
-                <div class="card-corner-actions">
-                  <button
-                    @click="applyPackageToSelection(sq.athletes)"
-                    class="btn-apply-micro"
-                    :title="t('sessionDetail.showInTableTitle')"
-                  >
-                    {{ t('sessionDetail.showInTable') }}
-                  </button>
-                  <button
-                    v-if="sq.removable"
-                    @click="deletePackage(sq.id)"
-                    class="btn-delete-micro"
-                    :title="t('sessionDetail.delSquadTitle')"
-                  >
-                    🗑️
-                  </button>
-                </div>
+                  <div class="card-corner-actions">
+                    <button
+                      @click="applyPackageToSelection(sq.athletes)"
+                      class="btn-apply-micro"
+                      :title="t('sessionDetail.showInTableTitle')"
+                    >
+                      {{ t('sessionDetail.showInTable') }}
+                    </button>
+                    <button
+                      v-if="sq.removable"
+                      type="button"
+                      @click="startEditPackage(sq)"
+                      class="btn-edit-micro"
+                      :title="t('sessionDetail.editSquadTitle')"
+                    >
+                      ✏️
+                    </button>
+                    <button
+                      v-if="sq.removable"
+                      @click="deletePackage(sq.id)"
+                      class="btn-delete-micro"
+                      :title="t('sessionDetail.delSquadTitle')"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                </template>
               </div>
 
               <div class="card-score-row">
                 <div class="score-cluster">
-                  <span class="pts-big">+{{ calcPackagePoints(sq.athletes) }}</span>
+                  <span class="pts-big">
+                    +{{ calcPackagePoints(editingPackageId === sq.id ? selectedAthletes : sq.athletes) }}
+                  </span>
                   <span class="pts-unit">{{ t('common.ptsWc') }}</span>
                 </div>
                 <div class="score-meta">
                   <span
-                    v-if="calcPackagePoints(sq.athletes) === bestPackagePoints && bestPackagePoints > 0"
+                    v-if="editingPackageId !== sq.id && calcPackagePoints(sq.athletes) === bestPackagePoints && bestPackagePoints > 0"
                     class="leader-badge"
                   >
                     {{ t('sessionDetail.leader') }}
                   </span>
                   <span
-                    v-else-if="bestPackagePoints > calcPackagePoints(sq.athletes)"
+                    v-else-if="editingPackageId !== sq.id && bestPackagePoints > calcPackagePoints(sq.athletes)"
                     class="delta-badge"
                   >
                     {{ calcPackagePoints(sq.athletes) - bestPackagePoints }} {{ t('common.pts') }}
                   </span>
-                  <span class="count-tag">{{ formatJumpersCount(sq.athletes.length) }}</span>
-                  <span v-if="calcPackagePrice(sq.athletes) > 0" class="price-tag">
-                    {{ t('common.cost') }}: {{ calcPackagePrice(sq.athletes).toFixed(1) }}
+                  <span class="count-tag">
+                    {{ formatJumpersCount((editingPackageId === sq.id ? selectedAthletes : sq.athletes).length) }}
+                  </span>
+                  <span
+                    v-if="calcPackagePrice(editingPackageId === sq.id ? selectedAthletes : sq.athletes) > 0"
+                    class="price-tag"
+                  >
+                    {{ t('common.cost') }}:
+                    {{ calcPackagePrice(editingPackageId === sq.id ? selectedAthletes : sq.athletes).toFixed(1) }}
                   </span>
                 </div>
               </div>
 
+              <p v-if="editingPackageId === sq.id" class="pkg-edit-hint">
+                {{ t('sessionDetail.editSquadHint') }}
+              </p>
+
               <div class="compact-athletes-list">
                 <div
-                  v-for="ath in sq.athletes"
+                  v-for="ath in (editingPackageId === sq.id ? selectedAthletes : sq.athletes)"
                   :key="ath"
                   class="ath-pill"
                 >
@@ -470,6 +649,15 @@ onUnmounted(() => {
                   <span class="ath-pill-pts" :class="{ zero: getAthletePts(ath) === 0 }">
                     +{{ getAthletePts(ath) }}
                   </span>
+                  <button
+                    v-if="editingPackageId === sq.id"
+                    type="button"
+                    class="ath-pill-remove"
+                    :title="t('sessionDetail.removeFromSquad')"
+                    @click="toggleAthlete(ath)"
+                  >
+                    ✕
+                  </button>
                 </div>
               </div>
             </div>
@@ -529,6 +717,18 @@ onUnmounted(() => {
         <p v-else-if="!session.results_data?.results?.length" class="awaiting-alert">
           {{ t('sessionDetail.awaitingBanner') }}
         </p>
+        <div
+          v-if="!hasResults && !isCancelled && !auth.isAuthenticated.value"
+          class="login-live-box"
+        >
+          <span>{{ t('sessionDetail.loginForLive') }}</span>
+          <RouterLink
+            :to="{ path: '/login', query: { redirect: route.fullPath } }"
+            class="btn-login-live"
+          >
+            {{ t('sessionDetail.loginForLiveBtn') }}
+          </RouterLink>
+        </div>
 
         <!-- CZYTELNE KARTY MOBILNE WYNIKÓW SESJI (<= 768px) -->
         <div
@@ -770,6 +970,13 @@ onUnmounted(() => {
           </table>
         </div>
       </div>
+      </template>
+
+      <TcsKoModal
+        :open="Boolean(koTarget)"
+        :target="koTarget"
+        @close="koTarget = null"
+      />
     </div>
   </div>
 </template>
@@ -831,11 +1038,81 @@ onUnmounted(() => {
   padding: 2px 7px;
   border-radius: 4px;
 }
+.session-tour-eyebrow {
+  display: inline-block;
+  font-size: 0.72em;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-primary);
+  margin-bottom: 2px;
+}
 .session-sub {
   margin: 2px 0 0 0;
   color: var(--color-text-muted);
   font-weight: 500;
   font-size: 0.95em;
+}
+.btn-ko-session {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.8em;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+.btn-ko-session:hover {
+  filter: brightness(0.95);
+}
+.embedded-docs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+.embedded-docs-label {
+  font-size: 0.78em;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.login-live-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.86em;
+}
+.btn-login-live {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.84em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+:global([data-theme="dark"]) .btn-login-live {
+  color: var(--color-bg);
 }
 
 .badges {
@@ -1329,6 +1606,43 @@ onUnmounted(() => {
 }
 .btn-delete-micro:hover {
   opacity: 1;
+}
+.btn-edit-micro {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.82em;
+  opacity: 0.75;
+}
+.btn-edit-micro:hover {
+  opacity: 1;
+}
+.btn-save-edit-micro {
+  background: #2563eb;
+  color: #ffffff;
+}
+.btn-save-edit-micro:hover {
+  background: #1d4ed8;
+}
+.pkg-compact-card.is-editing {
+  border: 1px solid #3b82f6;
+}
+.pkg-edit-input {
+  flex: 1;
+  min-width: 0;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 0.82em;
+  font-weight: 600;
+}
+.pkg-edit-hint {
+  margin: 4px 0 2px;
+  font-size: 0.72em;
+  color: #93c5fd;
+  line-height: 1.3;
 }
 
 .card-score-row {

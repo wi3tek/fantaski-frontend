@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api, clearApiCache } from '@/api/client'
 import { useAuth } from '@/stores/auth'
@@ -196,7 +196,6 @@ const isBackgroundRefreshing = ref(false)
 const loadError = ref('')
 const isLoadingHistory = ref(false)
 let currentDataVersion: string | null = null
-let lastSilentSource: string | null = null
 let activeLoadId = 0
 let isMountedView = true
 
@@ -209,11 +208,9 @@ const weekendSummary = ref<WeekendSummaryPayload | null>(null)
 const weekendRows = computed<WeekendAthleteRow[]>(() => weekendSummary.value?.athletes || [])
 
 const {
-  savedPackages,
   esmStatus,
   isSyncingEsmInline,
   esmActionMessage,
-  loadPackagesFromStorage,
   fetchEsmStatus,
   syncEsmInline,
   cleanupPackages,
@@ -222,8 +219,6 @@ const {
   getPointsFromRow: (row: any) => Number(row?.weekend_wc_points) || 0,
   maxSelected: 8,
 })
-
-const selectedSquadSource = ref<string>('esm') // 'esm' or savedPackage.id
 const catalogList = ref<AthleteCatalogItem[]>([])
 const catalogByFis = ref<Record<string, AthleteCatalogItem>>({})
 const catalogByName = ref<Record<string, AthleteCatalogItem>>({})
@@ -334,35 +329,16 @@ const toggleModule = (key: string) => {
   openModules.value[key] = !openModules.value[key]
 }
 
-// Available saved custom squads (regardless of account tier, strictly no forbidden labels)
-const customSquads = computed(() =>
-  savedPackages.value.filter((p) => !String(p.id).startsWith('esm_') && Array.isArray(p.athletes) && p.athletes.length > 0),
-)
-
+// Widok „Mój skład” prezentuje wyłącznie oficjalny skład ESM (zapisane pakiety są w porównywarkach sesji/weekendu)
 const hasEsmMyTeam = computed(() => Boolean(esmStatus.value?.my_team))
 
-const isViewingEsm = computed(() => {
-  if (selectedSquadSource.value === 'esm' && hasEsmMyTeam.value) return true
-  return false
-})
+const isViewingEsm = computed(() => hasEsmMyTeam.value)
 
-const activeSavedSquad = computed(() => {
-  if (isViewingEsm.value) return null
-  if (selectedSquadSource.value !== 'esm') {
-    const found = customSquads.value.find((p) => p.id === selectedSquadSource.value)
-    if (found) return found
-  }
-  return customSquads.value[0] || null
-})
-
-const hasAnySquad = computed(() => hasEsmMyTeam.value || customSquads.value.length > 0)
+const hasAnySquad = computed(() => hasEsmMyTeam.value)
 
 const activeSquadTitle = computed(() => {
   if (isViewingEsm.value) {
     return esmStatus.value?.my_team?.team_name || t('mySquad.defaultTeamName')
-  }
-  if (activeSavedSquad.value) {
-    return activeSavedSquad.value.name
   }
   return t('mySquad.defaultTeamName')
 })
@@ -745,11 +721,6 @@ const resolvedStarters = computed<ResolvedSquadPlayer[]>(() => {
       }),
     )
   }
-  if (activeSavedSquad.value) {
-    return activeSavedSquad.value.athletes.slice(0, 4).map((name, idx) =>
-      buildResolvedPlayer(idx, true, { name }),
-    )
-  }
   return []
 })
 
@@ -769,11 +740,6 @@ const resolvedBench = computed<ResolvedSquadPlayer[]>(() => {
         price: p.price,
         isCaptain: p.is_captain,
       }),
-    )
-  }
-  if (activeSavedSquad.value) {
-    return activeSavedSquad.value.athletes.slice(4, 8).map((name, idx) =>
-      buildResolvedPlayer(idx + 4, false, { name }),
     )
   }
   return []
@@ -1294,10 +1260,6 @@ const fetchMissingSquadAthletes = async () => {
         namesToLookup.push(p.fis_name || p.esm_fullname || '')
       }
     }
-  } else if (activeSavedSquad.value) {
-    for (const nm of activeSavedSquad.value.athletes) {
-      if (!lookupCatalogAthlete(null, [nm])) namesToLookup.push(nm)
-    }
   }
   const uniqueNames = Array.from(new Set(namesToLookup.filter(Boolean))).slice(0, 8)
   if (uniqueNames.length === 0) return
@@ -1422,12 +1384,6 @@ const fetchSquadHistory = async (forceBypass = false) => {
   }
 }
 
-const setSquadSourceSilently = (val: string) => {
-  if (selectedSquadSource.value === val) return
-  lastSilentSource = val
-  selectedSquadSource.value = val
-}
-
 const applySnapshotToState = (snap: SquadCacheSnapshot) => {
   if (snap.esmStatus) {
     esmStatus.value = snap.esmStatus
@@ -1440,14 +1396,11 @@ const applySnapshotToState = (snap: SquadCacheSnapshot) => {
   historyPoints.value = snap.historyPoints
   athleteHillStats.value = snap.athleteHillStats
   currentDataVersion = snap.dataVersion ?? null
-  if (snap.squadSource) {
-    setSquadSourceSilently(snap.squadSource)
-  }
 }
 
 const persistCurrentSnapshot = (userId: string | null | undefined, dataVersion: string | null) => {
   if (!userId || !isMountedView) return
-  writeSquadCache(userId, selectedSquadSource.value, {
+  writeSquadCache(userId, 'esm', {
     dataVersion,
     esmStatus: esmStatus.value,
     catalogList: catalogList.value,
@@ -1516,10 +1469,9 @@ const loadAllData = async (options?: {
   const userId = auth.user.value?.id || ''
 
   loadError.value = ''
-  loadPackagesFromStorage()
 
-  // 1. Natychmiastowy odczyt z cache (bez pełnego SkiLoader)
-  const cached = !forceBypass && userId ? readSquadCache(userId) : null
+  // 1. Natychmiastowy odczyt z cache wyłącznie dla składu ESM (bez pełnego SkiLoader)
+  const cached = !forceBypass && userId ? readSquadCache(userId, 'esm') : null
   if (cached) {
     applySnapshotToState(cached)
     isLoading.value = false
@@ -1566,14 +1518,6 @@ const loadAllData = async (options?: {
     ])
 
     if (!isMountedView || runId !== activeLoadId) return
-
-    if (hasEsmMyTeam.value) {
-      if (!cached || selectedSquadSource.value === 'esm' || !customSquads.value.some((s) => s.id === selectedSquadSource.value)) {
-        setSquadSourceSilently('esm')
-      }
-    } else if (customSquads.value.length > 0 && !customSquads.value.some((s) => s.id === selectedSquadSource.value)) {
-      setSquadSourceSilently(customSquads.value[0]!.id)
-    }
 
     if (dashRes.status === 'fulfilled' && dashRes.value?.next_competition) {
       nextComp.value = dashRes.value.next_competition
@@ -1648,33 +1592,8 @@ const handleSyncEsm = async () => {
   clearApiCache('/esm/')
   clearApiCache('/athletes/')
   await syncEsmInline()
-  if (hasEsmMyTeam.value) {
-    setSquadSourceSilently('esm')
-  }
   await loadAllData({ forceBypass: true, keepVisible: true, skipEsmFetch: true })
 }
-
-watch(selectedSquadSource, async (newVal) => {
-  if (newVal === lastSilentSource) {
-    lastSilentSource = null
-    return
-  }
-  selectedSellKey.value = ''
-  clearSquadCache()
-  if (!isLoading.value) {
-    isBackgroundRefreshing.value = true
-    try {
-      await fetchMissingSquadAthletes()
-      await Promise.allSettled([
-        fetchSquadHistory(false),
-        fetchHillStatsForSquad(false),
-      ])
-      persistCurrentSnapshot(auth.user.value?.id, currentDataVersion)
-    } finally {
-      isBackgroundRefreshing.value = false
-    }
-  }
-})
 
 const setPngFeedback = (msg: string) => {
   pngExportMsg.value = msg
@@ -2189,32 +2108,7 @@ onUnmounted(() => {
         <span>{{ loadError }}</span>
       </div>
 
-      <!-- NOT CONNECTED TO ESM BANNER (shown above squad view when user previews a saved squad) -->
-      <div v-if="!hasEsmMyTeam && hasAnySquad" class="connect-esm-banner">
-        <div class="connect-banner-copy">
-          <div class="connect-banner-title">
-            <AppIcon name="users" :size="18" />
-            <span>{{ t('mySquad.connectBannerTitle') }}</span>
-          </div>
-          <p>{{ t('mySquad.connectBannerDesc') }}</p>
-        </div>
-        <div class="connect-banner-actions">
-          <RouterLink to="/profile" class="btn-connect-primary">
-            <AppIcon name="external-link" :size="15" />
-            <span>{{ t('mySquad.connectEsmBtn') }}</span>
-          </RouterLink>
-          <div v-if="customSquads.length > 0" class="squad-switcher-inline">
-            <label for="squad-select-banner">{{ t('mySquad.squadSelectorLabel') }}:</label>
-            <select id="squad-select-banner" v-model="selectedSquadSource" class="squad-select">
-              <option v-for="sq in customSquads" :key="sq.id" :value="sq.id">
-                {{ sq.name }} ({{ sq.athletes.length }})
-              </option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- EMPTY STATE: NEITHER ESM NOR SAVED SQUAD -->
+      <!-- EMPTY STATE: NO ESM SQUAD CONNECTED -->
       <div v-if="!hasAnySquad" class="empty-squad-card">
         <div class="empty-icon-wrap" aria-hidden="true">
           <AppIcon name="users" :size="28" />
@@ -2247,7 +2141,7 @@ onUnmounted(() => {
                 {{ isLiveSessionActive ? t('mySquad.eyebrowLive') : t('mySquad.eyebrow') }}
               </span>
               <span class="hero-source-pill">
-                {{ isViewingEsm ? t('mySquad.esmBadge') : t('mySquad.savedSquadBadge') }}
+                {{ t('mySquad.esmBadge') }}
               </span>
               <span v-if="isLiveSessionActive" class="hero-live-pill">
                 <span class="live-dot" aria-hidden="true"></span>
@@ -2260,20 +2154,6 @@ onUnmounted(() => {
             </div>
 
             <div class="hero-top-controls">
-              <select
-                v-if="(hasEsmMyTeam && customSquads.length > 0) || (!hasEsmMyTeam && customSquads.length > 1)"
-                v-model="selectedSquadSource"
-                class="hero-squad-select"
-                :aria-label="t('mySquad.squadSelectorLabel')"
-              >
-                <option v-if="hasEsmMyTeam" value="esm">
-                  {{ esmStatus?.my_team?.team_name || t('mySquad.defaultTeamName') }} (ESM)
-                </option>
-                <option v-for="sq in customSquads" :key="sq.id" :value="sq.id">
-                  {{ sq.name }}
-                </option>
-              </select>
-
               <button
                 v-if="hasEsmMyTeam"
                 type="button"
@@ -3282,86 +3162,6 @@ onUnmounted(() => {
   border: 1px solid var(--color-warning-border);
 }
 
-/* --- CONNECT BANNER (no ESM linked) --- */
-.connect-esm-banner {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-primary);
-  border-radius: 14px;
-  padding: 14px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  box-shadow: var(--shadow-sm);
-}
-
-.connect-banner-copy {
-  flex: 1 1 320px;
-  min-width: 0;
-}
-
-.connect-banner-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  color: var(--color-text);
-  margin-bottom: 4px;
-}
-
-.connect-banner-title :deep(.app-icon) {
-  color: var(--color-primary);
-}
-
-.connect-banner-copy p {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--color-text-secondary);
-  line-height: 1.45;
-}
-
-.connect-banner-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.btn-connect-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--color-primary);
-  color: #ffffff;
-  padding: 8px 14px;
-  border-radius: 9px;
-  font-size: 0.84rem;
-  font-weight: 700;
-  transition: background-color 0.16s ease;
-}
-
-.btn-connect-primary:hover {
-  background: var(--color-primary-hover);
-}
-
-.squad-switcher-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.squad-select {
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-
 /* --- EMPTY STATE --- */
 .empty-squad-card {
   background: var(--color-surface);
@@ -3517,24 +3317,6 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   flex-wrap: nowrap;
-}
-.squad-hero .hero-squad-select {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f8fafc;
-  border: 1px solid var(--color-hero-border);
-  border-radius: 8px;
-  padding: 5px 8px;
-  font-size: 0.74rem;
-  font-weight: 600;
-  max-width: 190px;
-  min-width: 0;
-  text-overflow: ellipsis;
-  box-sizing: border-box;
-}
-
-.squad-hero .hero-squad-select option {
-  background: #0f172a;
-  color: #f8fafc;
 }
 
 .squad-hero .hero-sync-btn {
@@ -5362,15 +5144,8 @@ onUnmounted(() => {
     border-radius: 12px;
   }
   .hero-top-controls {
-    width: 100%;
+    width: auto;
     gap: 6px;
-  }
-  .squad-hero .hero-squad-select {
-    flex: 1 1 0;
-    max-width: none;
-    min-width: 0;
-    font-size: 0.72rem;
-    padding: 5px 6px;
   }
   .squad-hero .hero-sync-btn {
     font-size: 0.7rem;

@@ -86,6 +86,8 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
 
   const selectedAthletes = ref<string[]>([])
   const newPackageName = ref('')
+  const editingPackageId = ref<string | null>(null)
+  const editingPackageName = ref('')
   const savedPackages = ref<AthletePackage[]>([])
   const showPackageDrawer = ref(false)
   const pricesMap = ref<Record<string, number>>({})
@@ -263,9 +265,48 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     selectedAthletes.value = [...athletes.slice(0, maxSelected)]
   }
 
+  const startEditPackage = (pkg: { id: string; name: string; athletes: string[] }) => {
+    if (!auth.isPro.value) return
+    editingPackageId.value = pkg.id
+    editingPackageName.value = pkg.name
+    selectedAthletes.value = [...pkg.athletes.slice(0, maxSelected)]
+    showPackageDrawer.value = true
+  }
+
+  const cancelEditPackage = () => {
+    editingPackageId.value = null
+    editingPackageName.value = ''
+  }
+
+  const saveEditedPackage = () => {
+    if (!auth.isPro.value || !editingPackageId.value) return
+    if (selectedAthletes.value.length === 0) {
+      showToast(t('sessionDetail.selectOneAlert'), 'info')
+      return
+    }
+    const idx = savedPackages.value.findIndex((p) => p.id === editingPackageId.value)
+    if (idx !== -1) {
+      const current = savedPackages.value[idx]!
+      savedPackages.value[idx] = {
+        ...current,
+        name: editingPackageName.value.trim() || current.name,
+        athletes: [...selectedAthletes.value],
+      }
+      savePackagesToStorage()
+      showToast(t('sessionDetail.pkgUpdatedToast'), 'success')
+    }
+    editingPackageId.value = null
+    editingPackageName.value = ''
+    showPackageDrawer.value = true
+  }
+
   const deletePackage = (id: string) => {
     if (!auth.isPro.value) return
     savedPackages.value = savedPackages.value.filter((p) => p.id !== id)
+    if (editingPackageId.value === id) {
+      editingPackageId.value = null
+      editingPackageName.value = ''
+    }
     savePackagesToStorage()
   }
 
@@ -465,6 +506,8 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     // state
     selectedAthletes,
     newPackageName,
+    editingPackageId,
+    editingPackageName,
     savedPackages,
     showPackageDrawer,
     pricesMap,
@@ -494,6 +537,9 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     clearSelection,
     saveCurrentPackage,
     applyPackageToSelection,
+    startEditPackage,
+    cancelEditPackage,
+    saveEditedPackage,
     deletePackage,
     isEsmStarter,
     isEsmBench,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { API_BASE_URL } from '@/api/client'
 import { useFantasyPkConfig } from '@/composables/useFantasyPkConfig'
 import { useI18n } from '@/i18n'
@@ -36,9 +36,72 @@ interface ReplayPricesResponse {
   seasons_results?: Record<string, Record<string, ReplayTierSummary>>
 }
 
+interface ReplayStatusResponse {
+  is_running: boolean
+  status: 'idle' | 'running' | 'completed' | 'failed'
+  owner?: string | null
+  seasons?: string[]
+  tiers?: string[]
+  stage_index?: number
+  total_stages?: number
+  current_season?: string | null
+  current_tier?: string | null
+  current_comp?: number
+  total_comps?: number
+  percent?: number
+  message?: string
+  result?: ReplayPricesResponse | null
+  error?: string | null
+}
+
 const isReplayingPrices = ref(false)
 const replayError = ref('')
 const replayResult = ref<ReplayPricesResponse | null>(null)
+const replayStatus = ref<ReplayStatusResponse | null>(null)
+let replayPollTimer: ReturnType<typeof setInterval> | null = null
+
+const stopReplayPolling = () => {
+  if (replayPollTimer) {
+    clearInterval(replayPollTimer)
+    replayPollTimer = null
+  }
+}
+
+const applyReplayStatus = (data: ReplayStatusResponse | null) => {
+  replayStatus.value = data
+  isReplayingPrices.value = Boolean(data?.is_running)
+  if (!data?.is_running) {
+    stopReplayPolling()
+    if (data?.status === 'completed' && data.result) {
+      replayResult.value = data.result
+    } else if (data?.status === 'failed' && data.error) {
+      replayError.value = data.error
+    }
+  }
+}
+
+const loadReplayStatus = async () => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/fantasy-pk/admin/replay-prices/status`, {
+      headers: getAdminHeaders(),
+    })
+    if (!res.ok) return
+    const data: ReplayStatusResponse = await res.json()
+    applyReplayStatus(data)
+    if (data.is_running && !replayPollTimer) {
+      startReplayPolling()
+    }
+  } catch {
+    // quiet status polling fallback
+  }
+}
+
+const startReplayPolling = () => {
+  stopReplayPolling()
+  replayPollTimer = setInterval(() => {
+    loadReplayStatus()
+  }, 1200)
+}
 
 const runReplay2027Prices = async () => {
   if (isReplayingPrices.value) return
@@ -52,17 +115,27 @@ const runReplay2027Prices = async () => {
       body: JSON.stringify({
         seasons: ['2026', '2027'],
         tiers: ['COC', 'WC', 'FC'],
+        background: true,
       }),
     })
+    if (res.status === 409) {
+      await loadReplayStatus()
+      startReplayPolling()
+      return
+    }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
       replayError.value = err?.detail || `HTTP ${res.status}`
+      isReplayingPrices.value = false
       return
     }
-    replayResult.value = await res.json()
+    const data: ReplayStatusResponse = await res.json()
+    applyReplayStatus(data)
+    if (data.is_running) {
+      startReplayPolling()
+    }
   } catch (e: any) {
     replayError.value = e?.message || t('admin.fantasyReplayError')
-  } finally {
     isReplayingPrices.value = false
   }
 }
@@ -160,6 +233,11 @@ const saveFantasyPkSettings = async () => {
 
 onMounted(() => {
   loadFantasyPkSettings()
+  loadReplayStatus()
+})
+
+onUnmounted(() => {
+  stopReplayPolling()
 })
 </script>
 
@@ -302,17 +380,15 @@ onMounted(() => {
     </div>
 
     <div class="admin-card pk-replay-card">
-      <div class="admin-card-header">
-        <h3>🔄 {{ t('admin.fantasyReplayTitle') }}</h3>
-        <p class="subtitle">{{ t('admin.fantasyReplaySub') }}</p>
-      </div>
-
-      <div class="pk-replay-body">
-        <div class="pk-replay-note">
-          {{ t('admin.fantasyReplaySafetyNote') }}
+      <div class="pk-replay-head">
+        <div>
+          <h3>🔄 {{ t('admin.fantasyReplayTitle') }}</h3>
+          <p class="subtitle">{{ t('admin.fantasyReplaySub') }}</p>
         </div>
-
-        <div class="pk-replay-actions">
+        <div class="pk-replay-head-actions">
+          <span v-if="isReplayingPrices" class="pk-lock-badge">
+            🔒 {{ t('admin.fantasyReplayLocked') }}
+          </span>
           <button
             type="button"
             class="btn-primary"
@@ -322,66 +398,68 @@ onMounted(() => {
             {{ isReplayingPrices ? t('admin.fantasyReplayRunning') : t('admin.fantasyReplayBtn') }}
           </button>
         </div>
+      </div>
 
-        <div v-if="replayError" class="pk-admin-alert err">
-          ⚠️ {{ replayError }}
+      <div v-if="isReplayingPrices && replayStatus" class="pk-replay-progress">
+        <div class="pk-replay-progress-meta tabular-nums">
+          <span>{{ replayStatus.message || t('admin.fantasyReplayRunning') }}</span>
+          <strong>{{ replayStatus.percent ?? 0 }}%</strong>
         </div>
+        <div class="pk-progress-track" role="progressbar" :aria-valuenow="replayStatus.percent ?? 0" aria-valuemin="0" aria-valuemax="100">
+          <div class="pk-progress-fill" :style="{ width: `${Math.max(4, Math.min(100, replayStatus.percent ?? 0))}%` }"></div>
+        </div>
+      </div>
 
-        <div v-if="replayResult" class="pk-admin-alert ok pk-replay-summary">
-          <div class="pk-replay-summary-head">
-            ✓ {{
-              t('admin.fantasyReplaySuccess', {
-                season: replayResult.seasons?.join(' → ') || replayResult.season,
-              })
-            }}
-          </div>
-          <template v-if="replayResult.seasons_results">
-            <div
-              v-for="(seasonTiers, seasonKey) in replayResult.seasons_results"
-              :key="seasonKey"
-              class="pk-replay-season-block"
-            >
-              <strong class="pk-replay-season-label">{{ seasonKey }}</strong>
-              <div class="pk-replay-tiers-grid">
-                <div
-                  v-for="(tierInfo, tierKey) in seasonTiers"
-                  :key="`${seasonKey}_${tierKey}`"
-                  class="pk-replay-tier-box"
-                >
-                  <strong>{{ tierKey }}</strong>
-                  <span class="tabular-nums">
-                    {{
-                      t('admin.fantasyReplayTierLine', {
-                        seedDate: tierInfo.seed_date,
-                        comps: tierInfo.competitions_replayed,
-                        athletes: tierInfo.athletes_count,
-                        points: tierInfo.history_points_written,
-                      })
-                    }}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </template>
-          <div v-else class="pk-replay-tiers-grid">
-            <div
-              v-for="(tierInfo, tierKey) in replayResult.tiers"
-              :key="tierKey"
-              class="pk-replay-tier-box"
-            >
-              <strong>{{ tierKey }}</strong>
-              <span class="tabular-nums">
+      <div v-if="replayError" class="pk-admin-alert err">
+        ⚠️ {{ replayError }}
+      </div>
+
+      <div v-if="replayResult && !isReplayingPrices" class="pk-admin-alert ok pk-replay-summary">
+        <div class="pk-replay-summary-head">
+          ✓ {{
+            t('admin.fantasyReplaySuccess', {
+              season: replayResult.seasons?.join(' → ') || replayResult.season,
+            })
+          }}
+        </div>
+        <div v-if="replayResult.seasons_results" class="pk-replay-compact-list">
+          <div
+            v-for="(seasonTiers, seasonKey) in replayResult.seasons_results"
+            :key="seasonKey"
+            class="pk-replay-compact-row"
+          >
+            <strong class="pk-replay-season-label">{{ seasonKey }}</strong>
+            <div class="pk-replay-tier-chips">
+              <span
+                v-for="(tierInfo, tierKey) in seasonTiers"
+                :key="`${seasonKey}_${tierKey}`"
+                class="pk-replay-tier-chip tabular-nums"
+              >
+                <strong>{{ tierKey }}:</strong>
                 {{
-                  t('admin.fantasyReplayTierLine', {
-                    seedDate: tierInfo.seed_date,
+                  t('admin.fantasyReplayTierShort', {
                     comps: tierInfo.competitions_replayed,
                     athletes: tierInfo.athletes_count,
-                    points: tierInfo.history_points_written,
                   })
                 }}
               </span>
             </div>
           </div>
+        </div>
+        <div v-else class="pk-replay-tier-chips">
+          <span
+            v-for="(tierInfo, tierKey) in replayResult.tiers"
+            :key="tierKey"
+            class="pk-replay-tier-chip tabular-nums"
+          >
+            <strong>{{ tierKey }}:</strong>
+            {{
+              t('admin.fantasyReplayTierShort', {
+                comps: tierInfo.competitions_replayed,
+                athletes: tierInfo.athletes_count,
+              })
+            }}
+          </span>
         </div>
       </div>
     </div>
@@ -565,70 +643,129 @@ onMounted(() => {
 
 .pk-replay-card {
   margin-top: 16px;
-}
-
-.pk-replay-body {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.pk-replay-note {
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-info-border);
-  background: var(--color-info-soft);
-  color: var(--color-info-text);
-  font-size: 0.82rem;
-  font-weight: 600;
-  line-height: 1.4;
+.pk-replay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
-.pk-replay-actions {
+.pk-replay-head h3 {
+  margin: 0 0 3px;
+  font-size: 1rem;
+}
+
+.pk-replay-head .subtitle {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.pk-replay-head-actions {
   display: flex;
-  justify-content: flex-start;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pk-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pk-replay-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.pk-replay-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.pk-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.pk-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-primary);
+  transition: width 0.25s ease;
 }
 
 .pk-replay-summary {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .pk-replay-summary-head {
   font-weight: 700;
 }
 
-.pk-replay-season-block {
+.pk-replay-compact-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
+.pk-replay-compact-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .pk-replay-season-label {
-  font-size: 0.8rem;
+  min-width: 42px;
+  font-size: 0.82rem;
   font-weight: 800;
   color: var(--color-text);
 }
 
-.pk-replay-tiers-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+.pk-replay-tier-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.pk-replay-tier-box {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 8px 10px;
+.pk-replay-tier-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   color: var(--color-text);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
 }
 
 @media (max-width: 768px) {

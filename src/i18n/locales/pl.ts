@@ -180,9 +180,9 @@ export const pl = {
   'mySquad.connectBannerDesc':
     'Po połączeniu konta ESM zobaczysz tutaj swoją podstawową czwórkę, ławkę, punkty z weekendu oraz porównanie ze znajomymi. Możesz też podejrzeć dowolny własny zapisany skład.',
   'mySquad.connectEsmBtn': 'Połącz w profilu',
-  'mySquad.emptySavedTitle': 'Brak zapisanego składu do podglądu',
+  'mySquad.emptySavedTitle': 'Brak podłączonego składu ESM',
   'mySquad.emptySavedDesc':
-    'Połącz konto ESM w profilu albo zapisz własną ósemkę skoczków w widoku sesji, weekendu lub porównywarki.',
+    'Połącz konto ESM w profilu i zsynchronizuj swoją drużynę, aby śledzić skład, formę skoczków oraz punkty na żywo.',
   'mySquad.goToSessions': 'Przejdź do wyników',
   'mySquad.goToStats': 'Otwórz porównywarkę',
   'mySquad.kpiSquadValue': 'Wartość składu',
@@ -817,9 +817,17 @@ export const pl = {
   'sessionDetail.refreshSessionErr': 'Nie udało się odświeżyć sesji z FIS.',
   'sessionDetail.awaitingBanner':
     '⏳ Oczekujemy na wyniki tej sesji. Po zakończeniu lub publikacji wyników kliknij „Odśwież sesję”.',
+  'sessionDetail.loginForLive':
+    'Zaloguj się, aby śledzić wyniki tej sesji na żywo (LIVE) oraz odliczanie do startu.',
+  'sessionDetail.loginForLiveBtn': 'Zaloguj się, aby śledzić LIVE',
   'sessionDetail.showInTable': 'Pokaż w tabeli',
   'sessionDetail.showInTableTitle': 'Zaznacz tych skoczków w tabeli poniżej',
   'sessionDetail.delSquadTitle': 'Usuń zapisany skład',
+  'sessionDetail.editSquadTitle': 'Edytuj nazwę i skład pakietu',
+  'sessionDetail.saveEditedSquad': '💾 Zapisz zmiany',
+  'sessionDetail.cancelEditSquad': 'Anuluj edycję',
+  'sessionDetail.editSquadHint': 'Klikaj zawodników w tabeli poniżej, aby zmienić skład (max 8).',
+  'sessionDetail.pkgUpdatedToast': 'Zaktualizowano zapisany pakiet.',
   'sessionDetail.headingCompetition': 'Oficjalne Wyniki Konkursu',
   'sessionDetail.headingTraining': 'Wyniki Treningu',
   'sessionDetail.headingQuali': 'Wyniki Kwalifikacji',
@@ -1265,17 +1273,19 @@ export const pl = {
   'admin.fantasyCountryLimit3': '3 skoczków / kraj',
   'admin.fantasyBonusesHeading': 'Limity bonusów na sezon (liczba użyć)',
   'admin.fantasySaveBtn': 'Zapisz opcje fantasy',
-  'admin.fantasyReplayTitle': 'Silnik cen FantaSKI — Replay sezonów 2026 i 2027',
+  'admin.fantasyReplayTitle': 'Silnik cen FantaSKI (2026–2027)',
   'admin.fantasyReplaySub':
-    'Odtwarza wyceny otwarcia oraz wszystkie rozegrane konkursy indywidualne 2026 i 2027 (WC, COC, FC) chronologicznie.',
+    'Przelicza ceny WC, COC i FC chronologicznie bez naruszania klubów PK i snapshotów ESM.',
   'admin.fantasyReplaySafetyNote':
     'Bezpieczna operacja: nie zmienia zapisanych składów i punktów w klubach (pk_clubs, pk_gameweeks, pk_score_ledger) ani oficjalnych snapshotów ESM (esm_price_snapshots).',
-  'admin.fantasyReplayBtn': 'Odtwórz historię i ceny 2026–2027 (WC/COC/FC)',
-  'admin.fantasyReplayRunning': 'Odtwarzanie cen 2026–2027...',
+  'admin.fantasyReplayBtn': 'Przelicz ceny (WC/COC/FC)',
+  'admin.fantasyReplayRunning': 'Przeliczanie cen...',
+  'admin.fantasyReplayLocked': 'Blokada bazy aktywna',
   'admin.fantasyReplayError': 'Nie udało się odtworzyć historii i cen 2026–2027.',
-  'admin.fantasyReplaySuccess': 'Odtworzono historię i ceny dla sezonu {season}:',
+  'admin.fantasyReplaySuccess': 'Przeliczono sezony {season}:',
   'admin.fantasyReplayTierLine':
     'Start: {seedDate} · Konkursy: {comps} · Skoczkowie: {athletes} · Punkty historii: {points}',
+  'admin.fantasyReplayTierShort': '{comps} kon. · {athletes} sk.',
   'admin.scraperTitle': 'Pobierz Wyniki Konkursów z FIS',
   'admin.scraperSub':
     'Pobieranie oficjalnych wyników konkursowych oraz kwalifikacji do bazy danych.',
