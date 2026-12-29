@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
@@ -67,6 +68,7 @@ interface SessionLight {
   last_checked?: string | null
   results_verified_at?: string | null
   results_first_seen_at?: string | null
+  has_ko?: boolean
 }
 
 interface Country {
@@ -198,6 +200,54 @@ const sessionListMode = ref<'grouped' | 'flat'>('grouped')
 const expandedWeekendKeys = ref<Record<string, boolean>>({})
 const refreshingWeekendKey = ref<string | null>(null)
 const weekendFeedback = ref<{ type: 'ok' | 'err'; text: string } | null>(null)
+const koModalOpen = ref(false)
+const koModalTarget = ref<TcsKoTarget | null>(null)
+
+const TCS_VENUES = new Set([
+  'oberstdorf',
+  'garmisch-partenkirchen',
+  'garmisch partenkirchen',
+  'innsbruck',
+  'bischofshofen',
+])
+
+const isKoSession = (s: SessionLight): boolean => {
+  if (typeof s.has_ko === 'boolean') return s.has_ko
+  if (String(s.session_type || '').trim().toUpperCase() !== 'COMPETITION') return false
+  if (String(s.category_code || '').trim().toUpperCase() !== 'WC') return false
+  const compType = String(s.type || '').trim().toUpperCase()
+  const titleLow = String(s.title || '').trim().toLowerCase()
+  if (['TEAM', 'MIXED', 'MIXED_TEAM', 'SUPER_TEAM'].includes(compType)) return false
+  if (/team|mixed|duet|drużyn/.test(titleLow)) return false
+  const placeNorm = String(s.event_place || '').trim().toLowerCase()
+  if (!TCS_VENUES.has(placeNorm)) return false
+  const dateIso = String(s.date || '').trim().slice(0, 10)
+  if (dateIso.length !== 10) return false
+  let seasonYr = Number(s.season)
+  if (!Number.isFinite(seasonYr) || seasonYr <= 0) {
+    const parts = dateIso.split('-')
+    const y = Number(parts[0])
+    const m = Number(parts[1])
+    if (!Number.isFinite(y) || !Number.isFinite(m) || y <= 0 || m <= 0) return false
+    seasonYr = m >= 7 ? y + 1 : y
+  }
+  return dateIso >= `${seasonYr - 1}-12-27` && dateIso <= `${seasonYr}-01-08`
+}
+
+const openTcsKoModal = (s: SessionLight) => {
+  koModalTarget.value = {
+    place: s.event_place,
+    country: s.event_country,
+    date: s.date,
+    season: s.season,
+    event_id: s.event_id,
+  }
+  koModalOpen.value = true
+}
+
+const closeTcsKoModal = () => {
+  koModalOpen.value = false
+}
 
 const stripArrow = (label: string): string => label.replace(/\s*↗+$/g, '').trim()
 
@@ -677,6 +727,16 @@ onMounted(() => {
                       >
                         {{ resultsStatusLabel(resolveResultsStatus(s)) }}
                       </span>
+                      <button
+                        v-if="isKoSession(s)"
+                        type="button"
+                        class="sess-ko-btn"
+                        :title="t('sessions.koBtnTitle')"
+                        @click.stop="openTcsKoModal(s)"
+                      >
+                        <AppIcon name="swords" :size="13" />
+                        <span>{{ t('sessions.koBtnLabel') }}</span>
+                      </button>
                     </div>
                     <RouterLink :to="`/sessions/${s._id}`" class="row-action-link wg-details-btn">
                       <span>{{ stripArrow(t('common.details')) }}</span>
@@ -751,6 +811,16 @@ onMounted(() => {
                       >
                         {{ resultsStatusLabel(resolveResultsStatus(s)) }}
                       </span>
+                      <button
+                        v-if="isKoSession(s)"
+                        type="button"
+                        class="sess-ko-btn"
+                        :title="t('sessions.koBtnTitle')"
+                        @click.stop="openTcsKoModal(s)"
+                      >
+                        <AppIcon name="swords" :size="13" />
+                        <span>{{ t('sessions.koBtnLabel') }}</span>
+                      </button>
                     </div>
                   </td>
                   <td style="text-align: right">
@@ -804,13 +874,25 @@ onMounted(() => {
                 }}
               </small>
               <div class="smc-bottom-row">
-                <span
-                  class="sess-status-text"
-                  :class="resultsStatusClass(resolveResultsStatus(s))"
-                  :title="resultsStatusTooltip(s) || undefined"
-                >
-                  {{ resultsStatusLabel(resolveResultsStatus(s)) }}
-                </span>
+                <div class="smc-status-group">
+                  <span
+                    class="sess-status-text"
+                    :class="resultsStatusClass(resolveResultsStatus(s))"
+                    :title="resultsStatusTooltip(s) || undefined"
+                  >
+                    {{ resultsStatusLabel(resolveResultsStatus(s)) }}
+                  </span>
+                  <button
+                    v-if="isKoSession(s)"
+                    type="button"
+                    class="sess-ko-btn"
+                    :title="t('sessions.koBtnTitle')"
+                    @click.stop="openTcsKoModal(s)"
+                  >
+                    <AppIcon name="swords" :size="13" />
+                    <span>{{ t('sessions.koBtnLabel') }}</span>
+                  </button>
+                </div>
                 <RouterLink :to="`/sessions/${s._id}`" class="row-action-link">
                   <span>{{ stripArrow(t('common.results')) }}</span>
                   <AppIcon name="chevron-right" :size="14" />
@@ -831,6 +913,13 @@ onMounted(() => {
         {{ t('sessions.empty') }}
       </div>
     </div>
+
+    <TcsKoModal
+      :open="koModalOpen"
+      :target="koModalTarget"
+      :countries="countries"
+      @close="closeTcsKoModal"
+    />
   </div>
 </template>
 
@@ -1103,6 +1192,34 @@ select.filter-input-sm {
 
 .sess-status-text.cancelled {
   color: var(--color-danger-text);
+}
+
+.sess-ko-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  font-size: 0.74em;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.3;
+  transition: filter 0.15s, background-color 0.15s;
+}
+
+.sess-ko-btn:hover {
+  filter: brightness(1.06);
+}
+
+.smc-status-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .row-action-link {
