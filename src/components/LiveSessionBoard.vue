@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -144,6 +144,7 @@ interface LiveSnapshot {
   messages: any[]
   current_jumper?: LiveJumperRef | null
   next_jumper?: LiveJumperRef | null
+  start_light?: 'green' | 'yellow' | 'red' | null
   has_session_jumps?: boolean
   to_beat?: number | null
   startlist_count?: number
@@ -190,7 +191,46 @@ const codexPanelOpen = ref(false)
 const codexInput = ref('')
 const activeCodexOverride = ref<string | null>(null)
 const optionsOpen = ref(false)
+const menuTab = ref<'tools' | 'info' | 'judges'>('tools')
 const showSquadTools = ref(false)
+
+const openHamburgerTab = (tab: 'tools' | 'info' | 'judges') => {
+  menuTab.value = tab
+  optionsOpen.value = true
+}
+
+const toggleHamburgerMenu = () => {
+  optionsOpen.value = !optionsOpen.value
+  if (optionsOpen.value) {
+    menuTab.value = 'tools'
+  }
+}
+
+const nationsCount = computed<number>(() => {
+  const set = new Set<string>()
+  for (const e of liveEntries.value) {
+    const c = String(e.country || '').trim().toUpperCase()
+    if (c) set.add(c)
+  }
+  return set.size
+})
+
+const splitJumperName = (raw?: string | null): { surname: string; given: string } => {
+  const full = String(raw || '').trim()
+  if (!full) return { surname: '-', given: '' }
+  const parts = full.split(/\s+/)
+  if (parts.length <= 1) return { surname: full, given: '' }
+  const upperParts: string[] = []
+  let idx = 0
+  while (idx < parts.length && parts[idx] && parts[idx] === parts[idx]!.toUpperCase() && /[A-ZĄĆĘŁŃÓŚŹŻÄÖÜ]/.test(parts[idx]!)) {
+    upperParts.push(parts[idx]!)
+    idx++
+  }
+  if (upperParts.length > 0 && idx < parts.length) {
+    return { surname: upperParts.join(' '), given: parts.slice(idx).join(' ') }
+  }
+  return { surname: parts[0] || full, given: parts.slice(1).join(' ') }
+}
 const isFinishingSession = ref(false)
 const finishMessage = ref('')
 const confirmFinishOpen = ref(false)
@@ -1010,9 +1050,52 @@ const hasSessionJumps = computed<boolean>(() => {
   )
 })
 
+const stickyLastJumpRef = ref<{ key: string; jumper: LiveJumperRef } | null>(null)
+
+watch(
+  [
+    () => snapshot.value?.session_id,
+    () => snapshot.value?.codex,
+    () => snapshot.value?.round_code,
+    () => snapshot.value?.current_jumper,
+    () => hasSessionJumps.value,
+  ],
+  ([sid, codex, rCode, cur, hasJumps]) => {
+    const sessKey = `${sid || ''}|${codex || ''}|${rCode || ''}`
+    if (!hasJumps) {
+      stickyLastJumpRef.value = null
+      return
+    }
+    if (cur && (cur.distance != null || cur.points != null)) {
+      stickyLastJumpRef.value = { key: sessKey, jumper: cur }
+    } else if (stickyLastJumpRef.value && stickyLastJumpRef.value.key !== sessKey) {
+      stickyLastJumpRef.value = null
+    }
+  },
+  { immediate: true },
+)
+
+const activeJumpRef = computed<LiveJumperRef | null>(() => {
+  if (!hasSessionJumps.value) return null
+  const cur = snapshot.value?.current_jumper
+  if (cur && cur.bib != null && cur.distance == null && cur.points == null) {
+    return cur
+  }
+  return null
+})
+
+const activeJumpingBib = computed<number | null>(() => activeJumpRef.value?.bib ?? null)
+
 const lastJumpRef = computed<LiveJumperRef | null>(() => {
   if (!hasSessionJumps.value) return null
-  return snapshot.value?.current_jumper || null
+  const cur = snapshot.value?.current_jumper
+  if (cur && (cur.distance != null || cur.points != null)) {
+    return cur
+  }
+  if (stickyLastJumpRef.value) {
+    return stickyLastJumpRef.value.jumper
+  }
+  return cur || null
 })
 
 const nextJumpRef = computed<LiveJumperRef | null>(() => {
@@ -1035,6 +1118,23 @@ const nextJumpRef = computed<LiveJumperRef | null>(() => {
 })
 
 const lastJumpedBib = computed<number | null>(() => lastJumpRef.value?.bib ?? null)
+
+const isEntryOnBar = (entry: LiveEntry): boolean =>
+  activeJumpingBib.value != null &&
+  entry.bib === activeJumpingBib.value &&
+  entry.status !== 'DNS' &&
+  entry.status !== 'DSQ'
+
+const isEntryNext = (entry: LiveEntry): boolean =>
+  !isEntryOnBar(entry) &&
+  nextJumpRef.value?.bib != null &&
+  entry.bib === nextJumpRef.value.bib &&
+  entry.total_points == null &&
+  entry.status !== 'DNS' &&
+  entry.status !== 'DSQ'
+
+const isEntryFinished = (entry: LiveEntry): boolean =>
+  fisTab.value === 'startlist' && entry.total_points != null && !entry.eliminated
 
 const getLatestJump = (entry: LiveEntry): LiveJump | null => {
   if (!Array.isArray(entry.jumps) || entry.jumps.length === 0) return null
@@ -1138,8 +1238,10 @@ const displayedEntries = computed<LiveEntry[]>(() => {
   return list
 })
 
-const openComparisonDrawer = () => {
+const openComparisonDrawer = async () => {
+  showSquadTools.value = true
   showPackageDrawer.value = true
+  await nextTick()
   const drawerEl = document.getElementById('live-squad-drawer')
   if (drawerEl) {
     drawerEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -1210,18 +1312,29 @@ onUnmounted(() => {
           </button>
           <button
             type="button"
-            class="btn-live-options"
-            :class="{ open: optionsOpen }"
-            @click="optionsOpen = !optionsOpen"
+            class="btn-live-icon"
+            :class="{ active: !autoRefresh }"
+            :title="autoRefresh ? t('live.pauseAutoRefresh') : t('live.resumeAutoRefresh')"
+            :aria-label="autoRefresh ? t('live.pauseAutoRefresh') : t('live.resumeAutoRefresh')"
+            @click="autoRefresh = !autoRefresh"
           >
-            <span>⚙</span>
-            <span>{{ t('live.optionsBtn') }}</span>
-            <span class="opt-caret">{{ optionsOpen ? '▴' : '▾' }}</span>
+            <span aria-hidden="true">{{ autoRefresh ? '⏸' : '▶' }}</span>
+          </button>
+          <button
+            type="button"
+            class="btn-live-burger"
+            :class="{ open: optionsOpen }"
+            :aria-expanded="optionsOpen"
+            :title="t('live.menuBtnTitle')"
+            :aria-label="t('live.menuBtnTitle')"
+            @click="toggleHamburgerMenu"
+          >
+            <span aria-hidden="true">{{ optionsOpen ? '✕' : '☰' }}</span>
           </button>
         </div>
       </div>
 
-      <!-- ZWINIĘTY PANEL OPCJI & NARZĘDZI (wbudowany w panel) -->
+      <!-- ZWINIĘTY PANEL MENU HAMBURGER (IDLE) -->
       <div v-if="optionsOpen" class="live-options-drawer in-panel">
         <div class="lo-row">
           <label class="auto-refresh-toggle">
@@ -1380,18 +1493,61 @@ onUnmounted(() => {
             </button>
             <button
               type="button"
-              class="btn-live-options is-hero"
-              :class="{ open: optionsOpen }"
-              @click="optionsOpen = !optionsOpen"
+              class="btn-live-icon is-hero"
+              :class="{ active: !autoRefresh }"
+              :title="autoRefresh ? t('live.pauseAutoRefresh') : t('live.resumeAutoRefresh')"
+              :aria-label="autoRefresh ? t('live.pauseAutoRefresh') : t('live.resumeAutoRefresh')"
+              @click="autoRefresh = !autoRefresh"
             >
-              <span>⚙</span>
-              <span>{{ t('live.optionsBtn') }}</span>
-              <span class="opt-caret">{{ optionsOpen ? '▴' : '▾' }}</span>
+              <span aria-hidden="true">{{ autoRefresh ? '⏸' : '▶' }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn-live-burger is-hero"
+              :class="{ open: optionsOpen }"
+              :aria-expanded="optionsOpen"
+              :title="t('live.menuBtnTitle')"
+              :aria-label="t('live.menuBtnTitle')"
+              @click="toggleHamburgerMenu"
+            >
+              <span aria-hidden="true">{{ optionsOpen ? '✕' : '☰' }}</span>
             </button>
           </div>
         </div>
 
-        <div v-if="optionsOpen" class="live-options-drawer in-hero">
+        <div v-if="optionsOpen" class="live-options-drawer live-menu-panel in-hero">
+          <div class="lm-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              class="lm-tab"
+              :class="{ active: menuTab === 'tools' }"
+              @click="menuTab = 'tools'"
+            >
+              {{ t('live.menuTabTools') }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="lm-tab"
+              :class="{ active: menuTab === 'info' }"
+              @click="menuTab = 'info'"
+            >
+              {{ t('live.menuTabInfo') }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="lm-tab"
+              :class="{ active: menuTab === 'judges' }"
+              @click="menuTab = 'judges'"
+            >
+              {{ t('live.menuTabJudges') }}
+              <span v-if="latestMessages.length > 0" class="lm-badge">{{ latestMessages.length }}</span>
+            </button>
+          </div>
+
+          <template v-if="menuTab === 'tools'">
           <div class="lo-row">
             <label class="auto-refresh-toggle">
               <input type="checkbox" v-model="autoRefresh" />
@@ -1504,6 +1660,50 @@ onUnmounted(() => {
               </button>
             </form>
           </details>
+          </template>
+
+          <div v-else-if="menuTab === 'info'" class="lm-info-grid">
+            <div class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('live.menuInfoLocation') }}</span>
+              <strong>{{ displayEventPlace }}<template v-if="displayEventCountry"> ({{ displayEventCountry }})</template></strong>
+            </div>
+            <div v-if="resolvedLocalizedTitle" class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('common.competition') }}</span>
+              <strong>{{ resolvedLocalizedTitle }}</strong>
+            </div>
+            <div v-if="resolvedLiveSession?.hill_size" class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('live.menuInfoHill') }}</span>
+              <strong>HS {{ resolvedLiveSession.hill_size }} m<template v-if="hillTypeLabel(resolvedLiveSession.hill_type)"> · {{ hillTypeLabel(resolvedLiveSession.hill_type) }}</template></strong>
+            </div>
+            <div v-if="snapshot.raceinfo?.mvalue" class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('live.menuInfoMeterVal') }}</span>
+              <strong>{{ snapshot.raceinfo.mvalue }} pkt/m</strong>
+            </div>
+            <div v-if="displayEventDate || displayEventTime" class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('live.menuInfoStart') }}</span>
+              <strong>{{ formatShortDate(displayEventDate) }} {{ displayEventTime }}</strong>
+            </div>
+            <div v-if="jumperCount > 0" class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('live.menuInfoAthletes') }}</span>
+              <strong>{{ jumperCount }}<template v-if="nationsCount > 0"> ({{ t('live.menuInfoNations') }}: {{ nationsCount }})</template></strong>
+            </div>
+          </div>
+
+          <div v-else-if="menuTab === 'judges'" class="lm-judges-pane">
+            <div v-if="snapshot.raceinfo?.judges?.length" class="lm-judges-list">
+              <span v-for="(j, jIdx) in snapshot.raceinfo.judges" :key="jIdx" class="lm-judge-chip">
+                J{{ jIdx + 1 }}: {{ typeof j === 'string' ? j : (j.name || j.nation || j.country || '—') }}
+              </span>
+            </div>
+            <p v-else class="lm-empty-note">{{ t('live.menuNoJudges') }}</p>
+            <div v-if="latestMessages.length > 0" class="lm-jury-list">
+              <div v-for="msg in latestMessages" :key="msg.id" class="lm-jury-row">
+                <span v-if="msg.time" class="jury-time font-mono">{{ msg.time }}</span>
+                <span>{{ msg.text }}</span>
+              </div>
+            </div>
+            <p v-else class="lm-empty-note">{{ t('live.menuNoJuryMsgs') }}</p>
+          </div>
         </div>
 
         <div class="lwh-grid">
@@ -1585,10 +1785,19 @@ onUnmounted(() => {
                 HS {{ resolvedLiveSession.hill_size }}
               </span>
               <small v-if="displayEventTime" class="tb-time-inline tabular-nums">{{ displayEventTime }}</small>
-              <span v-if="startingSoonCountdownText" class="tb-countdown-chip font-mono">
+            <span v-if="startingSoonCountdownText" class="tb-countdown-chip font-mono">
                 ⏳ {{ startingSoonCountdownText }}
               </span>
             </span>
+            <button
+              v-if="latestMessages.length > 0"
+              type="button"
+              class="tb-jury-pill"
+              :title="t('live.juryMessages')"
+              @click="openHamburgerTab('judges')"
+            >
+              📢 {{ latestMessages.length }}
+            </button>
           </div>
 
           <div class="live-topbar-controls">
@@ -1604,18 +1813,61 @@ onUnmounted(() => {
             </button>
             <button
               type="button"
-              class="btn-live-options"
-              :class="{ open: optionsOpen }"
-              @click="optionsOpen = !optionsOpen"
+              class="btn-live-icon"
+              :class="{ active: !autoRefresh }"
+              :title="autoRefresh ? t('live.pauseAutoRefresh') : t('live.resumeAutoRefresh')"
+              :aria-label="autoRefresh ? t('live.pauseAutoRefresh') : t('live.resumeAutoRefresh')"
+              @click="autoRefresh = !autoRefresh"
             >
-              <span>⚙</span>
-              <span>{{ t('live.optionsBtn') }}</span>
-              <span class="opt-caret">{{ optionsOpen ? '▴' : '▾' }}</span>
+              <span aria-hidden="true">{{ autoRefresh ? '⏸' : '▶' }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn-live-burger"
+              :class="{ open: optionsOpen }"
+              :aria-expanded="optionsOpen"
+              :title="t('live.menuBtnTitle')"
+              :aria-label="t('live.menuBtnTitle')"
+              @click="toggleHamburgerMenu"
+            >
+              <span aria-hidden="true">{{ optionsOpen ? '✕' : '☰' }}</span>
             </button>
           </div>
         </div>
 
-        <div v-if="optionsOpen" class="live-options-drawer in-ticker">
+        <div v-if="optionsOpen" class="live-options-drawer live-menu-panel in-ticker">
+          <div class="lm-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              class="lm-tab"
+              :class="{ active: menuTab === 'tools' }"
+              @click="menuTab = 'tools'"
+            >
+              {{ t('live.menuTabTools') }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="lm-tab"
+              :class="{ active: menuTab === 'info' }"
+              @click="menuTab = 'info'"
+            >
+              {{ t('live.menuTabInfo') }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="lm-tab"
+              :class="{ active: menuTab === 'judges' }"
+              @click="menuTab = 'judges'"
+            >
+              {{ t('live.menuTabJudges') }}
+              <span v-if="latestMessages.length > 0" class="lm-badge">{{ latestMessages.length }}</span>
+            </button>
+          </div>
+
+          <template v-if="menuTab === 'tools'">
           <div class="lo-row">
             <label class="auto-refresh-toggle">
               <input type="checkbox" v-model="autoRefresh" />
@@ -1731,9 +1983,80 @@ onUnmounted(() => {
               </button>
             </form>
           </details>
+          </template>
+
+          <div v-else-if="menuTab === 'info'" class="lm-info-grid">
+            <div class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('live.menuInfoLocation') }}</span>
+              <strong>{{ displayEventPlace }}<template v-if="displayEventCountry"> ({{ displayEventCountry }})</template></strong>
+            </div>
+            <div v-if="resolvedLocalizedTitle" class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('common.competition') }}</span>
+              <strong>{{ resolvedLocalizedTitle }}</strong>
+            </div>
+            <div v-if="resolvedLiveSession?.hill_size" class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('live.menuInfoHill') }}</span>
+              <strong>HS {{ resolvedLiveSession.hill_size }} m<template v-if="hillTypeLabel(resolvedLiveSession.hill_type)"> · {{ hillTypeLabel(resolvedLiveSession.hill_type) }}</template></strong>
+            </div>
+            <div v-if="snapshot.raceinfo?.mvalue" class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('live.menuInfoMeterVal') }}</span>
+              <strong>{{ snapshot.raceinfo.mvalue }} pkt/m</strong>
+            </div>
+            <div v-if="displayEventDate || displayEventTime" class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('live.menuInfoStart') }}</span>
+              <strong>{{ formatShortDate(displayEventDate) }} {{ displayEventTime }}</strong>
+            </div>
+            <div v-if="jumperCount > 0" class="lm-info-item">
+              <span class="lm-info-lbl">{{ t('live.menuInfoAthletes') }}</span>
+              <strong>{{ jumperCount }}<template v-if="nationsCount > 0"> ({{ t('live.menuInfoNations') }}: {{ nationsCount }})</template></strong>
+            </div>
+          </div>
+
+          <div v-else-if="menuTab === 'judges'" class="lm-judges-pane">
+            <div v-if="snapshot.raceinfo?.judges?.length" class="lm-judges-list">
+              <span v-for="(j, jIdx) in snapshot.raceinfo.judges" :key="jIdx" class="lm-judge-chip">
+                J{{ jIdx + 1 }}: {{ typeof j === 'string' ? j : (j.name || j.nation || j.country || '—') }}
+              </span>
+            </div>
+            <p v-else class="lm-empty-note">{{ t('live.menuNoJudges') }}</p>
+            <div v-if="latestMessages.length > 0" class="lm-jury-list">
+              <div v-for="msg in latestMessages" :key="msg.id" class="lm-jury-row">
+                <span v-if="msg.time" class="jury-time font-mono">{{ msg.time }}</span>
+                <span>{{ msg.text }}</span>
+              </div>
+            </div>
+            <p v-else class="lm-empty-note">{{ t('live.menuNoJuryMsgs') }}</p>
+          </div>
         </div>
 
         <div class="at-main">
+          <!-- ON BAR / ACTIVE -->
+          <div v-if="activeJumpRef" class="at-row is-active">
+            <span class="at-tag active">
+              <span
+                class="start-light-dot"
+                :class="snapshot.start_light ? `is-${snapshot.start_light}` : 'is-green'"
+                aria-hidden="true"
+              ></span>
+              {{ t('live.statusOnBar') }}
+            </span>
+            <span class="at-bib font-mono">{{ activeJumpRef.bib ?? '—' }}</span>
+            <CountryFlag v-if="activeJumpRef.country" :code="activeJumpRef.country" size="xs" />
+            <RouterLink
+              v-if="activeJumpRef.fis_code"
+              :to="`/athletes/${activeJumpRef.fis_code}`"
+              class="at-name strong"
+            >
+              {{ activeJumpRef.name || '-' }}
+            </RouterLink>
+            <strong v-else class="at-name strong">{{ activeJumpRef.name || '-' }}</strong>
+            <span class="at-nsa">{{ activeJumpRef.country || '' }}</span>
+            <span v-if="snapshot.to_beat != null" class="at-tobeat font-mono">
+              <span class="tb-dot-sky" aria-hidden="true"></span>
+              {{ formatNumber(snapshot.to_beat, 1) }} m
+            </span>
+          </div>
+
           <!-- NEXT -->
           <div v-if="nextJumpRef" class="at-row is-next">
             <span class="at-tag">{{ t('live.nextLabelShort') }}</span>
@@ -1748,8 +2071,12 @@ onUnmounted(() => {
             </RouterLink>
             <span v-else class="at-name">{{ nextJumpRef.name || '-' }}</span>
             <span class="at-nsa">{{ nextJumpRef.country || '' }}</span>
-            <span v-if="snapshot.to_beat != null && hasSessionJumps" class="at-tobeat font-mono">
-              <span class="tb-dot-sky" aria-hidden="true"></span>
+            <span v-if="snapshot.to_beat != null && hasSessionJumps && !activeJumpRef" class="at-tobeat font-mono">
+              <span
+                class="start-light-dot"
+                :class="snapshot.start_light ? `is-${snapshot.start_light}` : 'is-sky'"
+                aria-hidden="true"
+              ></span>
               {{ formatNumber(snapshot.to_beat, 1) }} m
             </span>
           </div>
@@ -1819,19 +2146,10 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <!-- KOMUNIKATY JURY — zawsze domyślnie zwinięte -->
-      <details v-if="latestMessages.length > 0" class="jury-messages-bar lite" :open="false">
-        <summary class="jury-label">📢 {{ t('live.juryMessages') }} ({{ latestMessages.length }})</summary>
-        <div class="jury-list">
-          <div v-for="msg in latestMessages" :key="msg.id" class="jury-item">
-            <span v-if="msg.time" class="jury-time font-mono">{{ msg.time }}</span>
-            <span class="jury-text">{{ msg.text }}</span>
-          </div>
-        </div>
-      </details>
+      <!-- KOMUNIKATY JURY PRZENIESIONE DO MENU ☰ (aby nie obciążać widoku głównego) -->
 
-      <!-- WSPÓŁDZIELONA PORÓWNYWARKA SKŁADÓW — domyślnie zwinięta / ukryta -->
-      <section v-if="showSquadTools || selectedAthletes.length > 0" id="live-squad-drawer" class="smart-package-hub">
+      <!-- WSPÓŁDZIELONA PORÓWNYWARKA SKŁADÓW — domyślnie ukryta, otwierana z menu ☰ lub paska „Porównaj” -->
+      <section v-if="showSquadTools" id="live-squad-drawer" class="smart-package-hub">
         <div class="hub-main-bar">
           <div class="hub-left">
             <div class="hub-title">
@@ -2175,7 +2493,7 @@ onUnmounted(() => {
         <!-- LEKKA LISTA MOBILNA (mieści się czysto na 360px bez poziomego scrolla) -->
         <div v-else class="at-mobile-table mobile-only-block">
           <div class="amt-head">
-            <span class="amt-rk">{{ t('sessionDetail.thRank') }}</span>
+            <span class="amt-rk">{{ fisTab === 'startlist' ? t('live.thStartOrder') : t('sessionDetail.thRank') }}</span>
             <span class="amt-bib">{{ t('sessionDetail.thBib') }}</span>
             <span class="amt-name">{{ t('sessionDetail.thName') }}</span>
             <span class="amt-nsa">{{ t('common.country') }}</span>
@@ -2196,25 +2514,24 @@ onUnmounted(() => {
             :key="'lm_' + (athlete.fis_code || `${athlete.name}_${aIdx}`)"
             class="amt-row"
             :class="{
+              'row-on-bar': isEntryOnBar(athlete),
               'row-last-jumped': lastJumpedBib != null && athlete.bib === lastJumpedBib,
-              'row-selected': showSquadTools && isAthleteSelected(athlete.name),
+              'row-selected': isAthleteSelected(athlete.name),
               'row-eliminated': Boolean(athlete.eliminated),
             }"
-            @click="showSquadTools ? toggleAthlete(athlete.name) : null"
+            @click="toggleAthlete(athlete.name)"
           >
             <span class="amt-rk font-mono" :class="{ 'is-top': athlete.rank && athlete.rank <= 3 }">
-              {{ athlete.rank ?? '—' }}
+              {{ fisTab === 'startlist' ? (athlete.start_order ?? aIdx + 1) : (athlete.rank ?? '—') }}
             </span>
             <span class="amt-bib font-mono">{{ athlete.bib ?? '—' }}</span>
             <span class="amt-name">
-              <RouterLink
-                v-if="athlete.fis_code && !showSquadTools"
-                :to="`/athletes/${athlete.fis_code}`"
-                class="amt-link"
-              >
-                {{ athlete.name }}
-              </RouterLink>
-              <span v-else class="amt-link">{{ athlete.name }}</span>
+              <span class="amt-link">
+                <strong class="ath-surname">{{ splitJumperName(athlete.name).surname }}</strong>
+                <template v-if="splitJumperName(athlete.name).given"> {{ splitJumperName(athlete.name).given }}</template>
+              </span>
+              <span v-if="isEntryOnBar(athlete)" class="live-state-pill is-onbar compact">{{ t('live.statusOnBar') }}</span>
+              <span v-else-if="isEntryNext(athlete)" class="live-state-pill is-next compact">{{ t('live.statusNext') }}</span>
               <span v-if="athlete.eliminated" class="elim-badge">{{ t('live.eliminatedR1Tag') }}</span>
               <span v-if="isEsmStarter(athlete)" class="esm-dot-mini" :title="t('sessionDetail.esmStarterTitle')">★</span>
             </span>
@@ -2247,7 +2564,7 @@ onUnmounted(() => {
             <thead>
             <tr>
               <th v-if="showSquadTools" class="th-pkg" :title="t('sessionDetail.thPkgTitle')">📦</th>
-              <th class="th-rank sj-rank">{{ t('sessionDetail.thRank') }}</th>
+              <th class="th-rank sj-rank">{{ fisTab === 'startlist' ? t('live.thStartOrder') : t('sessionDetail.thRank') }}</th>
               <th class="th-bib sj-num">{{ t('sessionDetail.thBib') }}</th>
               <th class="th-name">{{ t('sessionDetail.thName') }}</th>
               <th class="th-country sj-center">{{ t('common.country') }}</th>
@@ -2255,6 +2572,12 @@ onUnmounted(() => {
               <th v-if="fisTab === 'ranking' || fisTab === 'speed'" class="th-num">{{ t('live.speed') }}</th>
               <th v-if="fisTab === 'ranking' || fisTab === 'distance'" class="th-num">{{ t('live.wind') }}</th>
               <th v-if="fisTab === 'ranking'" class="th-num">{{ t('live.gate') }}</th>
+              <th v-if="fisTab === 'ranking'" class="th-num">{{ t('live.wgCompShort') }}</th>
+              <template v-if="fisTab === 'judges'">
+                <th v-for="jIdx in 5" :key="'jh_' + jIdx" class="th-num th-judge">
+                  {{ t('live.colJudgeN', { n: jIdx }) }}
+                </th>
+              </template>
               <th v-if="fisTab === 'ranking' || fisTab === 'judges'" class="th-num">{{ t('live.judPtsShort') }}</th>
               <th v-if="fisTab === 'ranking' || fisTab === 'distance'" class="th-num">{{ t('live.distPtsShort') }}</th>
               <th v-for="rNum in maxRoundsCount" :key="rNum" class="th-jump">
@@ -2270,7 +2593,8 @@ onUnmounted(() => {
               v-for="(athlete, aIdx) in displayedEntries"
               :key="'ld_' + (athlete.fis_code || `${athlete.name}_${aIdx}`)"
               :class="{
-                  'row-selected': showSquadTools && isAthleteSelected(athlete.name),
+                  'row-selected': isAthleteSelected(athlete.name),
+                  'row-on-bar': isEntryOnBar(athlete),
                   'row-last-jumped': lastJumpedBib != null && athlete.bib === lastJumpedBib,
                   'row-eliminated': Boolean(athlete.eliminated),
                   'row-esm-starter': isEsmStarter(athlete),
@@ -2279,7 +2603,7 @@ onUnmounted(() => {
                   'sj-podium-2': athlete.rank === 2,
                   'sj-podium-3': athlete.rank === 3,
                 }"
-              @click="showSquadTools ? toggleAthlete(athlete.name) : null"
+              @click="toggleAthlete(athlete.name)"
             >
               <td v-if="showSquadTools" class="td-pkg" @click.stop>
                 <input
@@ -2292,10 +2616,15 @@ onUnmounted(() => {
                 />
               </td>
               <td class="td-rank sj-rank">
-                <span v-if="athlete.rank === 1" class="sj-rank-num gold">1.</span>
-                <span v-else-if="athlete.rank === 2" class="sj-rank-num silver">2.</span>
-                <span v-else-if="athlete.rank === 3" class="sj-rank-num bronze">3.</span>
-                <span v-else class="sj-rank-num">{{ athlete.rank ? `${athlete.rank}.` : '-' }}</span>
+                <template v-if="fisTab === 'startlist'">
+                  <span class="sj-rank-num">{{ athlete.start_order ?? aIdx + 1 }}</span>
+                </template>
+                <template v-else>
+                  <span v-if="athlete.rank === 1" class="sj-rank-num gold">1.</span>
+                  <span v-else-if="athlete.rank === 2" class="sj-rank-num silver">2.</span>
+                  <span v-else-if="athlete.rank === 3" class="sj-rank-num bronze">3.</span>
+                  <span v-else class="sj-rank-num">{{ athlete.rank ? `${athlete.rank}.` : '-' }}</span>
+                </template>
               </td>
               <td class="td-bib sj-num">
                 <span class="bib-clean">{{ athlete.bib ?? '-' }}</span>
@@ -2307,9 +2636,22 @@ onUnmounted(() => {
                   class="athlete-link"
                   @click.stop
                 >
-                  {{ athlete.name }}
+                  <strong class="ath-surname">{{ splitJumperName(athlete.name).surname }}</strong>
+                  <template v-if="splitJumperName(athlete.name).given"> {{ splitJumperName(athlete.name).given }}</template>
                 </RouterLink>
-                <span v-else class="athlete-name-plain">{{ athlete.name }}</span>
+                <span v-else class="athlete-name-plain">
+                  <strong class="ath-surname">{{ splitJumperName(athlete.name).surname }}</strong>
+                  <template v-if="splitJumperName(athlete.name).given"> {{ splitJumperName(athlete.name).given }}</template>
+                </span>
+                <span v-if="isEntryOnBar(athlete)" class="live-state-pill is-onbar">
+                  {{ t('live.statusOnBar') }}
+                </span>
+                <span v-else-if="isEntryNext(athlete)" class="live-state-pill is-next">
+                  {{ t('live.statusNext') }}
+                </span>
+                <span v-else-if="isEntryFinished(athlete)" class="live-state-pill is-done">
+                  {{ t('live.statusFinished') }}
+                </span>
                 <span v-if="athlete.eliminated" class="elim-badge">
                   {{ t('live.eliminatedR1Tag') }}
                 </span>
@@ -2353,6 +2695,25 @@ onUnmounted(() => {
               <td v-if="fisTab === 'ranking'" class="td-num font-mono">
                 {{ getLatestJump(athlete)?.gate ?? '-' }}
               </td>
+              <td v-if="fisTab === 'ranking'" class="td-num font-mono">
+                {{ formatCombinedWGComp(getLatestJump(athlete)) }}
+              </td>
+              <template v-if="fisTab === 'judges'">
+                <td
+                  v-for="jIdx in 5"
+                  :key="'jd_' + jIdx"
+                  class="td-num font-mono td-judge"
+                  :class="{
+                    'is-dropped': getDroppedJudgeIndexes(getLatestJump(athlete)?.judge_scores).has(jIdx - 1),
+                  }"
+                >
+                  {{
+                    getLatestJump(athlete)?.judge_scores?.[jIdx - 1] != null
+                      ? formatNumber(getLatestJump(athlete)!.judge_scores![jIdx - 1], 1)
+                      : '-'
+                  }}
+                </td>
+              </template>
               <td v-if="fisTab === 'ranking' || fisTab === 'judges'" class="td-num font-mono">
                 {{ getLatestJump(athlete)?.judge_points != null ? formatNumber(getLatestJump(athlete)!.judge_points, 1) : '-' }}
               </td>
@@ -4197,6 +4558,7 @@ onUnmounted(() => {
 .results-table tr.row-esm-starter:not(.row-selected) { background: rgba(245, 158, 11, 0.06); }
 .results-table tr.row-esm-bench:not(.row-selected) { background: var(--color-surface-subtle); }
 .results-table tr.row-selected { background: var(--color-primary-soft) !important; }
+.results-table tr.row-selected td:first-child { box-shadow: inset 3px 0 0 var(--color-primary); }
 
 .bib-clean {
   color: var(--color-text-muted);
@@ -4902,12 +5264,70 @@ onUnmounted(() => {
   color: var(--color-text-muted);
 }
 
-tr.row-last-jumped td {
-  background: rgba(2, 132, 199, 0.09) !important;
+tr.row-last-jumped:not(.row-selected) td {
+  background: rgba(245, 158, 11, 0.12) !important;
 }
 
-tr.row-last-jumped td:first-child {
-  box-shadow: inset 3px 0 0 #0284c7;
+tr.row-last-jumped:not(.row-selected) td:first-child {
+  box-shadow: inset 3px 0 0 #f59e0b;
+}
+
+tr.row-on-bar:not(.row-selected) td {
+  background: rgba(16, 185, 129, 0.12) !important;
+}
+
+tr.row-on-bar:not(.row-selected) td:first-child {
+  box-shadow: inset 3px 0 0 #10b981;
+}
+
+.td-judge.is-dropped {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.live-state-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.35;
+  vertical-align: middle;
+}
+
+.live-state-pill.compact {
+  margin-left: 2px;
+  padding: 0 5px;
+  font-size: 0.6rem;
+  flex-shrink: 0;
+}
+
+.live-state-pill.is-onbar {
+  background: rgba(16, 185, 129, 0.18);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+:global(:root[data-theme="dark"]) .live-state-pill.is-onbar {
+  color: #34d399;
+}
+
+.live-state-pill.is-next {
+  background: rgba(2, 132, 199, 0.14);
+  color: #0369a1;
+  border: 1px solid rgba(2, 132, 199, 0.35);
+}
+
+:global(:root[data-theme="dark"]) .live-state-pill.is-next {
+  color: #38bdf8;
+}
+
+.live-state-pill.is-done {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border-subtle);
 }
 
 /* ===================================
@@ -5181,16 +5601,24 @@ tr.row-last-jumped td:first-child {
   font-size: 0.88rem;
 }
 
+.at-row.is-active {
+  background: rgba(16, 185, 129, 0.08);
+}
+
 .at-row.is-next {
   background: var(--color-surface-subtle);
 }
 
 .at-row.is-last {
-  background: var(--color-surface);
+  background: rgba(245, 158, 11, 0.06);
 }
 
 .at-tag {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-width: 40px;
   padding: 2px 6px;
   border-radius: 6px;
@@ -5202,9 +5630,44 @@ tr.row-last-jumped td:first-child {
   text-align: center;
 }
 
+.at-tag.active {
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+}
+
+:global(:root[data-theme="dark"]) .at-tag.active {
+  color: #34d399;
+}
+
 .at-tag.last {
-  background: var(--color-primary-soft);
-  color: var(--color-primary-hover);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+}
+
+.start-light-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.start-light-dot.is-green {
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+}
+
+.start-light-dot.is-yellow {
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+}
+
+.start-light-dot.is-red {
+  background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+}
+
+.start-light-dot.is-sky {
+  background: var(--color-primary);
 }
 
 .at-bib {
@@ -5352,8 +5815,202 @@ tr.row-last-jumped td:first-child {
 }
 
 .live-results-card.lite {
-  padding: 10px 12px;
-  border-radius: 14px;
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+
+/* Lekka gęstość FIS / skijumping.pl na desktopie (wiersze ~28px) */
+.live-results-card.lite .fis-table thead th {
+  padding: 6px 7px;
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+}
+
+.live-results-card.lite .fis-table tbody td {
+  padding: 4px 7px;
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.live-results-card.lite .fis-table tbody tr:nth-child(odd) {
+  background: var(--table-zebra-bg);
+}
+
+.ath-surname {
+  font-weight: 700;
+}
+
+.athlete-link,
+.athlete-name-plain {
+  font-weight: 400;
+}
+
+.btn-live-icon.active {
+  border-color: var(--color-warning);
+  color: var(--color-warning-text);
+  background: var(--color-warning-soft);
+}
+
+.btn-live-burger {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: filter 0.15s ease;
+}
+
+.btn-live-burger:hover,
+.btn-live-burger.open {
+  filter: brightness(1.08);
+}
+
+.btn-live-burger.is-hero {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #fff;
+}
+
+.tb-jury-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.live-menu-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding-bottom: 6px;
+}
+
+.lm-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lm-tab.active {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.in-hero .lm-tab {
+  color: var(--color-hero-muted);
+}
+
+.in-hero .lm-tab.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #fff;
+}
+
+.lm-badge {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-warning);
+  color: #111827;
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+.lm-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px 14px;
+}
+
+.lm-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.8rem;
+}
+
+.lm-info-lbl {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.in-hero .lm-info-lbl {
+  color: var(--color-hero-muted);
+}
+
+.lm-judges-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lm-judges-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lm-judge-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.lm-jury-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lm-jury-row {
+  display: flex;
+  gap: 8px;
+  font-size: 0.78rem;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+}
+
+.lm-empty-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
 }
 
 .tb-tour-chip,
@@ -5474,9 +6131,10 @@ tr.row-last-jumped td:first-child {
 }
 
 .amt-row {
-  padding: 6px 6px;
+  padding: 4px 6px;
+  min-height: 28px;
   border-bottom: 1px solid var(--table-row-border);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--color-text);
 }
 
@@ -5484,13 +6142,19 @@ tr.row-last-jumped td:first-child {
   background: var(--table-zebra-bg);
 }
 
-.amt-row.row-last-jumped {
-  background: rgba(2, 132, 199, 0.1);
-  box-shadow: inset 3px 0 0 #0284c7;
+.amt-row.row-on-bar:not(.row-selected) {
+  background: rgba(16, 185, 129, 0.12);
+  box-shadow: inset 3px 0 0 #10b981;
+}
+
+.amt-row.row-last-jumped:not(.row-selected) {
+  background: rgba(245, 158, 11, 0.12);
+  box-shadow: inset 3px 0 0 #f59e0b;
 }
 
 .amt-row.row-selected {
-  background: rgba(16, 185, 129, 0.1);
+  background: var(--color-primary-soft);
+  box-shadow: inset 3px 0 0 var(--color-primary);
 }
 
 .amt-rk {
