@@ -1846,7 +1846,7 @@ const exportArenaPng = async () => {
         ctx.textAlign = 'left'
       }
 
-      // Flag sleeves + full-torso white FIS bib from sleeves downward
+      // Dark ski jumping suit underneath + flag sleeves + dusty off-white curved FIS bib with divider lines
       const flagSpec = getSleeveFlagSpec(p.country)
       const cx = x + w / 2
       const sy = y + 48
@@ -1855,60 +1855,71 @@ const exportArenaPng = async () => {
       ctx.translate(cx - 32 * sc, sy)
       ctx.scale(sc, sc)
 
-      // Dark mock-neck collar peeking at top
+      const suitGrad = ctx.createLinearGradient(0, 4.0, 0, 48.0)
+      suitGrad.addColorStop(0, '#1e293b')
+      suitGrad.addColorStop(1, '#0b1220')
+
+      // 1. Mock-neck collar peeking at top
       ctx.beginPath()
-      ctx.moveTo(25.2, 4.8)
-      ctx.quadraticCurveTo(32, 6.2, 38.8, 4.8)
-      ctx.lineTo(40, 9.5)
-      ctx.quadraticCurveTo(32, 13.5, 24, 9.5)
+      ctx.moveTo(25.6, 4.0)
+      ctx.quadraticCurveTo(32, 5.2, 38.4, 4.0)
+      ctx.lineTo(40.2, 9.4)
+      ctx.lineTo(23.8, 9.4)
       ctx.closePath()
-      ctx.fillStyle = '#1e293b'
+      ctx.fillStyle = suitGrad
       ctx.fill()
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'
       ctx.lineWidth = 0.8
       ctx.stroke()
 
-      // Full white bib torso from raglan sleeves downward (yellow tint for captain)
+      // 2. Full dark ski suit torso (shows at neck, underarms, and waist belt below bib)
       ctx.beginPath()
-      ctx.moveTo(24.2, 7.2)
-      ctx.quadraticCurveTo(32, 13.2, 39.8, 7.2)
-      ctx.lineTo(45.5, 19.8)
-      ctx.lineTo(45.2, 46.2)
-      ctx.quadraticCurveTo(32, 48.8, 18.8, 46.2)
-      ctx.lineTo(18.5, 19.8)
+      ctx.moveTo(24.0, 7.0)
+      ctx.quadraticCurveTo(32, 10.0, 40.0, 7.0)
+      ctx.lineTo(50.0, 11.2)
+      ctx.lineTo(58.0, 32.5)
+      ctx.lineTo(52.5, 34.8)
+      ctx.lineTo(45.6, 19.8)
+      ctx.lineTo(45.4, 46.8)
+      ctx.quadraticCurveTo(32, 49.4, 18.6, 46.8)
+      ctx.lineTo(18.4, 19.8)
+      ctx.lineTo(11.5, 34.8)
+      ctx.lineTo(6.0, 32.5)
+      ctx.lineTo(14.0, 11.2)
       ctx.closePath()
-      ctx.fillStyle = p.isCaptain ? '#fef08a' : '#ffffff'
+      ctx.fillStyle = suitGrad
       ctx.fill()
-      ctx.strokeStyle = p.isCaptain ? '#ca8a04' : 'rgba(15, 23, 42, 0.28)'
-      ctx.lineWidth = 0.9
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)'
+      ctx.lineWidth = 0.95
       ctx.stroke()
 
+      // 3. Country flag sleeves separated from bib by dark underarm seam
       const drawSleeveFlag = (isRight: boolean) => {
         ctx.save()
         const traceSleeve = () => {
           ctx.beginPath()
           if (!isRight) {
-            ctx.moveTo(24.2, 6.8)
-            ctx.lineTo(14.5, 11)
-            ctx.lineTo(6.2, 32)
-            ctx.lineTo(11.8, 34.5)
-            ctx.lineTo(18.5, 19.8)
-            ctx.lineTo(24.8, 8.5)
+            ctx.moveTo(22.2, 8.0)
+            ctx.lineTo(14.0, 11.2)
+            ctx.lineTo(6.0, 32.5)
+            ctx.lineTo(11.5, 34.8)
+            ctx.lineTo(18.4, 19.8)
+            ctx.lineTo(22.0, 12.2)
           } else {
-            ctx.moveTo(39.8, 6.8)
-            ctx.lineTo(49.5, 11)
-            ctx.lineTo(57.8, 32)
-            ctx.lineTo(52.2, 34.5)
-            ctx.lineTo(45.5, 19.8)
-            ctx.lineTo(39.2, 8.5)
+            ctx.moveTo(41.8, 8.0)
+            ctx.lineTo(50.0, 11.2)
+            ctx.lineTo(58.0, 32.5)
+            ctx.lineTo(52.5, 34.8)
+            ctx.lineTo(45.6, 19.8)
+            ctx.lineTo(42.0, 12.2)
           }
           ctx.closePath()
         }
         traceSleeve()
         ctx.clip()
 
-        const rx = isRight ? 36 : 4
-        const rw = 24
+        const rx = isRight ? 38 : 4
+        const rw = 22
         if (flagSpec.kind === 'bands') {
           const h = 30 / flagSpec.colors.length
           flagSpec.colors.forEach((c, idx) => {
@@ -1919,27 +1930,27 @@ const exportArenaPng = async () => {
           ctx.fillStyle = flagSpec.colors[0] || '#ffffff'
           ctx.fillRect(rx, 6, rw, 31)
           ctx.beginPath()
-          ctx.arc(isRight ? 49.8 : 14.2, 20.5, 4.3, 0, Math.PI * 2)
+          ctx.arc(isRight ? 50.2 : 13.8, 20.6, 4.2, 0, Math.PI * 2)
           ctx.fillStyle = flagSpec.accent || '#dc2626'
           ctx.fill()
         } else if (flagSpec.kind === 'nordic') {
           ctx.fillStyle = flagSpec.colors[0] || '#dc2626'
           ctx.fillRect(rx, 6, rw, 31)
-          const cxBar = isRight ? 47.3 : 11.5
+          const cxBar = isRight ? 47.8 : 11.2
           if (flagSpec.crossBorder) {
             ctx.fillStyle = flagSpec.crossBorder
-            ctx.fillRect(cxBar, 6, 5.2, 31)
-            ctx.fillRect(rx, 18.2, rw, 5.2)
+            ctx.fillRect(cxBar, 6, 5.0, 31)
+            ctx.fillRect(rx, 18.2, rw, 5.0)
           }
           ctx.fillStyle = flagSpec.accent || '#1e3a8a'
-          ctx.fillRect(cxBar + 1.2, 6, 2.8, 31)
-          ctx.fillRect(rx, 19.4, rw, 2.8)
+          ctx.fillRect(cxBar + 1.2, 6, 2.6, 31)
+          ctx.fillRect(rx, 19.4, rw, 2.6)
         } else if (flagSpec.kind === 'swiss') {
           ctx.fillStyle = flagSpec.colors[0] || '#dc2626'
           ctx.fillRect(rx, 6, rw, 31)
           ctx.fillStyle = flagSpec.accent || '#ffffff'
-          ctx.fillRect(isRight ? 48.4 : 13, 15.2, 2.6, 9)
-          ctx.fillRect(isRight ? 45.2 : 9.8, 18.4, 9, 2.6)
+          ctx.fillRect(isRight ? 48.8 : 12.6, 15.2, 2.6, 9)
+          ctx.fillRect(isRight ? 45.6 : 9.4, 18.4, 9, 2.6)
         } else if (flagSpec.kind === 'czech') {
           ctx.fillStyle = flagSpec.colors[0] || '#ffffff'
           ctx.fillRect(rx, 6, rw, 15.5)
@@ -1948,11 +1959,11 @@ const exportArenaPng = async () => {
           ctx.beginPath()
           if (!isRight) {
             ctx.moveTo(4, 8)
-            ctx.lineTo(22, 18)
+            ctx.lineTo(21, 18)
             ctx.lineTo(4, 29)
           } else {
             ctx.moveTo(60, 8)
-            ctx.lineTo(42, 18)
+            ctx.lineTo(43, 18)
             ctx.lineTo(60, 29)
           }
           ctx.closePath()
@@ -1973,19 +1984,50 @@ const exportArenaPng = async () => {
         ctx.restore()
 
         traceSleeve()
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.36)'
-        ctx.lineWidth = 0.9
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'
+        ctx.lineWidth = 0.7
         ctx.stroke()
       }
 
       drawSleeveFlag(false)
       drawSleeveFlag(true)
 
+      // 4. Curved sleeveless FIS bib with dusty off-white fabric gradient
+      ctx.beginPath()
+      ctx.moveTo(23.2, 7.5)
+      ctx.lineTo(26.6, 7.5)
+      ctx.quadraticCurveTo(32, 15.2, 37.4, 7.5)
+      ctx.lineTo(40.8, 7.5)
+      ctx.quadraticCurveTo(40.0, 16.5, 44.0, 21.8)
+      ctx.lineTo(43.6, 41.6)
+      ctx.quadraticCurveTo(32, 43.4, 20.4, 41.6)
+      ctx.lineTo(20.0, 21.8)
+      ctx.quadraticCurveTo(24.0, 16.5, 23.2, 7.5)
+      ctx.closePath()
+      const bibGrad = ctx.createLinearGradient(0, 7.5, 0, 42.5)
+      bibGrad.addColorStop(0, p.isCaptain ? '#fae588' : '#eef2f6')
+      bibGrad.addColorStop(1, p.isCaptain ? '#e5be46' : '#dce3ec')
+      ctx.fillStyle = bibGrad
+      ctx.fill()
+      ctx.strokeStyle = p.isCaptain ? '#a16207' : 'rgba(15, 23, 42, 0.36)'
+      ctx.lineWidth = 0.9
+      ctx.stroke()
+
+      // Delicate top & bottom divider lines framing initials
+      ctx.strokeStyle = p.isCaptain ? 'rgba(120, 53, 15, 0.24)' : 'rgba(15, 23, 42, 0.22)'
+      ctx.lineWidth = 0.8
+      ctx.beginPath()
+      ctx.moveTo(21.8, 21.2)
+      ctx.lineTo(42.2, 21.2)
+      ctx.moveTo(21.8, 36.6)
+      ctx.lineTo(42.2, 36.6)
+      ctx.stroke()
+
       ctx.fillStyle = '#0f172a'
-      ctx.font = '900 13px Inter, Segoe UI, Arial, sans-serif'
+      ctx.font = '900 12.5px Inter, Segoe UI, Arial, sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText(getPlayerInitials(p.name), 32, 29.5)
+      ctx.fillText(getPlayerInitials(p.name), 32, 29.0)
       ctx.restore()
 
       // Nameplate

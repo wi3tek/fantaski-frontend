@@ -10,6 +10,8 @@ const props = defineProps<{
 
 const flag = computed(() => getSleeveFlagSpec(props.countryCode))
 const uid = Math.random().toString(36).slice(2, 9)
+const gradSuitId = `suit-dark-${uid}`
+const gradBibId = `bib-fabric-${uid}`
 const clipLeftId = `sleeve-l-${uid}`
 const clipRightId = `sleeve-r-${uid}`
 
@@ -30,32 +32,41 @@ const bandRects = computed(() => {
 <template>
   <svg class="at-suit-svg" viewBox="0 0 64 52" aria-hidden="true">
     <defs>
+      <linearGradient :id="gradSuitId" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#1e293b" />
+        <stop offset="100%" stop-color="#0b1220" />
+      </linearGradient>
+      <linearGradient :id="gradBibId" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" :stop-color="isCaptain ? '#fae588' : '#eef2f6'" />
+        <stop offset="100%" :stop-color="isCaptain ? '#e5be46' : '#dce3ec'" />
+      </linearGradient>
       <clipPath :id="clipLeftId">
-        <path d="M24.2 6.8 L14.5 11 L6.2 32 L11.8 34.5 L18.5 19.8 L24.8 8.5 Z" />
+        <path d="M22.2 8.0 L14.0 11.2 L6.0 32.5 L11.5 34.8 L18.4 19.8 L22.0 12.2 Z" />
       </clipPath>
       <clipPath :id="clipRightId">
-        <path d="M39.8 6.8 L49.5 11 L57.8 32 L52.2 34.5 L45.5 19.8 L39.2 8.5 Z" />
+        <path d="M41.8 8.0 L50.0 11.2 L58.0 32.5 L52.5 34.8 L45.6 19.8 L42.0 12.2 Z" />
       </clipPath>
     </defs>
 
-    <!-- Wąska stójka / podkoszulek kombinezonu pod szyją -->
+    <!-- 1. Stójka / golf kombinezonu pod szyją -->
     <path
-      d="M25.2 4.8 Q32 6.2 38.8 4.8 L40 9.5 Q32 13.5 24 9.5 Z"
-      fill="#1e293b"
-      stroke="rgba(255, 255, 255, 0.35)"
+      d="M25.6 4.0 Q32 5.2 38.4 4.0 L40.2 9.4 L23.8 9.4 Z"
+      :fill="`url(#${gradSuitId})`"
+      stroke="rgba(255, 255, 255, 0.3)"
       stroke-width="0.8"
-    />
-
-    <!-- PEŁNY BIAŁY PLASTRON od rękawów i dekoltu aż po dół (u kapitana żółty) -->
-    <path
-      d="M24.2 7.2 Q32 13.2 39.8 7.2 L45.5 19.8 L45.2 46.2 Q32 48.8 18.8 46.2 L18.5 19.8 Z"
-      :fill="isCaptain ? '#fef08a' : '#ffffff'"
-      :stroke="isCaptain ? '#ca8a04' : 'rgba(15, 23, 42, 0.28)'"
-      stroke-width="0.9"
       stroke-linejoin="round"
     />
 
-    <!-- LEWY RĘKAW = FLAGA KRAJU -->
+    <!-- 2. Pełny ciemny kombinezon narciarski pod spodem (widoczny pod pachami, na szyi i w pasie u dołu) -->
+    <path
+      d="M24.0 7.0 Q32 10.0 40.0 7.0 L50.0 11.2 L58.0 32.5 L52.5 34.8 L45.6 19.8 L45.4 46.8 Q32 49.4 18.6 46.8 L18.4 19.8 L11.5 34.8 L6.0 32.5 L14.0 11.2 Z"
+      :fill="`url(#${gradSuitId})`"
+      stroke="rgba(255, 255, 255, 0.32)"
+      stroke-width="0.95"
+      stroke-linejoin="round"
+    />
+
+    <!-- 3. RĘKAWY Z FLAGAMI KRAJÓW (oddzielone od plastronu paskiem ciemnego kombinezonu pod pachą) -->
     <g :clip-path="`url(#${clipLeftId})`">
       <template v-if="flag.kind === 'bands'">
         <rect
@@ -63,114 +74,142 @@ const bandRects = computed(() => {
           :key="`l-${idx}`"
           x="4"
           :y="b.y"
-          width="24"
+          width="22"
           :height="b.h"
           :fill="b.color"
         />
       </template>
       <template v-else-if="flag.kind === 'japan'">
-        <rect x="4" y="6" width="24" height="31" :fill="flag.colors[0]" />
-        <circle cx="14.2" cy="20.5" r="4.3" :fill="flag.accent || '#dc2626'" />
+        <rect x="4" y="6" width="22" height="31" :fill="flag.colors[0]" />
+        <circle cx="13.8" cy="20.6" r="4.2" :fill="flag.accent || '#dc2626'" />
       </template>
       <template v-else-if="flag.kind === 'nordic'">
-        <rect x="4" y="6" width="24" height="31" :fill="flag.colors[0]" />
+        <rect x="4" y="6" width="22" height="31" :fill="flag.colors[0]" />
         <template v-if="flag.crossBorder">
-          <rect x="11.5" y="6" width="5.2" height="31" :fill="flag.crossBorder" />
-          <rect x="4" y="18.2" width="24" height="5.2" :fill="flag.crossBorder" />
+          <rect x="11.2" y="6" width="5.0" height="31" :fill="flag.crossBorder" />
+          <rect x="4" y="18.2" width="22" height="5.0" :fill="flag.crossBorder" />
         </template>
-        <rect x="12.7" y="6" width="2.8" height="31" :fill="flag.accent || '#1e3a8a'" />
-        <rect x="4" y="19.4" width="24" height="2.8" :fill="flag.accent || '#1e3a8a'" />
+        <rect x="12.4" y="6" width="2.6" height="31" :fill="flag.accent || '#1e3a8a'" />
+        <rect x="4" y="19.4" width="22" height="2.6" :fill="flag.accent || '#1e3a8a'" />
       </template>
       <template v-else-if="flag.kind === 'swiss'">
-        <rect x="4" y="6" width="24" height="31" :fill="flag.colors[0]" />
-        <rect x="13" y="15.2" width="2.6" height="9" :fill="flag.accent || '#ffffff'" />
-        <rect x="9.8" y="18.4" width="9" height="2.6" :fill="flag.accent || '#ffffff'" />
+        <rect x="4" y="6" width="22" height="31" :fill="flag.colors[0]" />
+        <rect x="12.6" y="15.2" width="2.6" height="9" :fill="flag.accent || '#ffffff'" />
+        <rect x="9.4" y="18.4" width="9" height="2.6" :fill="flag.accent || '#ffffff'" />
       </template>
       <template v-else-if="flag.kind === 'czech'">
-        <rect x="4" y="6" width="24" height="15.5" :fill="flag.colors[0]" />
-        <rect x="4" y="21.5" width="24" height="15.5" :fill="flag.colors[1]" />
-        <polygon points="4,8 22,18 4,29" :fill="flag.accent || '#1d4ed8'" />
+        <rect x="4" y="6" width="22" height="15.5" :fill="flag.colors[0]" />
+        <rect x="4" y="21.5" width="22" height="15.5" :fill="flag.colors[1]" />
+        <polygon points="4,8 21,18 4,29" :fill="flag.accent || '#1d4ed8'" />
       </template>
       <template v-else-if="flag.kind === 'usa'">
-        <rect x="4" y="6" width="24" height="12" :fill="flag.colors[0]" />
-        <rect x="4" y="18" width="24" height="4.5" :fill="flag.colors[1]" />
-        <rect x="4" y="22.5" width="24" height="4.5" :fill="flag.colors[2]" />
-        <rect x="4" y="27" width="24" height="4.5" :fill="flag.colors[1]" />
-        <rect x="4" y="31.5" width="24" height="4.5" :fill="flag.colors[2]" />
+        <rect x="4" y="6" width="22" height="12" :fill="flag.colors[0]" />
+        <rect x="4" y="18" width="22" height="4.5" :fill="flag.colors[1]" />
+        <rect x="4" y="22.5" width="22" height="4.5" :fill="flag.colors[2]" />
+        <rect x="4" y="27" width="22" height="4.5" :fill="flag.colors[1]" />
+        <rect x="4" y="31.5" width="22" height="4.5" :fill="flag.colors[2]" />
       </template>
     </g>
 
-    <!-- PRAWY RĘKAW = FLAGA KRAJU -->
     <g :clip-path="`url(#${clipRightId})`">
       <template v-if="flag.kind === 'bands'">
         <rect
           v-for="(b, idx) in bandRects"
           :key="`r-${idx}`"
-          x="36"
+          x="38"
           :y="b.y"
-          width="24"
+          width="22"
           :height="b.h"
           :fill="b.color"
         />
       </template>
       <template v-else-if="flag.kind === 'japan'">
-        <rect x="36" y="6" width="24" height="31" :fill="flag.colors[0]" />
-        <circle cx="49.8" cy="20.5" r="4.3" :fill="flag.accent || '#dc2626'" />
+        <rect x="38" y="6" width="22" height="31" :fill="flag.colors[0]" />
+        <circle cx="50.2" cy="20.6" r="4.2" :fill="flag.accent || '#dc2626'" />
       </template>
       <template v-else-if="flag.kind === 'nordic'">
-        <rect x="36" y="6" width="24" height="31" :fill="flag.colors[0]" />
+        <rect x="38" y="6" width="22" height="31" :fill="flag.colors[0]" />
         <template v-if="flag.crossBorder">
-          <rect x="47.3" y="6" width="5.2" height="31" :fill="flag.crossBorder" />
-          <rect x="36" y="18.2" width="24" height="5.2" :fill="flag.crossBorder" />
+          <rect x="47.8" y="6" width="5.0" height="31" :fill="flag.crossBorder" />
+          <rect x="38" y="18.2" width="22" height="5.0" :fill="flag.crossBorder" />
         </template>
-        <rect x="48.5" y="6" width="2.8" height="31" :fill="flag.accent || '#1e3a8a'" />
-        <rect x="36" y="19.4" width="24" height="2.8" :fill="flag.accent || '#1e3a8a'" />
+        <rect x="49.0" y="6" width="2.6" height="31" :fill="flag.accent || '#1e3a8a'" />
+        <rect x="38" y="19.4" width="22" height="2.6" :fill="flag.accent || '#1e3a8a'" />
       </template>
       <template v-else-if="flag.kind === 'swiss'">
-        <rect x="36" y="6" width="24" height="31" :fill="flag.colors[0]" />
-        <rect x="48.4" y="15.2" width="2.6" height="9" :fill="flag.accent || '#ffffff'" />
-        <rect x="45.2" y="18.4" width="9" height="2.6" :fill="flag.accent || '#ffffff'" />
+        <rect x="38" y="6" width="22" height="31" :fill="flag.colors[0]" />
+        <rect x="48.8" y="15.2" width="2.6" height="9" :fill="flag.accent || '#ffffff'" />
+        <rect x="45.6" y="18.4" width="9" height="2.6" :fill="flag.accent || '#ffffff'" />
       </template>
       <template v-else-if="flag.kind === 'czech'">
-        <rect x="36" y="6" width="24" height="15.5" :fill="flag.colors[0]" />
-        <rect x="36" y="21.5" width="24" height="15.5" :fill="flag.colors[1]" />
-        <polygon points="60,8 42,18 60,29" :fill="flag.accent || '#1d4ed8'" />
+        <rect x="38" y="6" width="22" height="15.5" :fill="flag.colors[0]" />
+        <rect x="38" y="21.5" width="22" height="15.5" :fill="flag.colors[1]" />
+        <polygon points="60,8 43,18 60,29" :fill="flag.accent || '#1d4ed8'" />
       </template>
       <template v-else-if="flag.kind === 'usa'">
-        <rect x="36" y="6" width="24" height="12" :fill="flag.colors[0]" />
-        <rect x="36" y="18" width="24" height="4.5" :fill="flag.colors[1]" />
-        <rect x="36" y="22.5" width="24" height="4.5" :fill="flag.colors[2]" />
-        <rect x="36" y="27" width="24" height="4.5" :fill="flag.colors[1]" />
-        <rect x="36" y="31.5" width="24" height="4.5" :fill="flag.colors[2]" />
+        <rect x="38" y="6" width="22" height="12" :fill="flag.colors[0]" />
+        <rect x="38" y="18" width="22" height="4.5" :fill="flag.colors[1]" />
+        <rect x="38" y="22.5" width="22" height="4.5" :fill="flag.colors[2]" />
+        <rect x="38" y="27" width="22" height="4.5" :fill="flag.colors[1]" />
+        <rect x="38" y="31.5" width="22" height="4.5" :fill="flag.colors[2]" />
       </template>
     </g>
 
-    <!-- Czysty obrys rękawów oraz wyraźna krawędź między rękawami a białym plastronem -->
+    <!-- Szew / obrys rękawów kombinezonu -->
     <path
-      d="M24.2 6.8 L14.5 11 L6.2 32 L11.8 34.5 L18.5 19.8 L24.8 8.5 Z"
+      d="M22.2 8.0 L14.0 11.2 L6.0 32.5 L11.5 34.8 L18.4 19.8 L22.0 12.2 Z"
       fill="none"
-      stroke="rgba(15, 23, 42, 0.36)"
-      stroke-width="0.9"
+      stroke="rgba(255, 255, 255, 0.25)"
+      stroke-width="0.7"
       stroke-linejoin="round"
     />
     <path
-      d="M39.8 6.8 L49.5 11 L57.8 32 L52.2 34.5 L45.5 19.8 L39.2 8.5 Z"
+      d="M41.8 8.0 L50.0 11.2 L58.0 32.5 L52.5 34.8 L45.6 19.8 L42.0 12.2 Z"
       fill="none"
-      stroke="rgba(15, 23, 42, 0.36)"
+      stroke="rgba(255, 255, 255, 0.25)"
+      stroke-width="0.7"
+      stroke-linejoin="round"
+    />
+
+    <!-- 4. PLASTRON STARTOWY FIS (złamana "zakurzona" biel, wcięcia pod pachy i odcięcie w pasie) -->
+    <path
+      d="M23.2 7.5 L26.6 7.5 Q32 15.2 37.4 7.5 L40.8 7.5 Q40.0 16.5 44.0 21.8 L43.6 41.6 Q32 43.4 20.4 41.6 L20.0 21.8 Q24.0 16.5 23.2 7.5 Z"
+      :fill="`url(#${gradBibId})`"
+      :stroke="isCaptain ? '#a16207' : 'rgba(15, 23, 42, 0.36)'"
       stroke-width="0.9"
       stroke-linejoin="round"
     />
 
-    <!-- Inicjały zawodnika bezpośrednio na pełnym białym plastronie -->
+    <!-- Dwie delikatne poziome kreski oddzielające strefę numeru/inicjałów na plastronie -->
+    <line
+      x1="21.8"
+      y1="21.2"
+      x2="42.2"
+      y2="21.2"
+      :stroke="isCaptain ? 'rgba(120, 53, 15, 0.24)' : 'rgba(15, 23, 42, 0.22)'"
+      stroke-width="0.8"
+      stroke-linecap="round"
+    />
+    <line
+      x1="21.8"
+      y1="36.6"
+      x2="42.2"
+      y2="36.6"
+      :stroke="isCaptain ? 'rgba(120, 53, 15, 0.24)' : 'rgba(15, 23, 42, 0.22)'"
+      stroke-width="0.8"
+      stroke-linecap="round"
+    />
+
+    <!-- Inicjały skoczka wyśrodkowane pomiędzy kreskami -->
     <text
       x="32"
-      y="29.5"
+      y="29.0"
       text-anchor="middle"
       dominant-baseline="central"
       fill="#0f172a"
-      font-size="13"
+      font-size="12.5"
       font-weight="900"
-      letter-spacing="0.4"
+      letter-spacing="0.45"
       font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
     >
       {{ initials }}
