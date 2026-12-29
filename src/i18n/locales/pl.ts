@@ -339,7 +339,7 @@ export const pl = {
   'auth.modalSub':
     'Zaloguj się, aby uzyskać dostęp do pełnych klasyfikacji i narzędzi analitycznych.',
   'auth.googleLabel': 'Logowanie kontem Google',
-  'auth.googleFastLabel': '',
+  'auth.googleFastLabel': 'Szybkie logowanie kontem Google',
   'auth.googleHint': 'Bezpieczne logowanie OAuth 2.0 przez konto Google',
   'auth.emailSep': 'lub szybkie logowanie e-mail',
   'auth.devSep': 'lub szybkie logowanie dev',

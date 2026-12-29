@@ -975,139 +975,6 @@ onUnmounted(() => {
 
 <template>
   <div class="live-page" :class="{ 'has-floating-bar': selectedAthletes.length > 0 }">
-    <!-- LEKKI GÓRNY PASEK LIVE (wszystkie opcje domyślnie zwinięte) -->
-    <section class="live-topbar lite">
-      <div class="live-topbar-left">
-        <div class="live-state-pill" :class="`st-${(snapshot?.state || 'IDLE').toLowerCase()}`">
-          <span class="state-dot" :class="{ pulsing: snapshot?.state === 'LIVE' }"></span>
-          <span>{{ stateBadgeLabel }}</span>
-        </div>
-        <template v-if="snapshot && !isIdleView">
-          <span class="tb-title-inline">
-            <CountryFlag v-if="displayEventCountry" :code="displayEventCountry" size="xs" />
-            <strong>{{ displayEventPlace }}</strong>
-            <span class="tb-round-chip">{{ formattedRoundLabel }}</span>
-            <small v-if="displayEventTime" class="tb-time-inline tabular-nums">{{ displayEventTime }}</small>
-            <span v-if="startingSoonCountdownText && !showWaitingHeroCard" class="tb-countdown-chip font-mono">
-              ⏳ {{ startingSoonCountdownText }}
-            </span>
-          </span>
-        </template>
-      </div>
-
-      <div class="live-topbar-controls">
-        <button
-          type="button"
-          class="btn-live-icon"
-          :disabled="isRefreshing"
-          :title="t('live.refreshNow')"
-          :aria-label="t('live.refreshNow')"
-          @click="handleManualRefresh"
-        >
-          <span :class="{ spin: isRefreshing }" aria-hidden="true">↻</span>
-        </button>
-
-        <button
-          type="button"
-          class="btn-live-options"
-          :class="{ open: optionsOpen }"
-          @click="optionsOpen = !optionsOpen"
-        >
-          <span>⚙</span>
-          <span>{{ t('live.optionsBtn') }}</span>
-          <span class="opt-caret">{{ optionsOpen ? '▴' : '▾' }}</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- ZWINIĘTY PANEL OPCJI & NARZĘDZI (domyślnie zamknięty) -->
-    <section v-if="optionsOpen" class="live-options-drawer">
-      <div class="lo-row">
-        <label class="auto-refresh-toggle">
-          <input type="checkbox" v-model="autoRefresh" />
-          <span class="toggle-track" aria-hidden="true">
-            <span class="toggle-thumb"></span>
-          </span>
-          <span class="toggle-text">{{ t('live.autoRefresh') }}</span>
-        </label>
-
-        <button
-          type="button"
-          class="lo-chip-btn"
-          :class="{ active: showSquadTools }"
-          @click="showSquadTools = !showSquadTools"
-        >
-          {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
-        </button>
-
-        <button
-          v-if="auth.isAdmin.value && snapshot && !isIdleView"
-          type="button"
-          class="lo-chip-btn finish"
-          :disabled="isFinishingSession"
-          @click="handleFinishLiveSession"
-        >
-          {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
-        </button>
-
-        <RouterLink
-          v-if="snapshot?.session_id"
-          :to="`/sessions/${snapshot.session_id}`"
-          class="lo-chip-link"
-        >
-          {{ t('live.openSessionDetails') }}
-        </RouterLink>
-        <RouterLink to="/sessions" class="lo-chip-link">
-          {{ t('live.goToSessions') }}
-        </RouterLink>
-      </div>
-
-      <div class="lo-meta">
-        <span v-if="lastUpdatedLabel" class="live-updated-label">
-          {{ t('live.lastUpdated', { time: lastUpdatedLabel }) }}
-        </span>
-        <span v-if="snapshot?.codex" class="live-updated-label">
-          #{{ snapshot.codex }}
-        </span>
-        <span v-if="displayEventDate" class="live-updated-label">
-          {{ displayEventDate }}
-        </span>
-        <span v-if="jumperCount > 0" class="live-updated-label">
-          {{ formatJumpersCount(jumperCount) }}
-        </span>
-        <span v-if="snapshot?.state && isLivePollingState && !isTabVisible" class="live-paused-chip">
-          {{ t('live.pausedBg') }}
-        </span>
-      </div>
-
-      <details v-if="auth.isAdmin.value" class="admin-codex-box nested" :open="codexPanelOpen || Boolean(activeCodexOverride)">
-        <summary @click.prevent="codexPanelOpen = !codexPanelOpen">
-          <span>🛠️ {{ t('live.adminCodexTitle') }}</span>
-          <span v-if="activeCodexOverride" class="codex-active-tag">
-            {{ t('live.adminCodexActive', { codex: activeCodexOverride }) }}
-          </span>
-        </summary>
-        <form class="admin-codex-form" @submit.prevent="applyCodexOverride">
-          <input
-            v-model="codexInput"
-            type="text"
-            inputmode="numeric"
-            class="codex-input"
-            :placeholder="t('live.adminCodexPh')"
-          />
-          <button type="submit" class="btn-codex-apply">{{ t('live.adminCodexApply') }}</button>
-          <button
-            v-if="activeCodexOverride"
-            type="button"
-            class="btn-codex-reset"
-            @click="resetCodexOverride"
-          >
-            {{ t('live.adminCodexReset') }}
-          </button>
-        </form>
-      </details>
-    </section>
-
     <div v-if="fetchError" class="live-error-banner">
       <span>⚠️ {{ fetchError }}</span>
       <button type="button" class="btn-retry-inline" @click="handleManualRefresh">
@@ -1119,6 +986,82 @@ onUnmounted(() => {
 
     <!-- STAN IDLE / BRAK TRANSMISJI -->
     <section v-else-if="isIdleView" class="live-idle-card">
+      <div class="idle-top-bar">
+        <div class="live-state-pill" :class="`st-${(snapshot?.state || 'IDLE').toLowerCase()}`">
+          <span class="state-dot"></span>
+          <span>{{ stateBadgeLabel }}</span>
+        </div>
+        <div class="live-topbar-controls">
+          <button
+            type="button"
+            class="btn-live-icon"
+            :disabled="isRefreshing"
+            :title="t('live.refreshNow')"
+            :aria-label="t('live.refreshNow')"
+            @click="handleManualRefresh"
+          >
+            <span :class="{ spin: isRefreshing }" aria-hidden="true">↻</span>
+          </button>
+          <button
+            type="button"
+            class="btn-live-options"
+            :class="{ open: optionsOpen }"
+            @click="optionsOpen = !optionsOpen"
+          >
+            <span>⚙</span>
+            <span>{{ t('live.optionsBtn') }}</span>
+            <span class="opt-caret">{{ optionsOpen ? '▴' : '▾' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ZWINIĘTY PANEL OPCJI & NARZĘDZI (wbudowany w panel) -->
+      <div v-if="optionsOpen" class="live-options-drawer in-panel">
+        <div class="lo-row">
+          <label class="auto-refresh-toggle">
+            <input type="checkbox" v-model="autoRefresh" />
+            <span class="toggle-track" aria-hidden="true">
+              <span class="toggle-thumb"></span>
+            </span>
+            <span class="toggle-text">{{ t('live.autoRefresh') }}</span>
+          </label>
+          <RouterLink to="/sessions" class="lo-chip-link">
+            {{ t('live.goToSessions') }}
+          </RouterLink>
+        </div>
+        <div v-if="lastUpdatedLabel" class="lo-meta">
+          <span class="live-updated-label">
+            {{ t('live.lastUpdated', { time: lastUpdatedLabel }) }}
+          </span>
+        </div>
+        <details v-if="auth.isAdmin.value" class="admin-codex-box nested" :open="codexPanelOpen || Boolean(activeCodexOverride)">
+          <summary @click.prevent="codexPanelOpen = !codexPanelOpen">
+            <span>🛠️ {{ t('live.adminCodexTitle') }}</span>
+            <span v-if="activeCodexOverride" class="codex-active-tag">
+              {{ t('live.adminCodexActive', { codex: activeCodexOverride }) }}
+            </span>
+          </summary>
+          <form class="admin-codex-form" @submit.prevent="applyCodexOverride">
+            <input
+              v-model="codexInput"
+              type="text"
+              inputmode="numeric"
+              class="codex-input"
+              :placeholder="t('live.adminCodexPh')"
+            />
+            <button type="submit" class="btn-codex-apply">{{ t('live.adminCodexApply') }}</button>
+            <button
+              v-if="activeCodexOverride"
+              type="button"
+              class="btn-codex-reset"
+              @click="resetCodexOverride"
+            >
+              {{ t('live.adminCodexReset') }}
+            </button>
+          </form>
+        </details>
+      </div>
+
       <div class="idle-icon" aria-hidden="true">📡</div>
       <h2>{{ snapshot && !snapshot.enabled ? t('live.disabledTitle') : t('live.idleTitle') }}</h2>
       <p class="idle-sub">
@@ -1190,7 +1133,7 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <!-- KARTA OCZEKIWANIA HERO (gdy FIS wystawił placeholder / brak jeszcze listy startowej) -->
+      <!-- ZJEDNOCZONA KARTA OCZEKIWANIA HERO (status + kontrolki + zawody + zegar w 1 panelu) -->
       <section
         v-if="showWaitingHeroCard"
         class="live-waiting-hero"
@@ -1198,20 +1141,132 @@ onUnmounted(() => {
         :aria-label="t('dash.ariaNextComp')"
       >
         <div class="lwh-top-row">
-          <span class="lwh-eyebrow">{{ t('dash.nextCompEyebrow') }}</span>
-
-          <span
-            v-if="resolvedLiveSession?.hill_size"
-            class="lwh-hill-pill tabular-nums"
-          >
-            <AppIcon name="mountain" :size="14" />
-            <span>
-              HS {{ resolvedLiveSession.hill_size }}
-              <template v-if="hillTypeLabel(resolvedLiveSession.hill_type)">
-                · {{ hillTypeLabel(resolvedLiveSession.hill_type) }}
-              </template>
+          <div class="lwh-top-left">
+            <div class="live-state-pill" :class="`st-${(snapshot?.state || 'IDLE').toLowerCase()}`">
+              <span class="state-dot" :class="{ pulsing: snapshot?.state === 'LIVE' }"></span>
+              <span>{{ stateBadgeLabel }}</span>
+            </div>
+            <span class="lwh-eyebrow">{{ t('dash.nextCompEyebrow') }}</span>
+            <span
+              v-if="resolvedLiveSession?.hill_size"
+              class="lwh-hill-pill tabular-nums"
+            >
+              <AppIcon name="mountain" :size="13" />
+              <span>
+                HS {{ resolvedLiveSession.hill_size }}
+                <template v-if="hillTypeLabel(resolvedLiveSession.hill_type)">
+                  · {{ hillTypeLabel(resolvedLiveSession.hill_type) }}
+                </template>
+              </span>
             </span>
-          </span>
+          </div>
+
+          <div class="live-topbar-controls">
+            <button
+              type="button"
+              class="btn-live-icon is-hero"
+              :disabled="isRefreshing"
+              :title="t('live.refreshNow')"
+              :aria-label="t('live.refreshNow')"
+              @click="handleManualRefresh"
+            >
+              <span :class="{ spin: isRefreshing }" aria-hidden="true">↻</span>
+            </button>
+            <button
+              type="button"
+              class="btn-live-options is-hero"
+              :class="{ open: optionsOpen }"
+              @click="optionsOpen = !optionsOpen"
+            >
+              <span>⚙</span>
+              <span>{{ t('live.optionsBtn') }}</span>
+              <span class="opt-caret">{{ optionsOpen ? '▴' : '▾' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="optionsOpen" class="live-options-drawer in-hero">
+          <div class="lo-row">
+            <label class="auto-refresh-toggle">
+              <input type="checkbox" v-model="autoRefresh" />
+              <span class="toggle-track" aria-hidden="true">
+                <span class="toggle-thumb"></span>
+              </span>
+              <span class="toggle-text">{{ t('live.autoRefresh') }}</span>
+            </label>
+
+            <button
+              type="button"
+              class="lo-chip-btn"
+              :class="{ active: showSquadTools }"
+              @click="showSquadTools = !showSquadTools"
+            >
+              {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
+            </button>
+
+            <button
+              v-if="auth.isAdmin.value"
+              type="button"
+              class="lo-chip-btn finish"
+              :disabled="isFinishingSession"
+              @click="handleFinishLiveSession"
+            >
+              {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
+            </button>
+
+            <RouterLink
+              v-if="snapshot?.session_id"
+              :to="`/sessions/${snapshot.session_id}`"
+              class="lo-chip-link"
+            >
+              {{ t('live.openSessionDetails') }}
+            </RouterLink>
+            <RouterLink to="/sessions" class="lo-chip-link">
+              {{ t('live.goToSessions') }}
+            </RouterLink>
+          </div>
+
+          <div class="lo-meta">
+            <span v-if="lastUpdatedLabel" class="live-updated-label">
+              {{ t('live.lastUpdated', { time: lastUpdatedLabel }) }}
+            </span>
+            <span v-if="snapshot?.codex" class="live-updated-label">
+              #{{ snapshot.codex }}
+            </span>
+            <span v-if="displayEventDate" class="live-updated-label">
+              {{ displayEventDate }}
+            </span>
+            <span v-if="snapshot?.state && isLivePollingState && !isTabVisible" class="live-paused-chip">
+              {{ t('live.pausedBg') }}
+            </span>
+          </div>
+
+          <details v-if="auth.isAdmin.value" class="admin-codex-box nested" :open="codexPanelOpen || Boolean(activeCodexOverride)">
+            <summary @click.prevent="codexPanelOpen = !codexPanelOpen">
+              <span>🛠️ {{ t('live.adminCodexTitle') }}</span>
+              <span v-if="activeCodexOverride" class="codex-active-tag">
+                {{ t('live.adminCodexActive', { codex: activeCodexOverride }) }}
+              </span>
+            </summary>
+            <form class="admin-codex-form" @submit.prevent="applyCodexOverride">
+              <input
+                v-model="codexInput"
+                type="text"
+                inputmode="numeric"
+                class="codex-input"
+                :placeholder="t('live.adminCodexPh')"
+              />
+              <button type="submit" class="btn-codex-apply">{{ t('live.adminCodexApply') }}</button>
+              <button
+                v-if="activeCodexOverride"
+                type="button"
+                class="btn-codex-reset"
+                @click="resetCodexOverride"
+              >
+                {{ t('live.adminCodexReset') }}
+              </button>
+            </form>
+          </details>
         </div>
 
         <div class="lwh-grid">
@@ -1276,8 +1331,136 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <!-- AUTORSKI LEKKI TICKER FANTASKI (inspirowany przejrzystością FIS, własny styl alpejski) -->
+      <!-- ZJEDNOCZONY PANEL LIVE + TICKER SKOKÓW (status, zawody, odśwież/opcje i aktualny/następny skoczek) -->
       <section v-else class="alpine-ticker" role="region" :aria-label="t('live.scoreboardAria')">
+        <div class="at-header">
+          <div class="at-header-left">
+            <div class="live-state-pill" :class="`st-${(snapshot?.state || 'IDLE').toLowerCase()}`">
+              <span class="state-dot" :class="{ pulsing: snapshot?.state === 'LIVE' }"></span>
+              <span>{{ stateBadgeLabel }}</span>
+            </div>
+            <span class="tb-title-inline">
+              <CountryFlag v-if="displayEventCountry" :code="displayEventCountry" size="xs" />
+              <strong>{{ displayEventPlace }}</strong>
+              <span class="tb-round-chip">{{ formattedRoundLabel }}</span>
+              <small v-if="displayEventTime" class="tb-time-inline tabular-nums">{{ displayEventTime }}</small>
+              <span v-if="startingSoonCountdownText" class="tb-countdown-chip font-mono">
+                ⏳ {{ startingSoonCountdownText }}
+              </span>
+            </span>
+          </div>
+
+          <div class="live-topbar-controls">
+            <button
+              type="button"
+              class="btn-live-icon"
+              :disabled="isRefreshing"
+              :title="t('live.refreshNow')"
+              :aria-label="t('live.refreshNow')"
+              @click="handleManualRefresh"
+            >
+              <span :class="{ spin: isRefreshing }" aria-hidden="true">↻</span>
+            </button>
+            <button
+              type="button"
+              class="btn-live-options"
+              :class="{ open: optionsOpen }"
+              @click="optionsOpen = !optionsOpen"
+            >
+              <span>⚙</span>
+              <span>{{ t('live.optionsBtn') }}</span>
+              <span class="opt-caret">{{ optionsOpen ? '▴' : '▾' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="optionsOpen" class="live-options-drawer in-ticker">
+          <div class="lo-row">
+            <label class="auto-refresh-toggle">
+              <input type="checkbox" v-model="autoRefresh" />
+              <span class="toggle-track" aria-hidden="true">
+                <span class="toggle-thumb"></span>
+              </span>
+              <span class="toggle-text">{{ t('live.autoRefresh') }}</span>
+            </label>
+
+            <button
+              type="button"
+              class="lo-chip-btn"
+              :class="{ active: showSquadTools }"
+              @click="showSquadTools = !showSquadTools"
+            >
+              {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
+            </button>
+
+            <button
+              v-if="auth.isAdmin.value"
+              type="button"
+              class="lo-chip-btn finish"
+              :disabled="isFinishingSession"
+              @click="handleFinishLiveSession"
+            >
+              {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
+            </button>
+
+            <RouterLink
+              v-if="snapshot?.session_id"
+              :to="`/sessions/${snapshot.session_id}`"
+              class="lo-chip-link"
+            >
+              {{ t('live.openSessionDetails') }}
+            </RouterLink>
+            <RouterLink to="/sessions" class="lo-chip-link">
+              {{ t('live.goToSessions') }}
+            </RouterLink>
+          </div>
+
+          <div class="lo-meta">
+            <span v-if="lastUpdatedLabel" class="live-updated-label">
+              {{ t('live.lastUpdated', { time: lastUpdatedLabel }) }}
+            </span>
+            <span v-if="snapshot?.codex" class="live-updated-label">
+              #{{ snapshot.codex }}
+            </span>
+            <span v-if="displayEventDate" class="live-updated-label">
+              {{ displayEventDate }}
+            </span>
+            <span v-if="jumperCount > 0" class="live-updated-label">
+              {{ formatJumpersCount(jumperCount) }}
+            </span>
+            <span v-if="snapshot?.state && isLivePollingState && !isTabVisible" class="live-paused-chip">
+              {{ t('live.pausedBg') }}
+            </span>
+          </div>
+
+          <details v-if="auth.isAdmin.value" class="admin-codex-box nested" :open="codexPanelOpen || Boolean(activeCodexOverride)">
+            <summary @click.prevent="codexPanelOpen = !codexPanelOpen">
+              <span>🛠️ {{ t('live.adminCodexTitle') }}</span>
+              <span v-if="activeCodexOverride" class="codex-active-tag">
+                {{ t('live.adminCodexActive', { codex: activeCodexOverride }) }}
+              </span>
+            </summary>
+            <form class="admin-codex-form" @submit.prevent="applyCodexOverride">
+              <input
+                v-model="codexInput"
+                type="text"
+                inputmode="numeric"
+                class="codex-input"
+                :placeholder="t('live.adminCodexPh')"
+              />
+              <button type="submit" class="btn-codex-apply">{{ t('live.adminCodexApply') }}</button>
+              <button
+                v-if="activeCodexOverride"
+                type="button"
+                class="btn-codex-reset"
+                @click="resetCodexOverride"
+              >
+                {{ t('live.adminCodexReset') }}
+              </button>
+            </form>
+          </details>
+        </div>
+
         <div class="at-main">
           <!-- NEXT -->
           <div v-if="nextJumpRef" class="at-row is-next">
@@ -1923,27 +2106,51 @@ onUnmounted(() => {
   gap: 7px;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
   letter-spacing: 0.04em;
-  background: #1e293b;
-  color: #cbd5e1;
-  border: 1px solid #334155;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 
 .live-state-pill.st-live {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+}
+
+.live-state-pill.st-starting_soon {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-border);
+}
+
+.live-state-pill.st-finished {
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border-color: var(--color-success-border);
+}
+
+.live-waiting-hero .live-state-pill {
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.live-waiting-hero .live-state-pill.st-live {
   background: rgba(239, 68, 68, 0.2);
   color: #fecaca;
   border-color: rgba(239, 68, 68, 0.6);
 }
 
-.live-state-pill.st-starting_soon {
+.live-waiting-hero .live-state-pill.st-starting_soon {
   background: rgba(245, 158, 11, 0.2);
   color: #fde68a;
   border-color: rgba(245, 158, 11, 0.55);
 }
 
-.live-state-pill.st-finished {
+.live-waiting-hero .live-state-pill.st-finished {
   background: rgba(16, 185, 129, 0.2);
   color: #a7f3d0;
   border-color: rgba(16, 185, 129, 0.5);
@@ -1992,7 +2199,7 @@ onUnmounted(() => {
   gap: 8px;
   cursor: pointer;
   font-size: 0.82rem;
-  color: #e2e8f0;
+  color: var(--color-text-secondary);
   user-select: none;
 }
 
@@ -2381,6 +2588,84 @@ onUnmounted(() => {
   gap: 0.65rem;
   flex-wrap: wrap;
   margin-bottom: 0.9rem;
+}
+
+.lwh-top-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.idle-top-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.at-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.at-header-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.live-options-drawer.in-panel {
+  width: 100%;
+  text-align: left;
+  border-radius: 10px;
+}
+
+.live-options-drawer.in-hero {
+  margin-bottom: 1rem;
+  background: rgba(15, 23, 42, 0.72);
+  border-color: var(--color-hero-border);
+  color: var(--color-hero-text);
+}
+
+.live-options-drawer.in-hero .auto-refresh-toggle,
+.live-options-drawer.in-hero .toggle-text {
+  color: var(--color-hero-text);
+}
+
+.live-options-drawer.in-ticker {
+  border: none;
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-radius: 0;
+  background: var(--color-surface-subtle);
+}
+
+.btn-live-icon.is-hero,
+.btn-live-options.is-hero {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--color-hero-border);
+  color: var(--color-hero-text);
+}
+
+.btn-live-icon.is-hero:hover:not(:disabled),
+.btn-live-options.is-hero:hover,
+.btn-live-options.is-hero.open {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #ffffff;
 }
 
 .lwh-eyebrow {

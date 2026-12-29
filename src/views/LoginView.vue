@@ -140,7 +140,7 @@ onMounted(() => {
               <p>{{ t('login.featDbDesc') }}</p>
             </div>
           </div>
-          <div class="feature-card pro-highlight">
+          <div class="feature-card">
             <div class="f-icon">🔮</div>
             <div>
               <h3>{{ t('login.featAiTitle') }}</h3>
@@ -177,7 +177,6 @@ onMounted(() => {
         </div>
 
         <div class="google-section">
-          <label class="section-label">{{ t('auth.googleFastLabel') }}</label>
           <div id="login-page-google-btn" class="google-btn-wrap"></div>
           <p v-if="gsiError" class="login-error">{{ gsiError }}</p>
         </div>
@@ -303,11 +302,6 @@ onMounted(() => {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-}
-
-.feature-card.pro-highlight {
-  border-color: rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.08);
 }
 
 .f-icon {
