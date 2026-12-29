@@ -82,7 +82,9 @@ const effectiveTab = computed<PkTab>(() =>
 const nowMs = ref(Date.now())
 let clockTimer: ReturnType<typeof setInterval> | null = null
 
-const maxPerCountry = computed(() => config.value.max_per_country ?? 3)
+const maxPerCountry = computed(
+  () => clubResp.value?.max_per_country ?? config.value.max_per_country ?? 3,
+)
 const freeTransfersLimit = computed(
   () => clubResp.value?.free_transfers_per_gw ?? config.value.free_transfers_per_gw ?? 2,
 )

@@ -16,6 +16,7 @@ const pkSettingsDisabled = ref(false)
 const pkTransferPolicy = ref<'1_bank_2' | '2_no_bank' | '2_bank_3'>('2_no_bank')
 const pkDeadlineBasis = ref<'COMPETITION' | 'QUA'>('COMPETITION')
 const pkDeadlineOffsetMinutes = ref<0 | 15 | 30 | 60>(0)
+const pkMaxPerCountry = ref<1 | 2 | 3>(3)
 const pkBonusFullSquad = ref(4)
 const pkBonusCaptain = ref(4)
 const pkBonusWildcard = ref(2)
@@ -48,6 +49,8 @@ const loadFantasyPkSettings = async () => {
       | 15
       | 30
       | 60
+    const rawCountryLimit = Number(data.max_per_country ?? 3)
+    pkMaxPerCountry.value = ([1, 2, 3].includes(rawCountryLimit) ? rawCountryLimit : 3) as 1 | 2 | 3
     pkBonusFullSquad.value = Number(data.bonus_limits?.FULL_SQUAD ?? 4)
     pkBonusCaptain.value = Number(data.bonus_limits?.CAPTAIN ?? 4)
     pkBonusWildcard.value = Number(data.bonus_limits?.WILDCARD ?? 2)
@@ -70,6 +73,7 @@ const saveFantasyPkSettings = async () => {
         transfer_policy: pkTransferPolicy.value,
         deadline_basis: pkDeadlineBasis.value,
         deadline_offset_minutes: pkDeadlineOffsetMinutes.value,
+        max_per_country: pkMaxPerCountry.value,
         bonus_limits: {
           FULL_SQUAD: Math.max(0, Math.min(50, Number(pkBonusFullSquad.value) || 0)),
           CAPTAIN: Math.max(0, Math.min(50, Number(pkBonusCaptain.value) || 0)),
@@ -92,6 +96,8 @@ const saveFantasyPkSettings = async () => {
       | 15
       | 30
       | 60
+    const rawCountryLimit = Number(data.max_per_country ?? pkMaxPerCountry.value)
+    pkMaxPerCountry.value = ([1, 2, 3].includes(rawCountryLimit) ? rawCountryLimit : 3) as 1 | 2 | 3
     pkBonusFullSquad.value = Number(data.bonus_limits?.FULL_SQUAD ?? pkBonusFullSquad.value)
     pkBonusCaptain.value = Number(data.bonus_limits?.CAPTAIN ?? pkBonusCaptain.value)
     pkBonusWildcard.value = Number(data.bonus_limits?.WILDCARD ?? pkBonusWildcard.value)
@@ -197,6 +203,26 @@ onMounted(() => {
         </div>
 
         <div class="pk-opt-section">
+          <h4>{{ t('admin.fantasyCountryLimitHeading') }}</h4>
+          <p class="pk-opt-hint">{{ t('admin.fantasyCountryLimitSub') }}</p>
+          <div class="pk-country-limit-grid">
+            <label
+              v-for="opt in ([
+                { value: 1, label: t('admin.fantasyCountryLimit1') },
+                { value: 2, label: t('admin.fantasyCountryLimit2') },
+                { value: 3, label: t('admin.fantasyCountryLimit3') },
+              ] as const)"
+              :key="opt.value"
+              class="pk-offset-pill"
+              :class="{ active: pkMaxPerCountry === opt.value }"
+            >
+              <input v-model.number="pkMaxPerCountry" type="radio" :value="opt.value" />
+              <span>{{ opt.label }}</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="pk-opt-section">
           <h4>{{ t('admin.fantasyBonusesHeading') }}</h4>
           <div class="pk-bonus-inputs">
             <label class="pk-bonus-field">
@@ -279,6 +305,18 @@ onMounted(() => {
 .pk-offset-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pk-opt-hint {
+  margin: -4px 0 10px;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.pk-country-limit-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -397,6 +435,7 @@ onMounted(() => {
 @media (max-width: 768px) {
   .pk-policy-grid,
   .pk-deadline-grid,
+  .pk-country-limit-grid,
   .pk-bonus-inputs {
     grid-template-columns: 1fr;
   }

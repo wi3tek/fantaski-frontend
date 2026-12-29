@@ -430,10 +430,11 @@ const benchValue = computed(() =>
         </div>
 
         <div class="arena-row">
-          <button
+          <div
             v-for="(player, idx) in starters"
             :key="`pk-s-${idx}-${player?.fis_code ?? 'empty'}`"
-            type="button"
+            role="button"
+            tabindex="0"
             class="arena-tile is-starter"
             :class="{
               'is-empty': !player,
@@ -449,6 +450,8 @@ const benchValue = computed(() =>
             @pointerdown="handleTilePointerDown($event, 'starter', idx, player)"
             @contextmenu="dragState?.active && $event.preventDefault()"
             @click="handleTileClick('starter', idx, player)"
+            @keydown.enter.self="handleTileClick('starter', idx, player)"
+            @keydown.space.self.prevent="handleTileClick('starter', idx, player)"
           >
             <template v-if="player">
               <div class="at-top">
@@ -461,14 +464,27 @@ const benchValue = computed(() =>
                     :title="player.on_start_list ? t('fantasyPk.onStartListYes') : t('fantasyPk.onStartListNo')"
                   ></span>
                 </div>
-                <span
-                  v-if="captainFisCode === player.fis_code"
-                  class="at-cap-pill"
-                  :class="{ 'cap-double': activeBonus === 'CAPTAIN' }"
-                  :title="activeBonus === 'CAPTAIN' ? t('fantasyPk.captainDoubleBadge') : t('fantasyPk.captainBadge')"
-                >
-                  {{ activeBonus === 'CAPTAIN' ? 'C×2' : 'C' }}
-                </span>
+                <div class="at-top-right">
+                  <span
+                    v-if="captainFisCode === player.fis_code"
+                    class="at-cap-pill"
+                    :class="{ 'cap-double': activeBonus === 'CAPTAIN' }"
+                    :title="activeBonus === 'CAPTAIN' ? t('fantasyPk.captainDoubleBadge') : t('fantasyPk.captainBadge')"
+                  >
+                    {{ activeBonus === 'CAPTAIN' ? 'C×2' : 'C' }}
+                  </span>
+                  <button
+                    v-if="!isLocked"
+                    type="button"
+                    class="at-remove-btn"
+                    :title="t('fantasyPk.removeFromSquadTooltip')"
+                    :aria-label="`${t('fantasyPk.removeFromSquadTooltip')}: ${player.full_name}`"
+                    @pointerdown.stop
+                    @click.stop="emit('remove-slot', { zone: 'starter', index: idx })"
+                  >
+                    ×
+                  </button>
+                </div>
               </div>
 
               <div class="at-bib-wrap" aria-hidden="true">
@@ -503,7 +519,7 @@ const benchValue = computed(() =>
                 <span class="empty-label">{{ t('fantasyPk.emptySlotShort') }}</span>
               </div>
             </template>
-          </button>
+          </div>
         </div>
 
         <!-- BENCH DIVIDER -->
@@ -521,8 +537,9 @@ const benchValue = computed(() =>
             :key="`pk-b-${idx}-${player?.fis_code ?? 'empty'}`"
             class="bench-slot-col"
           >
-            <button
-              type="button"
+            <div
+              role="button"
+              tabindex="0"
               class="arena-tile is-bench"
               :class="{
                 'is-empty': !player,
@@ -539,6 +556,8 @@ const benchValue = computed(() =>
               @pointerdown="handleTilePointerDown($event, 'bench', idx, player)"
               @contextmenu="dragState?.active && $event.preventDefault()"
               @click="handleTileClick('bench', idx, player)"
+              @keydown.enter.self="handleTileClick('bench', idx, player)"
+              @keydown.space.self.prevent="handleTileClick('bench', idx, player)"
             >
               <template v-if="player">
                 <div class="at-top">
@@ -548,12 +567,25 @@ const benchValue = computed(() =>
                     </span>
                     <CountryFlag v-if="player.country_code" :code="player.country_code" size="xs" />
                   </div>
-                  <span
-                    v-if="startListFound"
-                    class="at-startlist-dot"
-                    :class="player.on_start_list ? 'sl-yes' : 'sl-no'"
-                    :title="player.on_start_list ? t('fantasyPk.onStartListYes') : t('fantasyPk.onStartListNo')"
-                  ></span>
+                  <div class="at-top-right">
+                    <span
+                      v-if="startListFound"
+                      class="at-startlist-dot"
+                      :class="player.on_start_list ? 'sl-yes' : 'sl-no'"
+                      :title="player.on_start_list ? t('fantasyPk.onStartListYes') : t('fantasyPk.onStartListNo')"
+                    ></span>
+                    <button
+                      v-if="!isLocked"
+                      type="button"
+                      class="at-remove-btn"
+                      :title="t('fantasyPk.removeFromSquadTooltip')"
+                      :aria-label="`${t('fantasyPk.removeFromSquadTooltip')}: ${player.full_name}`"
+                      @pointerdown.stop
+                      @click.stop="emit('remove-slot', { zone: 'bench', index: idx })"
+                    >
+                      ×
+                    </button>
+                  </div>
                 </div>
 
                 <div class="at-bib-wrap" aria-hidden="true">
@@ -587,7 +619,7 @@ const benchValue = computed(() =>
                   <span class="empty-plus">+</span>
                 </div>
               </template>
-            </button>
+            </div>
 
             <div v-if="!isLocked && player" class="bench-reorder-bar">
               <button
@@ -907,6 +939,7 @@ const benchValue = computed(() =>
 .arena-tile {
   position: relative;
   z-index: 2;
+  box-sizing: border-box;
   appearance: none;
   width: 100%;
   border: 1px solid rgba(148, 163, 184, 0.24);
@@ -1078,6 +1111,39 @@ const benchValue = computed(() =>
   align-items: center;
   gap: 4px;
   min-width: 0;
+}
+
+.at-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.at-remove-btn {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.at-remove-btn:hover {
+  opacity: 1;
+  background: rgba(220, 38, 38, 0.88);
+  border-color: rgba(252, 165, 165, 0.75);
+  color: #ffffff;
 }
 
 .bench-order-pill {
@@ -1560,6 +1626,16 @@ const benchValue = computed(() =>
 
   .at-bib-wrap {
     height: 38px;
+  }
+
+  .at-top-right {
+    gap: 2px;
+  }
+
+  .at-remove-btn {
+    width: 15px;
+    height: 15px;
+    font-size: 0.7rem;
   }
 
   .at-bib-wrap :deep(.at-suit-svg) {

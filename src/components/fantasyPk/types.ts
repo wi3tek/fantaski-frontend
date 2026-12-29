@@ -15,6 +15,7 @@ export interface PkConfig {
   starters_count?: number
   bench_count?: number
   max_per_country?: number
+  available_max_per_country?: number[]
   transfer_policy?: '1_bank_2' | '2_no_bank' | '2_bank_3' | string
   free_transfers_per_gw?: number
   max_banked_transfers?: number
@@ -132,6 +133,7 @@ export interface PkMyClubResponse {
   bank_enabled?: boolean
   deadline_basis?: 'COMPETITION' | 'QUA' | string
   deadline_offset_minutes?: number
+  max_per_country?: number
   lock_reason: string
   next_gameweek: PkGameweek | null
   active_locked_gameweek: PkGameweek | null
