@@ -836,11 +836,18 @@ const emptyRowColspan = computed(() => {
           @click="stat.hasData ? toggleAthleteExpansion(stat.name) : null"
         >
           <div class="amc-head">
-            <div class="amc-title-wrap">
-              <span v-if="stat.hasData" class="expansion-chevron">{{
-                expandedAthlete === stat.name ? '▼' : '▶'
-              }}</span>
-              <strong class="amc-athlete-name">{{ stat.name }}</strong>
+            <div class="amc-title-row">
+              <div class="amc-name-col">
+                <span v-if="stat.hasData" class="expansion-chevron">{{
+                  expandedAthlete === stat.name ? '▼' : '▶'
+                }}</span>
+                <strong class="amc-athlete-name">{{ stat.name }}</strong>
+              </div>
+              <span v-if="auth.isPro.value && stat.price != null" class="amc-price-tag tabular-nums">
+                {{ Number(stat.price).toFixed(1) }}
+              </span>
+            </div>
+            <div class="amc-badges-row">
               <span
                 v-if="getRowBadge(stat) === 'value'"
                 class="form-signal-badge badge-value"
@@ -855,16 +862,13 @@ const emptyRowColspan = computed(() => {
               >
                 {{ t('form.badgeHot') }}
               </span>
-              <span v-if="auth.isPro.value && stat.price != null" class="badge price-badge-fantasy">
-                {{ Number(stat.price).toFixed(1) }}
-              </span>
               <span v-if="stat.hasData" class="amc-jumps-pill">
                 {{ t('analytics.jumpsCount', { count: stat.jumpCount }) }}
               </span>
+              <span v-if="stat.hasData" :class="['trend-badge', stat.trendClass]">
+                {{ stat.trendIcon }} {{ stat.trendText }}
+              </span>
             </div>
-            <span v-if="stat.hasData" :class="['trend-badge', stat.trendClass]">
-              {{ stat.trendIcon }} {{ stat.trendText }}
-            </span>
           </div>
 
           <div
@@ -1700,6 +1704,8 @@ const emptyRowColspan = computed(() => {
 .filter-search-input {
   border: none;
   outline: none;
+  background: transparent;
+  color: var(--color-text);
   font-size: 0.82rem;
   width: 100%;
 }
@@ -2215,8 +2221,10 @@ const emptyRowColspan = computed(() => {
     gap: 8px;
   }
   .filter-search-box {
+    flex: 0 0 auto;
     width: 100%;
     min-width: 0;
+    min-height: 34px;
     box-sizing: border-box;
   }
   .filter-search-input {
@@ -2246,13 +2254,17 @@ const emptyRowColspan = computed(() => {
     width: 100%;
     font-size: 0.78rem !important;
   }
+  .analytics-card {
+    padding: 10px 10px;
+    margin-top: 8px;
+  }
   .mobile-analytics-controls {
     flex-direction: column;
-    gap: 6px;
-    padding: 9px 10px;
+    gap: 8px;
+    padding: 8px;
     background: var(--color-surface-subtle);
     border: 1px solid var(--color-border-subtle);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     margin-bottom: 10px;
   }
   .mac-sort-row {
@@ -2270,13 +2282,14 @@ const emptyRowColspan = computed(() => {
   .mac-select {
     flex: 1;
     min-width: 0;
-    padding: 5px 8px;
+    padding: 6px 24px 6px 8px;
     border: 1px solid var(--color-border);
     border-radius: 6px;
     background: var(--color-surface);
     color: var(--color-text);
-    font-size: 0.8rem !important;
+    font-size: 0.78rem !important;
     font-weight: 600;
+    text-overflow: ellipsis;
   }
   .mac-order-btn {
     padding: 5px 9px;
@@ -2286,8 +2299,9 @@ const emptyRowColspan = computed(() => {
     color: var(--color-info-text);
     font-size: 0.74rem;
     font-weight: 700;
-    min-height: 34px;
+    min-height: 32px;
     flex-shrink: 0;
+    white-space: nowrap;
   }
   .mac-view-switch {
     display: grid;
@@ -2333,12 +2347,19 @@ const emptyRowColspan = computed(() => {
   }
   .amc-head {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
   }
-  .amc-title-wrap {
+  .amc-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+  .amc-name-col {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -2346,11 +2367,31 @@ const emptyRowColspan = computed(() => {
     flex: 1;
   }
   .amc-athlete-name {
-    font-size: 0.87rem;
+    font-size: 0.94rem;
+    font-weight: 800;
     color: var(--color-text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .amc-price-tag {
+    flex-shrink: 0;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+    border: 1px solid var(--color-info-border);
+    padding: 1px 7px;
+    border-radius: 6px;
+  }
+  .amc-badges-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .amc-badges-row .form-signal-badge {
+    margin-left: 0;
   }
   .amc-kpi-grid {
     display: grid;
@@ -2481,30 +2522,36 @@ const emptyRowColspan = computed(() => {
   .mac-topic-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-    background: var(--color-border);
+    gap: 3px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-subtle);
     padding: 3px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
   }
 
   .mac-topic-tab {
     border: none;
     background: transparent;
     color: var(--color-text-muted);
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     font-weight: 700;
     padding: 6px 4px;
-    border-radius: 6px;
+    border-radius: 5px;
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    min-width: 0;
+    text-align: center;
   }
 
   .mac-topic-tab.active {
-    background: var(--color-surface);
-    color: #0284c7;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    background: var(--color-primary);
+    color: #ffffff;
+  }
+
+  :global(:root[data-theme="dark"]) .mac-topic-tab.active {
+    color: #0b1220;
   }
 
   .amc-hills-tab {
@@ -2520,14 +2567,11 @@ const emptyRowColspan = computed(() => {
   }
 
   .mobile-desktop-hint {
-    background: var(--color-info-soft);
-    color: var(--color-info-text);
-    border: 1px solid var(--color-info-border);
-    border-radius: var(--radius-sm);
-    padding: 7px 10px;
-    font-size: 0.74rem;
-    font-weight: 600;
-    line-height: 1.35;
+    color: var(--color-text-muted);
+    font-size: 0.71rem;
+    font-weight: 500;
+    line-height: 1.3;
+    padding: 0 2px;
   }
 
   .amc-kpi-grid {

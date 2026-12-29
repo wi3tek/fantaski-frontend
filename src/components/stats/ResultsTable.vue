@@ -788,15 +788,11 @@ const getSessionName = (code: string) => formatSessionType(code)
 @media (max-width: 768px), (max-width: 960px) and (max-height: 520px) {
   .mobile-only-block {
     display: block;
-    background: var(--color-info-soft);
-    color: var(--color-info-text);
-    border: 1px solid var(--color-info-border);
-    border-radius: var(--radius-sm);
-    padding: 7px 10px;
-    font-size: 0.74rem;
-    font-weight: 600;
-    margin: 8px 8px 6px;
-    line-height: 1.35;
+    color: var(--color-text-muted);
+    font-size: 0.71rem;
+    font-weight: 500;
+    padding: 6px 10px 2px;
+    line-height: 1.3;
   }
 }
 

@@ -1734,6 +1734,19 @@ const submitSearch = () => {
     padding: 5px 5px;
     gap: 4px;
   }
+}
+
+@media (max-width: 420px) {
+  .mode-tab-btn :deep(.app-icon) {
+    display: none;
+  }
+  .mode-tab-btn {
+    font-size: 0.75rem;
+    padding: 6px 4px;
+  }
+}
+
+@media (max-width: 768px), (max-width: 960px) and (max-height: 520px) {
   .prices-updated-meta {
     font-size: 0.69rem;
   }
