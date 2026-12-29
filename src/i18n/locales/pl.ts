@@ -339,7 +339,7 @@ export const pl = {
   'auth.modalSub':
     'Zaloguj się, aby uzyskać dostęp do pełnych klasyfikacji i narzędzi analitycznych.',
   'auth.googleLabel': 'Logowanie kontem Google',
-  'auth.googleFastLabel': 'Szybkie logowanie kontem Google',
+  'auth.googleFastLabel': '',
   'auth.googleHint': 'Bezpieczne logowanie OAuth 2.0 przez konto Google',
   'auth.emailSep': 'lub szybkie logowanie e-mail',
   'auth.devSep': 'lub szybkie logowanie dev',
@@ -385,12 +385,10 @@ export const pl = {
     'Ta sekcja administracyjna jest zastrzeżona. Skontaktuj się z administratorem serwisu.',
   'router.blockedBadge': 'ZABLOKOWANE',
   'router.loginReqTitle': 'Wymagane logowanie',
-  'router.loginReqMsg':
-    'Zaloguj się aby uzyskać pełny dostęp do FantaSKI',
+  'router.loginReqMsg': 'Zaloguj się aby uzyskać pełny dostęp do FantaSKI',
   'router.loginReqBadge': 'STOP',
   'router.proLoginTitle': 'Wymagane logowanie',
-  'router.proLoginMsg':
-    'Dostęp do modułu Prognoz AI wymaga zalogowania i aktywnego konta PRO.',
+  'router.proLoginMsg': 'Dostęp do modułu Prognoz AI wymaga zalogowania i aktywnego konta PRO.',
   'router.proReqTitle': 'Wymagany pakiet FantaSKI PRO',
   'router.proReqMsg':
     'Prognozy wyników i modele sztucznej inteligencji (AI) są dostępne wyłącznie w ramach pakietu FantaSKI PRO. Skontaktuj się z administratorem serwisu, aby aktywować pakiet.',
@@ -399,8 +397,8 @@ export const pl = {
   'login.badge': 'SEZON ZIMOWY 2026/27',
   'login.subtitle':
     'Twoje centrum skoków narciarskich: wyniki FIS, porównywarka skoczków, ligi Drafta oraz prognozy AI na zawody.',
-  'login.cardTitle': 'Logowanie',
-  'login.cardSub': 'Zaloguj przez Google',
+  'login.cardTitle': 'Zaloguj się',
+  'login.cardSub': 'Szybkie logowanie kontem Google',
   'login.devTitle': 'Logowanie testowe (Dev)',
   'login.devBtn': 'Zaloguj się',
   'login.guestHint': 'Przeglądaj jako gość:',
@@ -408,8 +406,7 @@ export const pl = {
   'login.featDraftDesc':
     'Załóż własną ligę lub dołącz 8-znakowym kodem od znajomych i zbieraj punkty w trakcie sezonu.',
   'login.featStatsTitle': 'Porównywarka Skoczków',
-  'login.featStatsDesc':
-    'Zestawiaj formę i serie skoków w zaawansowanej Porównywarce',
+  'login.featStatsDesc': 'Zestawiaj formę i serie skoków w zaawansowanej Porównywarce',
   'login.featDbTitle': 'Baza FIS & Kalendarz PŚ',
   'login.featDbDesc':
     'Kompletne wyniki treningów, kwalifikacji, konkursów, profile skoczni oraz klasyfikacje generalne FIS.',
@@ -708,18 +705,21 @@ export const pl = {
   'athleteDetail.priceHistory.colRank': 'Miejsce',
   'athleteDetail.priceHistory.colStatus': 'Status',
   'athleteDetail.pkPriceHistory.title': 'Historia cen PK (COC)',
-  'athleteDetail.pkPriceHistory.subtitle': 'Wycena w Pucharze Kontynentalnym aktualizowana po każdym konkursie indywidualnym.',
+  'athleteDetail.pkPriceHistory.subtitle':
+    'Wycena w Pucharze Kontynentalnym aktualizowana po każdym konkursie indywidualnym.',
   'athleteDetail.pkPriceHistory.statCurrent': 'Obecna',
   'athleteDetail.pkPriceHistory.seedLabel': 'Wycena startowa PK',
   'athleteDetail.pkPriceHistory.colPts': 'Pkt PK',
   'athleteDetail.enginePriceHistory.title': 'Wycena silnika FantaSKI',
-  'athleteDetail.enginePriceHistory.subtitle': 'Niezależne serie cenowe aktualizowane po każdym konkursie indywidualnym w danym cyklu.',
+  'athleteDetail.enginePriceHistory.subtitle':
+    'Niezależne serie cenowe aktualizowane po każdym konkursie indywidualnym w danym cyklu.',
   'athleteDetail.enginePriceHistory.tierWc': 'PŚ (WC)',
   'athleteDetail.enginePriceHistory.tierCoc': 'PK (COC)',
   'athleteDetail.enginePriceHistory.tierFc': 'FIS Cup (FC)',
   'athleteDetail.enginePriceHistory.seedLabel': 'Wycena startowa ({tier})',
   'athleteDetail.enginePriceHistory.colPts': 'Pkt {tier}',
-  'athleteDetail.enginePriceHistory.emptyNote': 'Brak historii wycen silnika FantaSKI dla tego zawodnika (wyceny dotyczą wyłącznie aktywnych skoczków z historią startów).',
+  'athleteDetail.enginePriceHistory.emptyNote':
+    'Brak historii wycen silnika FantaSKI dla tego zawodnika (wyceny dotyczą wyłącznie aktywnych skoczków z historią startów).',
 
   // === SESSIONS ===
   'sessions.shownCount': 'Wyświetlono {count} sesji',
@@ -1215,16 +1215,20 @@ export const pl = {
   'admin.tabMessages': 'Wiadomości',
   'admin.tabFantasy': 'Opcje fantasy',
   'admin.fantasyTitle': 'Opcje Fantasy PK',
-  'admin.fantasySubtitle': 'Dynamiczne ustawienia transferów, deadline’u, limitu na kraj i limitów bonusów na sezon — zmiany działają natychmiast dla wszystkich klubów (1 konkurs = 1 kolejka).',
+  'admin.fantasySubtitle':
+    'Dynamiczne ustawienia transferów, deadline’u, limitu na kraj i limitów bonusów na sezon — zmiany działają natychmiast dla wszystkich klubów (1 konkurs = 1 kolejka).',
   'admin.fantasyDisabledMsg': 'Moduł Fantasy PK jest wyłączony (FANTASY_PK_ENABLED=false).',
   'admin.fantasyLoadError': 'Nie udało się pobrać opcji Fantasy PK.',
   'admin.fantasySaveError': 'Nie udało się zapisać opcji Fantasy PK.',
-  'admin.fantasySaveSuccess': 'Zapisano opcje Fantasy PK i zaktualizowano transfery ({count} klubów).',
+  'admin.fantasySaveSuccess':
+    'Zapisano opcje Fantasy PK i zaktualizowano transfery ({count} klubów).',
   'admin.fantasyDeadlineHeading': 'Ustawienia deadline’u kolejki',
   'admin.fantasyDeadlineBasisCompTitle': 'Przed konkursem',
-  'admin.fantasyDeadlineBasisCompDesc': 'Deadline liczony od oficjalnej godziny startu konkursu PK (COMPETITION).',
+  'admin.fantasyDeadlineBasisCompDesc':
+    'Deadline liczony od oficjalnej godziny startu konkursu PK (COMPETITION).',
   'admin.fantasyDeadlineBasisQuaTitle': 'Przed kwalifikacjami',
-  'admin.fantasyDeadlineBasisQuaDesc': 'Deadline liczony od startu kwalifikacji (QUA); gdy brak QUA w weekendzie PK, bezpieczny fallback do konkursu.',
+  'admin.fantasyDeadlineBasisQuaDesc':
+    'Deadline liczony od startu kwalifikacji (QUA); gdy brak QUA w weekendzie PK, bezpieczny fallback do konkursu.',
   'admin.fantasyDeadlineOffsetLabel': 'Wyprzedzenie przed startem:',
   'admin.fantasyDeadlineOffset0': '0 min (o starcie)',
   'admin.fantasyDeadlineOffset15': '15 min przed',
@@ -1232,26 +1236,33 @@ export const pl = {
   'admin.fantasyDeadlineOffset60': '60 min (1 h przed)',
   'admin.fantasyTransfersHeading': 'Zasady darmowych transferów (na każdy konkurs)',
   'admin.fantasyPolicy1Bank2Title': '1 / konkurs · kumulacja do 2',
-  'admin.fantasyPolicy1Bank2Desc': '1 darmowy transfer po każdym konkursie; niewykorzystany przechodzi na następny (maks. 2).',
+  'admin.fantasyPolicy1Bank2Desc':
+    '1 darmowy transfer po każdym konkursie; niewykorzystany przechodzi na następny (maks. 2).',
   'admin.fantasyPolicy2NoBankTitle': '2 / konkurs · bez kumulacji',
-  'admin.fantasyPolicy2NoBankDesc': 'Stałe 2 darmowe transfery na każdy konkurs, bez przenoszenia niewykorzystanych.',
+  'admin.fantasyPolicy2NoBankDesc':
+    'Stałe 2 darmowe transfery na każdy konkurs, bez przenoszenia niewykorzystanych.',
   'admin.fantasyPolicy2Bank3Title': '2 / konkurs · kumulacja do 3',
-  'admin.fantasyPolicy2Bank3Desc': '2 darmowe transfery po każdym konkursie; jeśli ktoś nie robił transferów, maks. 3 w banku.',
+  'admin.fantasyPolicy2Bank3Desc':
+    '2 darmowe transfery po każdym konkursie; jeśli ktoś nie robił transferów, maks. 3 w banku.',
   'admin.fantasyCountryLimitHeading': 'Limit zawodników z jednego kraju',
-  'admin.fantasyCountryLimitSub': 'Maksymalna liczba skoczków z tej samej reprezentacji w jednym 8-osobowym składzie.',
+  'admin.fantasyCountryLimitSub':
+    'Maksymalna liczba skoczków z tej samej reprezentacji w jednym 8-osobowym składzie.',
   'admin.fantasyCountryLimit1': '1 skoczek / kraj',
   'admin.fantasyCountryLimit2': '2 skoczków / kraj',
   'admin.fantasyCountryLimit3': '3 skoczków / kraj',
   'admin.fantasyBonusesHeading': 'Limity bonusów na sezon (liczba użyć)',
   'admin.fantasySaveBtn': 'Zapisz opcje fantasy',
   'admin.fantasyReplayTitle': 'Silnik cen FantaSKI — Replay sezonu 2027',
-  'admin.fantasyReplaySub': 'Odtwarza wyceny otwarcia sprzed sezonu 2027 oraz wszystkie rozegrane konkursy indywidualne 2027 (WC, COC, FC) chronologicznie.',
-  'admin.fantasyReplaySafetyNote': 'Bezpieczna operacja: nie zmienia zapisanych składów i punktów w klubach (pk_clubs, pk_gameweeks, pk_score_ledger) ani oficjalnych snapshotów ESM (esm_price_snapshots).',
+  'admin.fantasyReplaySub':
+    'Odtwarza wyceny otwarcia sprzed sezonu 2027 oraz wszystkie rozegrane konkursy indywidualne 2027 (WC, COC, FC) chronologicznie.',
+  'admin.fantasyReplaySafetyNote':
+    'Bezpieczna operacja: nie zmienia zapisanych składów i punktów w klubach (pk_clubs, pk_gameweeks, pk_score_ledger) ani oficjalnych snapshotów ESM (esm_price_snapshots).',
   'admin.fantasyReplayBtn': 'Odtwórz historię i ceny 2027 (WC/COC/FC)',
   'admin.fantasyReplayRunning': 'Odtwarzanie cen 2027...',
   'admin.fantasyReplayError': 'Nie udało się odtworzyć historii i cen 2027.',
   'admin.fantasyReplaySuccess': 'Odtworzono historię i ceny dla sezonu {season}:',
-  'admin.fantasyReplayTierLine': 'Start: {seedDate} · Konkursy: {comps} · Skoczkowie: {athletes} · Punkty historii: {points}',
+  'admin.fantasyReplayTierLine':
+    'Start: {seedDate} · Konkursy: {comps} · Skoczkowie: {athletes} · Punkty historii: {points}',
   'admin.scraperTitle': 'Pobierz Wyniki Konkursów z FIS',
   'admin.scraperSub':
     'Pobieranie oficjalnych wyników konkursowych oraz kwalifikacji do bazy danych.',
@@ -1340,7 +1351,8 @@ export const pl = {
   'sessions.koThPts': 'Nota',
   'sessions.koThEsm': 'ESM',
   'sessions.koThForm': 'Forma',
-  'sessions.koQuaRankHint': 'Miejsce w kwalifikacjach: #{rank} (rozstrzygnięte wg niższego numeru startowego Bib)',
+  'sessions.koQuaRankHint':
+    'Miejsce w kwalifikacjach: #{rank} (rozstrzygnięte wg niższego numeru startowego Bib)',
   'sessions.unknown': 'Nieznany',
   'hills.hierarchyBadge': 'Hierarchia 3-poziomowa',
   'hills.errFetchHierarchy': 'Nie udało się pobrać hierarchii skoczni z serwera.',
@@ -1407,7 +1419,7 @@ export const pl = {
   'search.freeLimitTitle': 'Limit konta podstawowego',
   'search.freeLimitSearchMsg':
     'Podstawowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników i 10 skoków. Przejdź na konto PRO,' +
- ' aby analizować dowolną liczbę skoczków i pełną historię.',
+    ' aby analizować dowolną liczbę skoczków i pełną historię.',
   'search.freeBadgeMax2': 'FREE: MAX 2',
   'search.fetchErrTitle': 'Błąd pobierania danych',
   'search.fetchErrBadge': 'BŁĄD',
@@ -1431,7 +1443,7 @@ export const pl = {
   'searchForm.errFreeMsg':
     'Podstawowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników. Przejdź na konto PRO, aby' +
     ' analizować' +
- ' dowolną liczbę skoczków.',
+    ' dowolną liczbę skoczków.',
   'searchForm.saveBtnTitle': 'Zapisz bieżącą listę zawodników',
   'searchForm.placePh': 'np. Zakopane',
   'results.hideEmptyInline': 'ukryj puste',
@@ -2440,9 +2452,12 @@ export const pl = {
   'live.squadToolsBtn': 'Porównywarka składów',
   'live.lastJumpShort': 'Ost.',
   'live.finishSessionBtn': 'Zakończ sesję',
-  'live.allJumpedHint': 'Wszyscy skoczkowie oddali już skok (lub DNS/DSQ). Możesz zakończyć sesję i przejść do oczekiwania na kolejną.',
-  'live.finishSuccess': 'Sesja zakończona i zapisana — oczekiwanie na kolejną sesję z kalendarza FIS.',
-  'live.finishAlreadyExists': 'Sesja ma już zapisane wyniki (nie nadpisano) — oczekiwanie na kolejną sesję z kalendarza FIS.',
+  'live.allJumpedHint':
+    'Wszyscy skoczkowie oddali już skok (lub DNS/DSQ). Możesz zakończyć sesję i przejść do oczekiwania na kolejną.',
+  'live.finishSuccess':
+    'Sesja zakończona i zapisana — oczekiwanie na kolejną sesję z kalendarza FIS.',
+  'live.finishAlreadyExists':
+    'Sesja ma już zapisane wyniki (nie nadpisano) — oczekiwanie na kolejną sesję z kalendarza FIS.',
   'live.finishAlreadyOfficial': 'Ta sesja ma już oficjalne wyniki w bazie.',
   'live.finishDone': 'Sesja zakończona — oczekiwanie na kolejną sesję z kalendarza FIS.',
   'live.finishError': 'Nie udało się zakończyć sesji LIVE.',
@@ -2546,7 +2561,8 @@ export const pl = {
   'nav.titleFantasyPk': 'Fantasy Puchar Kontynentalny (BETA)',
   'fantasyPk.title': 'Fantasy PK',
   'fantasyPk.eyebrow': 'Puchar Kontynentalny · Arena 4+4',
-  'fantasyPk.heroSub': 'Zbuduj ósemkę na weekendy COC: 4 podstawa + 4 ławka z automatycznymi zmianami.',
+  'fantasyPk.heroSub':
+    'Zbuduj ósemkę na weekendy COC: 4 podstawa + 4 ławka z automatycznymi zmianami.',
   'fantasyPk.loading': 'Ładowanie Fantasy PK...',
   'fantasyPk.errorLoad': 'Nie udało się pobrać danych Fantasy PK.',
   'fantasyPk.disabledDesc': 'Moduł Fantasy PK (BETA) jest obecnie wyłączony.',
@@ -2576,12 +2592,14 @@ export const pl = {
   'fantasyPk.valNameLen': 'Nazwa klubu musi mieć od 3 do 40 znaków.',
   'fantasyPk.valSquadCount': 'Wybierz 8 skoczków (aktualnie: {count}/8).',
   'fantasyPk.valBudgetExceeded': 'Przekroczono budżet o {over} mln.',
-  'fantasyPk.valTransfersExceeded': 'Zmieniono {used} skoczków (limit darmowych: {max}). Aktywuj Dziką Kartę lub cofnij zmiany.',
+  'fantasyPk.valTransfersExceeded':
+    'Zmieniono {used} skoczków (limit darmowych: {max}). Aktywuj Dziką Kartę lub cofnij zmiany.',
   'fantasyPk.valBonusExhausted': 'Wybrany bonus nie ma już dostępnych użyć.',
   'fantasyPk.errCountryLimit': 'Limit kraju {country}: maks. {max} z jednego kraju.',
   'fantasyPk.errBudgetShort': 'Brakuje środków: cena {price} mln, dostępne {left} mln.',
   'fantasyPk.arenaSectionTitle': 'Arena 4+4',
-  'fantasyPk.arenaSectionSub': 'Kliknij skoczka, aby ustawić kapitana, zamienić z ławką lub wymienić na rynku.',
+  'fantasyPk.arenaSectionSub':
+    'Kliknij skoczka, aby ustawić kapitana, zamienić z ławką lub wymienić na rynku.',
   'fantasyPk.arenaAria': 'Formacja Fantasy PK 4+4',
   'fantasyPk.startersTitle': 'Podstawa (4)',
   'fantasyPk.benchPriorityLabel': 'Ławka (kolejność auto-zmian 1→4)',
@@ -2590,7 +2608,8 @@ export const pl = {
   'fantasyPk.benchMoveRight': 'Niższy priorytet (w prawo)',
   'fantasyPk.emptySlotAdd': 'Dodaj skoczka z rynku',
   'fantasyPk.emptySlotShort': 'Dodaj',
-  'fantasyPk.arenaTapHint': 'Przytrzymaj i przeciągnij skoczka, aby zamienić z ławką lub zmienić kolejność (1→4). Kliknięcie otwiera szczegóły.',
+  'fantasyPk.arenaTapHint':
+    'Przytrzymaj i przeciągnij skoczka, aby zamienić z ławką lub zmienić kolejność (1→4). Kliknięcie otwiera szczegóły.',
   'fantasyPk.arenaLockedHint': 'Kolejka jest po deadlinie — podgląd zablokowanego składu.',
   'fantasyPk.arenaSwapPickBench': 'Wybierz zawodnika z ławki do zamiany (lub innego na zamianę).',
   'fantasyPk.arenaSwapPickStarter': 'Wybierz zawodnika z podstawowej 4-ki (lub innego na ławce).',
@@ -2613,7 +2632,8 @@ export const pl = {
   'fantasyPk.bonusesSub': 'Maksymalnie 1 bonus na kolejkę. Wybierz przed deadlinem i zapisz skład.',
   'fantasyPk.bonusesLockedSub': 'Bonusy są zablokowane po deadlinie kolejki.',
   'fantasyPk.bonusFullSquad': 'Pełny Skład',
-  'fantasyPk.bonusFullSquadDesc': 'Punktuje wszystkich 8 skoczków (4 podstawa + 4 ławka, bez auto-zmian).',
+  'fantasyPk.bonusFullSquadDesc':
+    'Punktuje wszystkich 8 skoczków (4 podstawa + 4 ławka, bez auto-zmian).',
   'fantasyPk.bonusCaptain': 'Kapitan ×2',
   'fantasyPk.bonusCaptainDesc': 'Punkty wybranego kapitana z podstawy liczą się podwójnie.',
   'fantasyPk.bonusWildcard': 'Dzika Karta',
@@ -2624,7 +2644,8 @@ export const pl = {
   'fantasyPk.historyTitle': 'Historia kolejek',
   'fantasyPk.historyStartersPts': 'Podstawa: {pts} pkt',
   'fantasyPk.historyAutoSubs': 'Auto-zmiany: {count}',
-  'fantasyPk.marketSub': 'Wyceny PK (0.1–2.0 mln), zmiany cen Δ oraz forma z Pucharu Kontynentalnego.',
+  'fantasyPk.marketSub':
+    'Wyceny PK (0.1–2.0 mln), zmiany cen Δ oraz forma z Pucharu Kontynentalnego.',
   'fantasyPk.marketSearchPh': 'Szukaj skoczka lub kraju...',
   'fantasyPk.filterCountry': 'Filtruj po kraju',
   'fantasyPk.allCountries': 'Wszystkie kraje',
@@ -2668,13 +2689,16 @@ export const pl = {
   'fantasyPk.wcBonusHint': 'Występy w Pucharze Świata w bieżącym sezonie',
   'fantasyPk.inSquadBadge': 'W składzie',
   'fantasyPk.removeFromSquadTooltip': 'Usuń ze składu',
-  'fantasyPk.squadFullHint': 'Skład jest pełny (8/8) — użyj „Zastąp” na arenie lub usuń przyciskiem ×.',
+  'fantasyPk.squadFullHint':
+    'Skład jest pełny (8/8) — użyj „Zastąp” na arenie lub usuń przyciskiem ×.',
   'fantasyPk.addBtn': 'Dodaj',
   'fantasyPk.replaceBtn': 'Zastąp',
-  'fantasyPk.marketLockedPricesMsg': 'Transfery dla istniejących klubów są zablokowane na czas kolejki w {place} aż do przeliczenia cen PK.',
+  'fantasyPk.marketLockedPricesMsg':
+    'Transfery dla istniejących klubów są zablokowane na czas kolejki w {place} aż do przeliczenia cen PK.',
   'fantasyPk.marketLockedGenericMsg': 'Transfery są obecnie zablokowane po deadlinie kolejki.',
   'fantasyPk.generalStandingsTitle': 'Klasyfikacja generalna',
-  'fantasyPk.tieBreakerHint': 'Tie-breaker: suma pkt → najwyższa kolejka → wcześniejsze założenie klubu.',
+  'fantasyPk.tieBreakerHint':
+    'Tie-breaker: suma pkt → najwyższa kolejka → wcześniejsze założenie klubu.',
   'fantasyPk.loadingStandings': 'Ładowanie rankingu...',
   'fantasyPk.standingsEmpty': 'Brak sklasyfikowanych klubów.',
   'fantasyPk.colClub': 'Klub',
@@ -2682,7 +2706,8 @@ export const pl = {
   'fantasyPk.colTotalPts': 'Suma',
   'fantasyPk.privateLeaguesTitle': 'Ligi prywatne',
   'fantasyPk.privateLeaguesLimitSub': 'Utworzone ligi: {used}/{max}',
-  'fantasyPk.createClubForLeagues': 'Utwórz najpierw swój klub Fantasy PK, aby tworzyć lub dołączać do lig prywatnych.',
+  'fantasyPk.createClubForLeagues':
+    'Utwórz najpierw swój klub Fantasy PK, aby tworzyć lub dołączać do lig prywatnych.',
   'fantasyPk.createLeagueLabel': 'Utwórz nową ligę',
   'fantasyPk.createLeaguePh': 'Nazwa ligi (3–50 zn.)',
   'fantasyPk.createLeagueBtn': 'Utwórz',
@@ -2701,26 +2726,37 @@ export const pl = {
   'fantasyPk.memberRemovedMsg': 'Uczestnik został usunięty z ligi.',
   'fantasyPk.leagueActionErr': 'Nie udało się wykonać operacji na lidze.',
   'fantasyPk.rulesSquadTitle': 'Skład i budżet',
-  'fantasyPk.rulesSquadDesc': 'Skład liczy 8 skoczków (4 podstawa + 4 ławka). Budżet startowy to {budget} mln, ceny wahają się od 0.1 do 2.0 mln. Limit krajowy: maks. {max} z jednego kraju.',
+  'fantasyPk.rulesSquadDesc':
+    'Skład liczy 8 skoczków (4 podstawa + 4 ławka). Budżet startowy to {budget} mln, ceny wahają się od 0.1 do 2.0 mln. Limit krajowy: maks. {max} z jednego kraju.',
   'fantasyPk.rulesAutoSubTitle': 'Automatyczna ławka (1→4)',
-  'fantasyPk.rulesAutoSubDesc': 'Jeśli podstawowy skoczek zdobędzie 0 pkt w kolejce, zastąpi go pierwszy rezerwowy z wynikiem >0 pkt (sprawdzane od lewej do prawej: 1→4). Każdy rezerwowy wchodzi maksymalnie raz.',
+  'fantasyPk.rulesAutoSubDesc':
+    'Jeśli podstawowy skoczek zdobędzie 0 pkt w kolejce, zastąpi go pierwszy rezerwowy z wynikiem >0 pkt (sprawdzane od lewej do prawej: 1→4). Każdy rezerwowy wchodzi maksymalnie raz.',
   'fantasyPk.rulesBonusesTitle': 'Bonusy sezonowe',
   'fantasyPk.rulesDeadlineTitle': 'Deadline i transfery',
-  'fantasyPk.rulesDeadlineDesc': 'Po każdej kolejce otrzymujesz {transfers} darmowe transfery. Zmiany składu, kolejności ławki i bonusów blokują się o starcie pierwszej serii QUA/COMPETITION danego weekendu.',
+  'fantasyPk.rulesDeadlineDesc':
+    'Po każdej kolejce otrzymujesz {transfers} darmowe transfery. Zmiany składu, kolejności ławki i bonusów blokują się o starcie pierwszej serii QUA/COMPETITION danego weekendu.',
   'fantasyPk.rulesDeadlineActiveLabel': 'Aktualny deadline:',
   'fantasyPk.rulesDeadlineBasisComp': 'Przed konkursem',
   'fantasyPk.rulesDeadlineBasisQua': 'Przed kwalifikacjami (fallback: konkurs)',
   'fantasyPk.rulesDeadlineOffset0': 'o starcie',
   'fantasyPk.rulesDeadlineOffsetMin': '{min} min przed startem',
-  'fantasyPk.rulesDeadlineDetailComp0': 'Składy i transfery blokują się dokładnie o godzinie startu konkursu.',
-  'fantasyPk.rulesDeadlineDetailCompMin': 'Składy i transfery blokują się {min} min przed startem konkursu.',
-  'fantasyPk.rulesDeadlineDetailQua0': 'Składy i transfery blokują się dokładnie o starcie kwalifikacji (w weekendy PK bez kwalifikacji — o starcie konkursu).',
-  'fantasyPk.rulesDeadlineDetailQuaMin': 'Składy i transfery blokują się {min} min przed startem kwalifikacji (w weekendy PK bez kwalifikacji — {min} min przed konkursem).',
-  'fantasyPk.policyDesc_1_bank_2': 'Każdy konkurs to osobna kolejka. Otrzymujesz 1 darmowy transfer po każdym konkursie, a niewykorzystany kumuluje się do maks. 2.',
-  'fantasyPk.policyDesc_2_no_bank': 'Każdy konkurs to osobna kolejka. Otrzymujesz 2 darmowe transfery na każdy konkurs (bez kumulacji).',
-  'fantasyPk.policyDesc_2_bank_3': 'Każdy konkurs to osobna kolejka. Otrzymujesz 2 darmowe transfery po każdym konkursie, a niewykorzystane kumulują się do maks. 3.',
+  'fantasyPk.rulesDeadlineDetailComp0':
+    'Składy i transfery blokują się dokładnie o godzinie startu konkursu.',
+  'fantasyPk.rulesDeadlineDetailCompMin':
+    'Składy i transfery blokują się {min} min przed startem konkursu.',
+  'fantasyPk.rulesDeadlineDetailQua0':
+    'Składy i transfery blokują się dokładnie o starcie kwalifikacji (w weekendy PK bez kwalifikacji — o starcie konkursu).',
+  'fantasyPk.rulesDeadlineDetailQuaMin':
+    'Składy i transfery blokują się {min} min przed startem kwalifikacji (w weekendy PK bez kwalifikacji — {min} min przed konkursem).',
+  'fantasyPk.policyDesc_1_bank_2':
+    'Każdy konkurs to osobna kolejka. Otrzymujesz 1 darmowy transfer po każdym konkursie, a niewykorzystany kumuluje się do maks. 2.',
+  'fantasyPk.policyDesc_2_no_bank':
+    'Każdy konkurs to osobna kolejka. Otrzymujesz 2 darmowe transfery na każdy konkurs (bez kumulacji).',
+  'fantasyPk.policyDesc_2_bank_3':
+    'Każdy konkurs to osobna kolejka. Otrzymujesz 2 darmowe transfery po każdym konkursie, a niewykorzystane kumulują się do maks. 3.',
   'fantasyPk.rulesTieTitle': 'Tie-breaker w rankingu',
-  'fantasyPk.rulesTieDesc': 'Przy równej sumie punktów decyduje najwyższy wynik w pojedynczej kolejce, a następnie wcześniejsza data założenia klubu.',
+  'fantasyPk.rulesTieDesc':
+    'Przy równej sumie punktów decyduje najwyższy wynik w pojedynczej kolejce, a następnie wcześniejsza data założenia klubu.',
   'fantasyPk.rulesScoringTitle': 'Punktacja (miejsca 1–30, brak ujemnych punktów)',
   'fantasyPk.viewSquadTooltip': 'Zobacz zablokowany skład z kolejki',
   'fantasyPk.snapshotModalTitle': 'Skład rywala',
@@ -2728,27 +2764,36 @@ export const pl = {
   'fantasyPk.loadingSnapshot': 'Ładowanie składu z kolejki...',
   'fantasyPk.snapshotLoadErr': 'Nie udało się pobrać składu klubu.',
   'fantasyPk.snapshotGwLabel': 'Kolejka',
-  'fantasyPk.snapshotJoinedLater': 'Ten klub dołączył po deadlinie tej kolejki i nie brał w niej udziału.',
+  'fantasyPk.snapshotJoinedLater':
+    'Ten klub dołączył po deadlinie tej kolejki i nie brał w niej udziału.',
   'fantasyPk.snapshotStartsFrom': 'Drużyna wystartuje od kolejnego konkursu: {place} ({date}).',
   'fantasyPk.snapshotNoLockedGw': 'Składy rywali będą widoczne po deadlinie pierwszej kolejki.',
-  'fantasyPk.snapshotPendingFirstGw': 'Przed pierwszą kolejką składy rywali pozostają ukryte — będą widoczne po deadlinie ({place}, {date}).',
+  'fantasyPk.snapshotPendingFirstGw':
+    'Przed pierwszą kolejką składy rywali pozostają ukryte — będą widoczne po deadlinie ({place}, {date}).',
   'fantasyPk.snapshotGwPts': 'Punkty w kolejce',
   'fantasyPk.snapshotStartersRaw': 'Podstawa',
   'fantasyPk.snapshotAutoSubs': 'Auto-zmiany',
   'fantasyPk.snapshotStartersTitle': 'Podstawowa czwórka',
   'fantasyPk.snapshotBenchTitle': 'Ławka rezerwowych',
   'fantasyPk.starterBannerTitle': 'Wystartuj swoim klubem Fantasy PK',
-  'fantasyPk.starterBannerDesc': 'Twój klub wystartuje od kolejki {place} ({date}) z budżetem {budget} mln. Przed deadlinem 1. kolejki masz nielimitowane zmiany składu.',
-  'fantasyPk.starterBannerNoGw': 'Obecnie brak nadchodzącej kolejki otwartej do rejestracji nowego klubu.',
+  'fantasyPk.starterBannerDesc':
+    'Twój klub wystartuje od kolejki {place} ({date}) z budżetem {budget} mln. Przed deadlinem 1. kolejki masz nielimitowane zmiany składu.',
+  'fantasyPk.starterBannerNoGw':
+    'Obecnie brak nadchodzącej kolejki otwartej do rejestracji nowego klubu.',
   'fantasyPk.ongoingCreateBannerTitle': 'Trwa kolejka w {activePlace} — możesz już zbudować skład',
-  'fantasyPk.ongoingCreateBannerDesc': 'Złóż ósemkę w budżecie {budget} mln — punkty będą liczone od najbliższych zawodów: {nextPlace} ({nextDate}).',
-  'fantasyPk.waitingNextGwBannerTitle': 'Twój klub wystartuje od kolejnych zawodów: {nextPlace} ({nextDate})',
-  'fantasyPk.waitingNextGwBannerDesc': 'Obecnie trwa kolejka w {activePlace}. Przed deadlinem najbliższego konkursu możesz jeszcze swobodnie zmieniać skład.',
+  'fantasyPk.ongoingCreateBannerDesc':
+    'Złóż ósemkę w budżecie {budget} mln — punkty będą liczone od najbliższych zawodów: {nextPlace} ({nextDate}).',
+  'fantasyPk.waitingNextGwBannerTitle':
+    'Twój klub wystartuje od kolejnych zawodów: {nextPlace} ({nextDate})',
+  'fantasyPk.waitingNextGwBannerDesc':
+    'Obecnie trwa kolejka w {activePlace}. Przed deadlinem najbliższego konkursu możesz jeszcze swobodnie zmieniać skład.',
   'fantasyPk.lockedPricesBannerTitle': 'Transfery zablokowane do przeliczenia cen',
-  'fantasyPk.lockedPricesBannerDesc': 'Trwa lub oczekuje na rozliczenie kolejka w {place}. Zmiany składu i transfery odblokują się po pobraniu wyników i przeliczeniu cen PK.',
+  'fantasyPk.lockedPricesBannerDesc':
+    'Trwa lub oczekuje na rozliczenie kolejka w {place}. Zmiany składu i transfery odblokują się po pobraniu wyników i przeliczeniu cen PK.',
   'fantasyPk.unsavedPill': 'Niezapisane zmiany',
   'fantasyPk.savedPill': 'Zapisano',
-  'fantasyPk.unsavedBanner': 'Masz niezapisane zmiany (skład, kapitan lub bonus). Zapisz je przed deadlinem, aby weszły w życie!',
+  'fantasyPk.unsavedBanner':
+    'Masz niezapisane zmiany (skład, kapitan lub bonus). Zapisz je przed deadlinem, aby weszły w życie!',
 } as const
 
 export type I18nKey = keyof typeof pl
