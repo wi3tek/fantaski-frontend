@@ -19,7 +19,7 @@ import FormStrip from '@/components/FormStrip.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import JumperBibGraphic from '@/components/JumperBibGraphic.vue'
-import { getBibAccentTheme } from '@/utils/bibTheme'
+import { getJumperSuitPalette } from '@/utils/bibTheme'
 import SquadHistoryChart, { type SquadHistoryPoint } from '@/components/squad/SquadHistoryChart.vue'
 
 interface AthleteCatalogItem {
@@ -1846,8 +1846,8 @@ const exportArenaPng = async () => {
         ctx.textAlign = 'left'
       }
 
-      // Sleeveless FIS Ski-Jumping Start Bib + national bottom trim
-      const bibAccent = getBibAccentTheme(p.country)
+      // Aerodynamic Ski-Jumping Suit Top (torso + raglan sleeves) + strapped FIS chest bib
+      const suit = getJumperSuitPalette(p.country)
       const cx = x + w / 2
       const sy = y + 48
       const sc = 1.68
@@ -1855,64 +1855,89 @@ const exportArenaPng = async () => {
       ctx.translate(cx - 32 * sc, sy)
       ctx.scale(sc, sc)
 
-      // Elastic side straps
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)'
-      ctx.lineWidth = 1.4
-      ctx.beginPath()
-      ctx.moveTo(12.5, 27.5)
-      ctx.lineTo(18.2, 27.5)
-      ctx.moveTo(45.8, 27.5)
-      ctx.lineTo(51.5, 27.5)
-      ctx.stroke()
-
-      // Sleeveless vest silhouette
-      const traceBibVest = () => {
+      const traceSuit = () => {
         ctx.beginPath()
-        ctx.moveTo(19, 5.5)
-        ctx.lineTo(25.5, 5.5)
-        ctx.quadraticCurveTo(32, 13.5, 38.5, 5.5)
-        ctx.lineTo(45, 5.5)
-        ctx.lineTo(49.5, 13)
-        ctx.quadraticCurveTo(44.5, 18.5, 45.8, 27.5)
-        ctx.lineTo(48, 45)
-        ctx.quadraticCurveTo(32, 48.5, 16, 45)
-        ctx.lineTo(18.2, 27.5)
-        ctx.quadraticCurveTo(19.5, 18.5, 14.5, 13)
+        ctx.moveTo(25, 6.5)
+        ctx.quadraticCurveTo(32, 9.5, 39, 6.5)
+        ctx.lineTo(49.5, 11)
+        ctx.lineTo(57.5, 32)
+        ctx.lineTo(52.5, 34.5)
+        ctx.lineTo(45.8, 19.5)
+        ctx.lineTo(45.2, 46.5)
+        ctx.quadraticCurveTo(32, 49, 18.8, 46.5)
+        ctx.lineTo(18.2, 19.5)
+        ctx.lineTo(11.5, 34.5)
+        ctx.lineTo(6.5, 32)
+        ctx.lineTo(14.5, 11)
         ctx.closePath()
       }
-      traceBibVest()
-      const vestGrad = ctx.createLinearGradient(0, 5.5, 0, 46)
-      vestGrad.addColorStop(0, '#1e3557')
-      vestGrad.addColorStop(1, '#111f36')
-      ctx.fillStyle = vestGrad
+
+      traceSuit()
+      ctx.fillStyle = suit.torso
       ctx.fill()
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.36)'
-      ctx.lineWidth = 0.9
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)'
+      ctx.lineWidth = 0.95
       ctx.stroke()
 
-      // National trim clipped inside bottom hem
+      // Raglan sleeves & cuffs clipped to suit silhouette
       ctx.save()
-      traceBibVest()
+      traceSuit()
       ctx.clip()
-      ctx.fillStyle = bibAccent.stripe1
-      ctx.fillRect(12, 40.5, 40, 2.4)
-      ctx.fillStyle = bibAccent.stripe2
-      ctx.fillRect(12, 42.9, 40, 2.8)
+      const drawPoly = (pts: number[][], fill: string) => {
+        ctx.beginPath()
+        pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px!, py!) : ctx.lineTo(px!, py!)))
+        ctx.closePath()
+        ctx.fillStyle = fill
+        ctx.fill()
+      }
+      drawPoly([[24, 6], [14, 10.5], [5.5, 33], [12.5, 36], [19, 19], [25, 9]], suit.sleeves)
+      drawPoly([[40, 6], [50, 10.5], [58.5, 33], [51.5, 36], [45, 19], [39, 9]], suit.sleeves)
+      drawPoly([[6.2, 30.2], [12.4, 33], [11.5, 35.5], [5.3, 32.7]], suit.trim)
+      drawPoly([[57.8, 30.2], [51.6, 33], [52.5, 35.5], [58.7, 32.7]], suit.trim)
       ctx.restore()
 
-      // White chest bib panel (soft yellow tint for captain)
-      rRect(20.5, 16.5, 23, 20, 3.2)
-      ctx.fillStyle = p.isCaptain ? '#fef9c3' : '#f8fafc'
-      ctx.fill()
-      ctx.strokeStyle = p.isCaptain ? 'rgba(234, 179, 8, 0.85)' : 'rgba(15, 23, 42, 0.3)'
-      ctx.lineWidth = 0.9
+      // Strapped FIS race bib (plastron) on top of suit
+      ctx.strokeStyle = '#e2e8f0'
+      ctx.lineWidth = 1.3
+      ctx.beginPath()
+      ctx.moveTo(18.2, 29.5)
+      ctx.lineTo(21.5, 29.5)
+      ctx.moveTo(42.5, 29.5)
+      ctx.lineTo(45.8, 29.5)
       ctx.stroke()
+
+      // Shoulder straps
+      const strapFill = p.isCaptain ? '#facc15' : '#f8fafc'
+      const drawStrap = (pts: number[][]) => {
+        ctx.beginPath()
+        pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px!, py!) : ctx.lineTo(px!, py!)))
+        ctx.closePath()
+        ctx.fillStyle = strapFill
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(15,23,42,0.35)'
+        ctx.lineWidth = 0.6
+        ctx.stroke()
+      }
+      drawStrap([[22.2, 9.5], [25.6, 8.2], [26, 17.5], [22, 17.5]])
+      drawStrap([[41.8, 9.5], [38.4, 8.2], [38, 17.5], [42, 17.5]])
+
+      // Chest bib plate
+      rRect(20.5, 16.8, 23, 21.5, 3)
+      ctx.fillStyle = p.isCaptain ? '#fef08a' : '#ffffff'
+      ctx.fill()
+      ctx.strokeStyle = p.isCaptain ? '#ca8a04' : 'rgba(15, 23, 42, 0.42)'
+      ctx.lineWidth = 0.95
+      ctx.stroke()
+
+      rRect(21.2, 17.5, 21.6, 3.2, 1.2)
+      ctx.fillStyle = p.isCaptain ? '#eab308' : suit.trim
+      ctx.fill()
 
       ctx.fillStyle = '#0f172a'
       ctx.font = '900 10.5px Inter, Segoe UI, Arial, sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText(getPlayerInitials(p.name), 32, 27)
+      ctx.fillText(getPlayerInitials(p.name), 32, 29.6)
       ctx.restore()
 
       // Nameplate

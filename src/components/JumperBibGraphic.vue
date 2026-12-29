@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { getBibAccentTheme } from '@/utils/bibTheme'
+import { getJumperSuitPalette } from '@/utils/bibTheme'
 
 const props = defineProps<{
   initials: string
@@ -8,63 +8,86 @@ const props = defineProps<{
   isCaptain?: boolean
 }>()
 
-const accent = computed(() => getBibAccentTheme(props.countryCode))
+const suit = computed(() => getJumperSuitPalette(props.countryCode))
 const uid = Math.random().toString(36).slice(2, 9)
-const gradId = `bib-grad-${uid}`
-const clipId = `bib-clip-${uid}`
+const clipSuitId = `suit-clip-${uid}`
 </script>
 
 <template>
   <svg class="at-suit-svg" viewBox="0 0 64 52" aria-hidden="true">
     <defs>
-      <linearGradient :id="gradId" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#1e3557" />
-        <stop offset="100%" stop-color="#111f36" />
-      </linearGradient>
-      <clipPath :id="clipId">
+      <clipPath :id="clipSuitId">
+        <!-- Dopasowany aerodynamiczny korpus i wąskie rękawy kombinezonu skoczka -->
         <path
-          d="M19 5.5 L25.5 5.5 Q32 13.5 38.5 5.5 L45 5.5 L49.5 13 Q44.5 18.5 45.8 27.5 L48 45 Q32 48.5 16 45 L18.2 27.5 Q19.5 18.5 14.5 13 Z"
+          d="M25 6.5 Q32 9.5 39 6.5 L49.5 11 L57.5 32 L52.5 34.5 L45.8 19.5 L45.2 46.5 Q32 49 18.8 46.5 L18.2 19.5 L11.5 34.5 L6.5 32 L14.5 11 Z"
         />
       </clipPath>
     </defs>
 
-    <!-- Elastic side straps of the ski-jumping bib -->
-    <line x1="12.5" y1="27.5" x2="18.2" y2="27.5" stroke="rgba(226, 232, 240, 0.72)" stroke-width="1.6" stroke-linecap="round" />
-    <line x1="45.8" y1="27.5" x2="51.5" y2="27.5" stroke="rgba(226, 232, 240, 0.72)" stroke-width="1.6" stroke-linecap="round" />
-
-    <!-- Sleeveless FIS ski-jumping race bib vest -->
+    <!-- Główny korpus aerodynamicznego kombinezonu narciarskiego -->
     <path
-      d="M19 5.5 L25.5 5.5 Q32 13.5 38.5 5.5 L45 5.5 L49.5 13 Q44.5 18.5 45.8 27.5 L48 45 Q32 48.5 16 45 L18.2 27.5 Q19.5 18.5 14.5 13 Z"
-      :fill="`url(#${gradId})`"
-      stroke="rgba(226, 232, 240, 0.36)"
-      stroke-width="1.05"
+      d="M25 6.5 Q32 9.5 39 6.5 L49.5 11 L57.5 32 L52.5 34.5 L45.8 19.5 L45.2 46.5 Q32 49 18.8 46.5 L18.2 19.5 L11.5 34.5 L6.5 32 L14.5 11 Z"
+      :fill="suit.torso"
+      stroke="rgba(255, 255, 255, 0.34)"
+      stroke-width="1"
       stroke-linejoin="round"
     />
 
-    <!-- Subtle national color trim clipped at bottom hem -->
-    <g :clip-path="`url(#${clipId})`">
-      <rect x="12" y="40.5" width="40" height="2.4" :fill="accent.stripe1" opacity="0.92" />
-      <rect x="12" y="42.9" width="40" height="2.8" :fill="accent.stripe2" opacity="0.92" />
+    <!-- Wąskie rękawy raglanowe w barwach drużyny (przycięte do obrysu kombinezonu) -->
+    <g :clip-path="`url(#${clipSuitId})`">
+      <path d="M24 6 L14 10.5 L5.5 33 L12.5 36 L19 19 L25 9 Z" :fill="suit.sleeves" />
+      <path d="M40 6 L50 10.5 L58.5 33 L51.5 36 L45 19 L39 9 Z" :fill="suit.sleeves" />
+      <!-- Dyskretne mankiety / lamówka na końcach rękawów -->
+      <path d="M6.2 30.2 L12.4 33 L11.5 35.5 L5.3 32.7 Z" :fill="suit.trim" opacity="0.95" />
+      <path d="M57.8 30.2 L51.6 33 L52.5 35.5 L58.7 32.7 Z" :fill="suit.trim" opacity="0.95" />
+      <!-- Delikatny szew raglanowy podnoszący wrażenie kroju 3D -->
+      <path d="M25.2 7.2 Q20.5 13 18.3 19.5" fill="none" stroke="rgba(15, 23, 42, 0.28)" stroke-width="0.9" />
+      <path d="M38.8 7.2 Q43.5 13 45.7 19.5" fill="none" stroke="rgba(15, 23, 42, 0.28)" stroke-width="0.9" />
     </g>
 
-    <!-- Shoulder seam details -->
-    <line x1="20" y1="6.5" x2="25" y2="6.5" stroke="rgba(255,255,255,0.45)" stroke-width="0.9" />
-    <line x1="39" y1="6.5" x2="44" y2="6.5" stroke="rgba(255,255,255,0.45)" stroke-width="0.9" />
+    <!-- Wycięty niski kołnierz / dekolt sportowy kombinezonu -->
+    <path
+      d="M25.2 6.8 Q32 10 38.8 6.8"
+      fill="none"
+      stroke="rgba(255, 255, 255, 0.55)"
+      stroke-width="1.2"
+      stroke-linecap="round"
+    />
 
-    <!-- Crisp white FIS start bib chest card -->
+    <!-- PLASTRON STARTOWY FIS narzucony na kombinezon (ramiączka + paski boczne + biały numer) -->
+    <!-- Paski boczne mocujące plastron do kombinezonu -->
+    <line x1="18.2" y1="29.5" x2="21.5" y2="29.5" stroke="#e2e8f0" stroke-width="1.35" stroke-linecap="round" />
+    <line x1="42.5" y1="29.5" x2="45.8" y2="29.5" stroke="#e2e8f0" stroke-width="1.35" stroke-linecap="round" />
+
+    <!-- Ramiączka plastronu idące po obojczykach -->
+    <path d="M22.2 9.5 L25.6 8.2 L26 17.5 L22 17.5 Z" :fill="isCaptain ? '#facc15' : '#f8fafc'" stroke="rgba(15,23,42,0.35)" stroke-width="0.65" />
+    <path d="M41.8 9.5 L38.4 8.2 L38 17.5 L42 17.5 Z" :fill="isCaptain ? '#facc15' : '#f8fafc'" stroke="rgba(15,23,42,0.35)" stroke-width="0.65" />
+
+    <!-- Biała (lub żółta u kapitana) tabliczka plastronu na piersi -->
     <rect
       x="20.5"
-      y="16.5"
+      y="16.8"
       width="23"
-      height="20"
-      rx="3.2"
-      :fill="isCaptain ? '#fef9c3' : '#f8fafc'"
-      :stroke="isCaptain ? 'rgba(234, 179, 8, 0.85)' : 'rgba(15, 23, 42, 0.32)'"
+      height="21.5"
+      rx="3"
+      :fill="isCaptain ? '#fef08a' : '#ffffff'"
+      :stroke="isCaptain ? '#ca8a04' : 'rgba(15, 23, 42, 0.42)'"
       stroke-width="1"
     />
+    <!-- Górna belka akcentowa FIS na plastronie -->
+    <rect
+      x="21.2"
+      y="17.5"
+      width="21.6"
+      height="3.2"
+      rx="1.2"
+      :fill="isCaptain ? '#eab308' : suit.trim"
+      opacity="0.92"
+    />
+    <!-- Inicjały zawodnika na plastronie -->
     <text
       x="32"
-      y="27"
+      y="29.6"
       text-anchor="middle"
       dominant-baseline="central"
       fill="#0f172a"
