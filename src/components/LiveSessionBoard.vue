@@ -64,6 +64,8 @@ interface LiveJumperRef {
 
 interface LiveEntry {
   rank?: number | null
+  r1_rank?: number | null
+  rank_change?: number | null
   bib?: number | null
   start_order?: number | null
   fis_code?: string | number | null
@@ -85,6 +87,8 @@ interface LiveAvailableSession {
   session_type?: string | null
   date?: string | null
   time?: string | null
+  training_date?: string | null
+  training_time?: string | null
   trial_date?: string | null
   trial_time?: string | null
   codex?: string | number | null
@@ -119,6 +123,8 @@ interface LiveSessionSummary {
   season?: string | null
   date?: string | null
   time?: string | null
+  training_date?: string | null
+  training_time?: string | null
   trial_date?: string | null
   trial_time?: string | null
   codex?: string | number | null
@@ -440,7 +446,13 @@ const buildLiveResultsEndpoint = (): string => {
 const allJumpersFinished = computed<boolean>(() => {
   const activeEntries = liveEntries.value.filter((e) => !e.eliminated)
   if (!hasSessionJumps.value || activeEntries.length === 0) return false
-  if (snapshot.value?.state !== 'FINISHED' && snapshot.value?.next_jumper) return false
+  if (snapshot.value?.state === 'FINISHED') return true
+  if (snapshot.value?.next_jumper) return false
+  const rc = String(snapshot.value?.round_code || '').trim().toLowerCase()
+  if (rc === 'r1' || rc === '1') {
+    const st = String(resolvedLiveSession.value?.session_type || '').toUpperCase()
+    if (st === 'COMPETITION') return false
+  }
   return activeEntries.every(
     (e) =>
       e.total_points != null ||
@@ -875,20 +887,39 @@ const upcomingSessionStartMs = computed<number | null>(() => {
   return parseWarsawDateTimeMs(upcomingSession.value.date, upcomingSession.value.time)
 })
 
-const upcomingTrialStartMs = computed<number | null>(() => {
-  const trTime = upcomingSession.value?.trial_time
-  if (!trTime) return null
-  return parseWarsawDateTimeMs(upcomingSession.value?.trial_date || upcomingSession.value?.date, trTime)
+const upcomingPrelimInfo = computed(() => {
+  const s = upcomingSession.value
+  if (!s) return null
+  if (s.training_time) {
+    const ms = parseWarsawDateTimeMs(s.training_date || s.date, s.training_time)
+    return { kind: 'training' as const, time: s.training_time, date: s.training_date || s.date, ms }
+  }
+  if (s.trial_time) {
+    const ms = parseWarsawDateTimeMs(s.trial_date || s.date, s.trial_time)
+    return { kind: 'trial' as const, time: s.trial_time, date: s.trial_date || s.date, ms }
+  }
+  return null
 })
 
-const upcomingIsCountingToTrial = computed<boolean>(() => {
-  const tMs = upcomingTrialStartMs.value
+const upcomingPrelimHintLabel = computed<string>(() => {
+  const s = upcomingSession.value
+  if (!s || upcomingPrelimInfo.value) return ''
+  const st = String(s.session_type || '').toUpperCase()
+  if (st === 'QUA' || st === 'QUALIFICATION') return t('live.prelimTrainingNote')
+  if (st === 'COMPETITION') return t('live.prelimTrialNote')
+  return ''
+})
+
+const upcomingIsCountingToPrelim = computed<boolean>(() => {
+  const pMs = upcomingPrelimInfo.value?.ms
   const mainMs = upcomingSessionStartMs.value
-  return Boolean(tMs && tMs > countdownNow.value && (!mainMs || tMs < mainMs))
+  return Boolean(pMs && pMs > countdownNow.value && (!mainMs || pMs < mainMs))
 })
 
 const upcomingCountdownText = computed<string>(() => {
-  const targetMs = upcomingIsCountingToTrial.value ? upcomingTrialStartMs.value : upcomingSessionStartMs.value
+  const targetMs = upcomingIsCountingToPrelim.value
+    ? (upcomingPrelimInfo.value?.ms ?? null)
+    : upcomingSessionStartMs.value
   return formatCountdownRemaining(targetMs, countdownNow.value)
 })
 
@@ -897,27 +928,39 @@ const activeSessionStartMs = computed<number | null>(() => {
   return parseWarsawDateTimeMs(displayEventDate.value, displayEventTime.value)
 })
 
-const activeTrialStartMs = computed<number | null>(() => {
-  const trTime = resolvedLiveSession.value?.trial_time
-  if (!trTime) return null
-  return parseWarsawDateTimeMs(resolvedLiveSession.value?.trial_date || displayEventDate.value, trTime)
+const activePrelimInfo = computed(() => {
+  const s = resolvedLiveSession.value
+  if (!s) return null
+  if (s.training_time) {
+    const ms = parseWarsawDateTimeMs(s.training_date || displayEventDate.value, s.training_time)
+    return { kind: 'training' as const, time: s.training_time, date: s.training_date || displayEventDate.value, ms }
+  }
+  if (s.trial_time) {
+    const ms = parseWarsawDateTimeMs(s.trial_date || displayEventDate.value, s.trial_time)
+    return { kind: 'trial' as const, time: s.trial_time, date: s.trial_date || displayEventDate.value, ms }
+  }
+  return null
 })
 
-const activeIsCountingToTrial = computed<boolean>(() => {
-  const tMs = activeTrialStartMs.value
+const activeIsCountingToPrelim = computed<boolean>(() => {
+  const pMs = activePrelimInfo.value?.ms
   const mainMs = activeSessionStartMs.value
-  return Boolean(tMs && tMs > countdownNow.value && (!mainMs || tMs < mainMs))
+  return Boolean(pMs && pMs > countdownNow.value && (!mainMs || pMs < mainMs))
 })
 
 const startingSoonCountdownText = computed<string>(() => {
   if (snapshot.value?.state !== 'STARTING_SOON') return ''
-  const targetMs = activeIsCountingToTrial.value ? activeTrialStartMs.value : activeSessionStartMs.value
+  const targetMs = activeIsCountingToPrelim.value
+    ? (activePrelimInfo.value?.ms ?? null)
+    : activeSessionStartMs.value
   return formatCountdownRemaining(targetMs, countdownNow.value)
 })
 
 // Kafelki odliczania w stylu DashboardView (2A)
 const waitingHeroCountdown = computed(() => {
-  const targetMs = activeIsCountingToTrial.value ? activeTrialStartMs.value : activeSessionStartMs.value
+  const targetMs = activeIsCountingToPrelim.value
+    ? (activePrelimInfo.value?.ms ?? null)
+    : activeSessionStartMs.value
   if (targetMs == null) return null
   const diffMs = targetMs - countdownNow.value
   if (diffMs <= 0) {
@@ -1165,6 +1208,44 @@ const isEntryNext = (entry: LiveEntry): boolean =>
 
 const isEntryFinished = (entry: LiveEntry): boolean =>
   fisTab.value === 'startlist' && entry.total_points != null && !entry.eliminated
+
+const hasRound2RankChanges = computed<boolean>(() =>
+  liveEntries.value.some((e) => typeof e.rank_change === 'number'),
+)
+
+const qualifiedCutoff = computed<number>(() => {
+  const rc = String(snapshot.value?.round_code || '').trim().toLowerCase()
+  const st = String(resolvedLiveSession.value?.session_type || '').trim().toUpperCase()
+  if (['t1', 't2', 't3', 't4', 'tr', 'trial'].includes(rc) || st === 'TRAINING' || st === 'TRIAL') {
+    return 0
+  }
+  if (['q', 'q1', 'qua', 'qualification'].includes(rc) || st === 'QUA' || st === 'QUALIFICATION') {
+    const hs = Number(resolvedLiveSession.value?.hill_size || 0)
+    return hs >= 185 ? 40 : 50
+  }
+  const isTeam = Boolean(
+    snapshot.value?.raceinfo?.team || String(resolvedLiveSession.value?.type || '').toUpperCase() === 'TEAM',
+  )
+  if (isTeam) {
+    const titleLow = String(resolvedLiveSession.value?.title || snapshot.value?.raceinfo?.discipline || '').toLowerCase()
+    return /super|duet|pair/.test(titleLow) ? 12 : 8
+  }
+  return 30
+})
+
+const isEntryQualified = (entry: LiveEntry): boolean => {
+  if (entry.eliminated) return false
+  const cutoff = qualifiedCutoff.value
+  if (cutoff <= 0) return false
+  return typeof entry.rank === 'number' && entry.rank > 0 && entry.rank <= cutoff
+}
+
+const formatRankChangeText = (rc?: number | null): string => {
+  if (typeof rc !== 'number') return ''
+  if (rc > 0) return `▲${rc}`
+  if (rc < 0) return `▼${Math.abs(rc)}`
+  return '▸0'
+}
 
 const getLatestJump = (entry: LiveEntry): LiveJump | null => {
   if (!Array.isArray(entry.jumps) || entry.jumps.length === 0) return null
@@ -1437,15 +1518,23 @@ onUnmounted(() => {
           <span v-if="upcomingLocalizedTitle" class="idle-next-title">{{ upcomingLocalizedTitle }}</span>
         </div>
         <div
-          v-if="upcomingSession.date || upcomingSession.time || upcomingSession.trial_time"
+          v-if="upcomingSession.date || upcomingSession.time || upcomingPrelimInfo || upcomingPrelimHintLabel"
           class="idle-next-meta"
           :class="{ 'is-pair': Boolean(upcomingSession.date && upcomingSession.time) }"
         >
           <span v-if="upcomingSession.date" class="idle-meta-chip tabular-nums">
             📅 {{ formatShortDate(upcomingSession.date) }}
           </span>
-          <span v-if="upcomingSession.trial_time" class="idle-meta-chip is-trial tabular-nums">
-            🎯 {{ t('live.trialTimeChip', { time: upcomingSession.trial_time }) }}
+          <span v-if="upcomingPrelimInfo" class="idle-meta-chip is-trial tabular-nums">
+            🎯
+            {{
+              upcomingPrelimInfo.kind === 'training'
+                ? t('live.trainingTimeChip', { time: upcomingPrelimInfo.time })
+                : t('live.trialTimeChip', { time: upcomingPrelimInfo.time })
+            }}
+          </span>
+          <span v-else-if="upcomingPrelimHintLabel" class="idle-meta-chip is-prelim-note">
+            ℹ️ {{ upcomingPrelimHintLabel }}
           </span>
           <span v-if="upcomingSession.time" class="idle-meta-chip tabular-nums">
             🕒 {{ upcomingSession.time }}
@@ -1453,7 +1542,13 @@ onUnmounted(() => {
         </div>
         <div v-if="upcomingCountdownText" class="idle-countdown-box">
           <span class="idle-countdown-label">
-            {{ upcomingIsCountingToTrial ? t('live.countdownToTrial') : t('live.countdownLabel') }}
+            {{
+              upcomingIsCountingToPrelim
+                ? upcomingPrelimInfo?.kind === 'training'
+                  ? t('live.countdownToTraining')
+                  : t('live.countdownToTrial')
+                : t('live.countdownLabel')
+            }}
           </span>
           <strong class="idle-countdown-value font-mono">{{ upcomingCountdownText }}</strong>
         </div>
@@ -1757,7 +1852,7 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div v-if="displayEventDate || displayEventTime || resolvedLiveSession?.trial_time" class="lwh-datetime tabular-nums">
+            <div v-if="displayEventDate || displayEventTime || activePrelimInfo" class="lwh-datetime tabular-nums">
               <AppIcon name="calendar" :size="17" />
               <span v-if="displayEventDate" class="lwh-date-val">
                 {{ formatShortDate(displayEventDate) }}
@@ -1765,8 +1860,12 @@ onUnmounted(() => {
               <span v-if="displayEventTime" class="lwh-time-val">
                 {{ displayEventTime }}
               </span>
-              <span v-if="resolvedLiveSession?.trial_time" class="lwh-trial-chip">
-                {{ t('live.trialTimeChip', { time: resolvedLiveSession.trial_time }) }}
+              <span v-if="activePrelimInfo" class="lwh-trial-chip">
+                {{
+                  activePrelimInfo.kind === 'training'
+                    ? t('live.trainingTimeChip', { time: activePrelimInfo.time })
+                    : t('live.trialTimeChip', { time: activePrelimInfo.time })
+                }}
               </span>
             </div>
           </div>
@@ -1774,7 +1873,13 @@ onUnmounted(() => {
           <div v-if="waitingHeroCountdown" class="lwh-side">
             <div class="lwh-countdown" role="timer" :aria-label="t('dash.countdownLabel')">
               <span class="lwh-countdown-eyebrow">
-                {{ activeIsCountingToTrial ? t('live.countdownToTrial') : t('dash.countdownLabel') }}
+                {{
+                  activeIsCountingToPrelim
+                    ? activePrelimInfo?.kind === 'training'
+                      ? t('live.countdownToTraining')
+                      : t('live.countdownToTrial')
+                    : t('dash.countdownLabel')
+                }}
               </span>
               <div v-if="waitingHeroCountdown.isStarting" class="lwh-starting-pill">
                 <AppIcon name="clock" :size="14" />
@@ -2531,7 +2636,11 @@ onUnmounted(() => {
         </div>
 
         <!-- LEKKA LISTA MOBILNA (mieści się czysto na 360px bez poziomego scrolla) -->
-        <div v-else class="at-mobile-table mobile-only-block">
+        <div
+          v-else
+          class="at-mobile-table mobile-only-block"
+          :class="{ 'has-pr': hasRound2RankChanges && fisTab === 'ranking' }"
+        >
           <div class="amt-head">
             <span class="amt-rk">{{ fisTab === 'startlist' ? t('live.thStartOrder') : t('sessionDetail.thRank') }}</span>
             <span class="amt-bib">{{ t('sessionDetail.thBib') }}</span>
@@ -2561,7 +2670,13 @@ onUnmounted(() => {
             }"
             @click="toggleAthlete(athlete.name)"
           >
-            <span class="amt-rk font-mono" :class="{ 'is-top': athlete.rank && athlete.rank <= 3 }">
+            <span
+              class="amt-rk font-mono"
+              :class="{
+                'is-top': athlete.rank && athlete.rank <= 3,
+                'is-qualified': fisTab !== 'startlist' && isEntryQualified(athlete),
+              }"
+            >
               {{ fisTab === 'startlist' ? (athlete.start_order ?? aIdx + 1) : (athlete.rank ?? '—') }}
             </span>
             <span class="amt-bib font-mono">{{ athlete.bib ?? '—' }}</span>
@@ -2589,7 +2704,16 @@ onUnmounted(() => {
                 {{ getLatestJump(athlete)?.judge_points != null ? formatNumber(getLatestJump(athlete)!.judge_points, 1) : '—' }}
               </template>
               <template v-else>
-                <strong>{{ athlete.total_points != null ? formatNumber(athlete.total_points, 1) : '—' }}</strong>
+                <span class="amt-pts-pr">
+                  <strong>{{ athlete.total_points != null ? formatNumber(athlete.total_points, 1) : '—' }}</strong>
+                  <span
+                    v-if="hasRound2RankChanges && fisTab === 'ranking' && typeof athlete.rank_change === 'number'"
+                    class="pr-badge compact"
+                    :class="athlete.rank_change > 0 ? 'is-up' : athlete.rank_change < 0 ? 'is-down' : 'is-flat'"
+                  >
+                    {{ formatRankChangeText(athlete.rank_change) }}
+                  </span>
+                </span>
               </template>
             </span>
           </div>
@@ -2625,6 +2749,13 @@ onUnmounted(() => {
               </th>
               <th class="th-total sj-num">{{ t('sessionDetail.thTotalNote') }}</th>
               <th class="th-num">{{ t('live.diffShort') }}</th>
+              <th
+                v-if="hasRound2RankChanges"
+                class="th-pr sj-center"
+                :title="t('live.colRankChangeTitle')"
+              >
+                {{ t('live.colRankChange') }}
+              </th>
               <th v-if="hasCompetitionPoints && showSquadTools" class="th-points sj-num">{{ t('sessionDetail.thWcPts') }}</th>
             </tr>
             </thead>
@@ -2655,7 +2786,11 @@ onUnmounted(() => {
                   :aria-label="t('sessionDetail.pickAria', { name: athlete.name })"
                 />
               </td>
-              <td class="td-rank sj-rank">
+              <td
+                class="td-rank sj-rank"
+                :class="{ 'is-qualified': fisTab !== 'startlist' && isEntryQualified(athlete) }"
+                :title="fisTab !== 'startlist' && isEntryQualified(athlete) ? t('live.qualifiedTitle') : undefined"
+              >
                 <template v-if="fisTab === 'startlist'">
                   <span class="sj-rank-num">{{ athlete.start_order ?? aIdx + 1 }}</span>
                 </template>
@@ -2795,6 +2930,17 @@ onUnmounted(() => {
                   {{ formatSigned(getEntryDiff(athlete), 1) }}
                 </template>
                 <span v-else-if="getEntryDiff(athlete) === 0" class="dim-dash">0.0</span>
+                <span v-else class="dim-dash">-</span>
+              </td>
+              <td v-if="hasRound2RankChanges" class="td-pr font-mono">
+                <span
+                  v-if="typeof athlete.rank_change === 'number'"
+                  class="pr-badge"
+                  :class="athlete.rank_change > 0 ? 'is-up' : athlete.rank_change < 0 ? 'is-down' : 'is-flat'"
+                  :title="t('live.colRankChangeTitle')"
+                >
+                  {{ formatRankChangeText(athlete.rank_change) }}
+                </span>
                 <span v-else class="dim-dash">-</span>
               </td>
               <td v-if="hasCompetitionPoints && showSquadTools" class="td-points font-mono">
@@ -3363,6 +3509,11 @@ onUnmounted(() => {
 .idle-meta-chip.is-trial {
   border-color: var(--color-primary);
   color: var(--color-primary);
+}
+
+.idle-meta-chip.is-prelim-note {
+  font-weight: 600;
+  color: var(--color-text-secondary);
 }
 
 .idle-actions {
@@ -6257,6 +6408,71 @@ tr.row-on-bar:not(.row-selected) td:first-child {
 .amt-nsa {
   display: inline-flex;
   justify-content: center;
+}
+
+.td-rank.is-qualified,
+.amt-rk.is-qualified {
+  box-shadow: inset 3px 0 0 rgba(16, 185, 129, 0.85);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.td-pr,
+.th-pr {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pr-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-badge.compact {
+  font-size: 0.64rem;
+  padding: 0 3px;
+  border-radius: 4px;
+}
+
+.pr-badge.is-up {
+  color: #059669;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+:global(:root[data-theme="dark"]) .pr-badge.is-up {
+  color: #34d399;
+}
+
+.pr-badge.is-down {
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+:global(:root[data-theme="dark"]) .pr-badge.is-down {
+  color: #f87171;
+}
+
+.pr-badge.is-flat {
+  color: var(--color-text-muted);
+  background: transparent;
+  font-weight: 600;
+}
+
+.at-mobile-table.has-pr .amt-head,
+.at-mobile-table.has-pr .amt-row {
+  grid-template-columns: 28px 26px minmax(0, 1fr) 24px 82px;
+}
+
+.amt-pts-pr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
 }
 
 .amt-val {
