@@ -10,6 +10,7 @@ import { PICKS_COUNT_OPTIONS, SEASON_OPTIONS, useDraftUiHelpers } from '@/utils/
 import { getCurrentFisSeason } from '@/utils/season'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import RankBibBadge from '@/components/RankBibBadge.vue'
 import DraftProgressChart from '@/components/draft/DraftProgressChart.vue'
 import AthleteEventsChart from '@/components/draft/AthleteEventsChart.vue'
 import DraftCompetitionsBreakdown from '@/components/draft/DraftCompetitionsBreakdown.vue'
@@ -2087,10 +2088,7 @@ onUnmounted(() => {
                           @click="toggleStandingRow(row.user_id)"
                         >
                           <td class="td-rank sj-rank">
-                            <span v-if="rIdx === 0" class="sj-rank-num gold">1.</span>
-                            <span v-else-if="rIdx === 1" class="sj-rank-num silver">2.</span>
-                            <span v-else-if="rIdx === 2" class="sj-rank-num bronze">3.</span>
-                            <span v-else class="sj-rank-num">{{ rIdx + 1 }}.</span>
+                            <RankBibBadge :rank="rIdx + 1" />
                           </td>
                           <td class="td-player">
                             <div class="u-left">

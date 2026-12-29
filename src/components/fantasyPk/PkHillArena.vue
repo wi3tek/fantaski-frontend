@@ -5,13 +5,13 @@ import { useI18n } from '@/i18n'
 import CountryFlag from '@/components/CountryFlag.vue'
 import FormStrip from '@/components/FormStrip.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import JumperBibGraphic from '@/components/JumperBibGraphic.vue'
 import { buildFormStripItems } from '@/utils/formBadges'
 import {
   fmtPkDelta,
   fmtPkPrice,
   formatShortSurname,
   getPlayerInitials,
-  getSuitTheme,
   type PkBonusKey,
   type PkMarketAthlete,
 } from './types'
@@ -472,30 +472,11 @@ const benchValue = computed(() =>
               </div>
 
               <div class="at-bib-wrap" aria-hidden="true">
-                <svg class="at-suit-svg" viewBox="0 0 64 52">
-                  <path
-                    d="M25 5 L39 5 L41 11 L23 11 Z"
-                    :fill="getSuitTheme(player.country_code).suit"
-                    stroke="rgba(255,255,255,0.22)"
-                    stroke-width="0.9"
-                  />
-                  <path
-                    d="M23 10 L11 14 L3 30 L10 34 L17 22 L17 48 L47 48 L47 22 L54 34 L61 30 L53 14 L41 10 Z"
-                    :fill="getSuitTheme(player.country_code).suit"
-                    stroke="rgba(255,255,255,0.3)"
-                    stroke-width="1"
-                    stroke-linejoin="round"
-                  />
-                  <path d="M22 10.5 L11.5 14 L9.2 18.8 L20.5 14.5 Z" :fill="getSuitTheme(player.country_code).stripe1" opacity="0.95" />
-                  <path d="M20.5 14.5 L9.2 18.8 L7.5 22.3 L19.2 17.5 Z" :fill="getSuitTheme(player.country_code).stripe2" opacity="0.92" />
-                  <path d="M42 10.5 L52.5 14 L54.8 18.8 L43.5 14.5 Z" :fill="getSuitTheme(player.country_code).stripe1" opacity="0.95" />
-                  <path d="M43.5 14.5 L54.8 18.8 L56.5 22.3 L44.8 17.5 Z" :fill="getSuitTheme(player.country_code).stripe2" opacity="0.92" />
-                  <line x1="32" y1="5.5" x2="32" y2="21" stroke="rgba(255,255,255,0.55)" stroke-width="1.2" />
-                  <line x1="23" y1="16" x2="23" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
-                  <line x1="41" y1="16" x2="41" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
-                  <rect x="20" y="21" width="24" height="22" rx="3.5" fill="#f8fafc" stroke="rgba(15,23,42,0.3)" stroke-width="0.9" />
-                </svg>
-                <span class="at-bib-initials">{{ getPlayerInitials(player.full_name) }}</span>
+                <JumperBibGraphic
+                  :initials="getPlayerInitials(player.full_name)"
+                  :country-code="player.country_code"
+                  :is-captain="captainFisCode === player.fis_code"
+                />
               </div>
 
               <div class="at-nameplate">
@@ -576,30 +557,10 @@ const benchValue = computed(() =>
                 </div>
 
                 <div class="at-bib-wrap" aria-hidden="true">
-                  <svg class="at-suit-svg" viewBox="0 0 64 52">
-                    <path
-                      d="M25 5 L39 5 L41 11 L23 11 Z"
-                      :fill="getSuitTheme(player.country_code).suit"
-                      stroke="rgba(255,255,255,0.22)"
-                      stroke-width="0.9"
-                    />
-                    <path
-                      d="M23 10 L11 14 L3 30 L10 34 L17 22 L17 48 L47 48 L47 22 L54 34 L61 30 L53 14 L41 10 Z"
-                      :fill="getSuitTheme(player.country_code).suit"
-                      stroke="rgba(255,255,255,0.3)"
-                      stroke-width="1"
-                      stroke-linejoin="round"
-                    />
-                    <path d="M22 10.5 L11.5 14 L9.2 18.8 L20.5 14.5 Z" :fill="getSuitTheme(player.country_code).stripe1" opacity="0.95" />
-                    <path d="M20.5 14.5 L9.2 18.8 L7.5 22.3 L19.2 17.5 Z" :fill="getSuitTheme(player.country_code).stripe2" opacity="0.92" />
-                    <path d="M42 10.5 L52.5 14 L54.8 18.8 L43.5 14.5 Z" :fill="getSuitTheme(player.country_code).stripe1" opacity="0.95" />
-                    <path d="M43.5 14.5 L54.8 18.8 L56.5 22.3 L44.8 17.5 Z" :fill="getSuitTheme(player.country_code).stripe2" opacity="0.92" />
-                    <line x1="32" y1="5.5" x2="32" y2="21" stroke="rgba(255,255,255,0.55)" stroke-width="1.2" />
-                    <line x1="23" y1="16" x2="23" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
-                    <line x1="41" y1="16" x2="41" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
-                    <rect x="20" y="21" width="24" height="22" rx="3.5" fill="#f8fafc" stroke="rgba(15,23,42,0.3)" stroke-width="0.9" />
-                  </svg>
-                  <span class="at-bib-initials">{{ getPlayerInitials(player.full_name) }}</span>
+                  <JumperBibGraphic
+                    :initials="getPlayerInitials(player.full_name)"
+                    :country-code="player.country_code"
+                  />
                 </div>
 
                 <div class="at-nameplate">
@@ -681,27 +642,11 @@ const benchValue = computed(() =>
         </div>
 
         <div class="at-bib-wrap">
-          <svg class="at-suit-svg" viewBox="0 0 64 52">
-            <path
-              d="M25 5 L39 5 L41 11 L23 11 Z"
-              :fill="getSuitTheme(dragState.athlete.country_code).suit"
-              stroke="rgba(255,255,255,0.22)"
-              stroke-width="0.9"
-            />
-            <path
-              d="M23 10 L11 14 L3 30 L10 34 L17 22 L17 48 L47 48 L47 22 L54 34 L61 30 L53 14 L41 10 Z"
-              :fill="getSuitTheme(dragState.athlete.country_code).suit"
-              stroke="rgba(255,255,255,0.3)"
-              stroke-width="1"
-              stroke-linejoin="round"
-            />
-            <path d="M22 10.5 L11.5 14 L9.2 18.8 L20.5 14.5 Z" :fill="getSuitTheme(dragState.athlete.country_code).stripe1" opacity="0.95" />
-            <path d="M20.5 14.5 L9.2 18.8 L7.5 22.3 L19.2 17.5 Z" :fill="getSuitTheme(dragState.athlete.country_code).stripe2" opacity="0.92" />
-            <path d="M42 10.5 L52.5 14 L54.8 18.8 L43.5 14.5 Z" :fill="getSuitTheme(dragState.athlete.country_code).stripe1" opacity="0.95" />
-            <path d="M43.5 14.5 L54.8 18.8 L56.5 22.3 L44.8 17.5 Z" :fill="getSuitTheme(dragState.athlete.country_code).stripe2" opacity="0.92" />
-            <rect x="20" y="21" width="24" height="22" rx="3.5" fill="#f8fafc" stroke="rgba(15,23,42,0.3)" stroke-width="0.9" />
-          </svg>
-          <span class="at-bib-initials">{{ getPlayerInitials(dragState.athlete.full_name) }}</span>
+          <JumperBibGraphic
+            :initials="getPlayerInitials(dragState.athlete.full_name)"
+            :country-code="dragState.athlete.country_code"
+            :is-captain="captainFisCode === dragState.athlete.fis_code"
+          />
         </div>
 
         <div class="at-nameplate">
@@ -1079,13 +1024,9 @@ const benchValue = computed(() =>
   height: 44px;
 }
 
-.pk-drag-ghost .at-suit-svg {
+.pk-drag-ghost :deep(.at-suit-svg) {
   width: 52px;
   height: 44px;
-}
-
-.pk-drag-ghost .at-bib-initials {
-  font-size: 0.68rem;
 }
 
 .pk-drag-ghost .at-name {
@@ -1196,21 +1137,9 @@ const benchValue = computed(() =>
   opacity: 0.9;
 }
 
-.at-suit-svg {
+.at-bib-wrap :deep(.at-suit-svg) {
   width: 58px;
   height: 48px;
-  filter: drop-shadow(0 3px 6px rgba(2, 6, 23, 0.5));
-}
-
-.at-bib-initials {
-  position: absolute;
-  top: 61%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.03em;
-  color: #0f172a;
 }
 
 .at-nameplate {
@@ -1551,13 +1480,9 @@ const benchValue = computed(() =>
     height: 54px;
   }
 
-  .at-suit-svg {
+  .at-bib-wrap :deep(.at-suit-svg) {
     width: 64px;
     height: 54px;
-  }
-
-  .at-bib-initials {
-    font-size: 0.78rem;
   }
 
   .at-nameplate {
@@ -1609,13 +1534,9 @@ const benchValue = computed(() =>
     height: 38px;
   }
 
-  .at-suit-svg {
+  .at-bib-wrap :deep(.at-suit-svg) {
     width: 46px;
     height: 38px;
-  }
-
-  .at-bib-initials {
-    font-size: 0.62rem;
   }
 
   .at-nameplate {

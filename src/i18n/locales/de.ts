@@ -46,6 +46,8 @@ const de: Record<I18nKey, string> = {
   'common.action': 'Aktion',
   'common.status': 'Status',
   'common.pts': 'Pkt.',
+  'common.leaderBibTitle': 'Gelbes Führungstrikot (#1)',
+  'common.positionBibTitle': 'Startnummer #{rank}',
   'common.ptsWc': 'WC-Pkt.',
   'common.retry': 'Erneut versuchen 🔄',
   'common.serverError': 'Serverfehler',

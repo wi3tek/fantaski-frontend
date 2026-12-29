@@ -46,6 +46,8 @@ const en: Record<I18nKey, string> = {
   'common.action': 'Action',
   'common.status': 'Status',
   'common.pts': 'pts',
+  'common.leaderBibTitle': 'Yellow leader bib (#1)',
+  'common.positionBibTitle': 'Rank bib #{rank}',
   'common.ptsWc': 'WC pts',
   'common.retry': 'Try again 🔄',
   'common.serverError': 'Server error',

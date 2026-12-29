@@ -4,6 +4,7 @@ import { useI18n } from '@/i18n'
 import { api } from '@/api/client'
 import AppIcon from '@/components/AppIcon.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import RankBibBadge from '@/components/RankBibBadge.vue'
 import {
   fmtPkPrice,
   type PkBonusKey,
@@ -233,7 +234,9 @@ const removeMember = async (league: PkLeague, userId: string) => {
                 :key="row.club_id"
                 :class="{ 'row-me': row.user_id === currentUserId }"
               >
-                <td class="rank-col tabular-nums">{{ row.rank }}</td>
+                <td class="rank-col tabular-nums">
+                  <RankBibBadge :rank="row.rank" />
+                </td>
                 <td>
                   <div class="club-cell-row">
                     <div class="club-cell">
@@ -370,7 +373,9 @@ const removeMember = async (league: PkLeague, userId: string) => {
                     :key="m.user_id"
                     :class="{ 'row-me': m.user_id === currentUserId }"
                   >
-                    <td class="rank-col tabular-nums">{{ m.rank }}</td>
+                    <td class="rank-col tabular-nums">
+                      <RankBibBadge :rank="m.rank" />
+                    </td>
                     <td>
                       <div class="club-cell-row">
                         <div class="club-cell">

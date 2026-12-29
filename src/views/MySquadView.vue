@@ -18,6 +18,8 @@ import CountryFlag from '@/components/CountryFlag.vue'
 import FormStrip from '@/components/FormStrip.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import SkiLoader from '@/components/SkiLoader.vue'
+import JumperBibGraphic from '@/components/JumperBibGraphic.vue'
+import { getBibAccentTheme } from '@/utils/bibTheme'
 import SquadHistoryChart, { type SquadHistoryPoint } from '@/components/squad/SquadHistoryChart.vue'
 
 interface AthleteCatalogItem {
@@ -306,46 +308,6 @@ let pngMsgTimer: ReturnType<typeof setTimeout> | null = null
 // Selected candidate key in "Sprzedaż" to drive "Kupno" replacements
 const selectedSellKey = ref<string>('')
 const transferScope = ref<'wc' | 'all'>('wc')
-
-interface CountrySuitTheme {
-  suit: string
-  stripe1: string
-  stripe2: string
-}
-
-const COUNTRY_SUIT_THEMES: Record<string, CountrySuitTheme> = {
-  POL: { suit: '#991b1b', stripe1: '#ffffff', stripe2: '#ef4444' },
-  AUT: { suit: '#7f1d1d', stripe1: '#ef4444', stripe2: '#ffffff' },
-  NOR: { suit: '#1e3a8a', stripe1: '#ef4444', stripe2: '#ffffff' },
-  GER: { suit: '#18181b', stripe1: '#ef4444', stripe2: '#facc15' },
-  JPN: { suit: '#1e293b', stripe1: '#ffffff', stripe2: '#dc2626' },
-  SLO: { suit: '#1d4ed8', stripe1: '#ffffff', stripe2: '#22c55e' },
-  SUI: { suit: '#991b1b', stripe1: '#ffffff', stripe2: '#ef4444' },
-  FIN: { suit: '#1e40af', stripe1: '#ffffff', stripe2: '#38bdf8' },
-  USA: { suit: '#1e3a8a', stripe1: '#ef4444', stripe2: '#ffffff' },
-  BUL: { suit: '#166534', stripe1: '#ffffff', stripe2: '#ef4444' },
-  FRA: { suit: '#1d4ed8', stripe1: '#ffffff', stripe2: '#ef4444' },
-  ITA: { suit: '#15803d', stripe1: '#ffffff', stripe2: '#ef4444' },
-  EST: { suit: '#1d4ed8', stripe1: '#0f172a', stripe2: '#ffffff' },
-  KAZ: { suit: '#0284c7', stripe1: '#38bdf8', stripe2: '#facc15' },
-  UKR: { suit: '#1d4ed8', stripe1: '#38bdf8', stripe2: '#facc15' },
-  CZE: { suit: '#1e3a8a', stripe1: '#ffffff', stripe2: '#ef4444' },
-  CAN: { suit: '#991b1b', stripe1: '#ffffff', stripe2: '#ef4444' },
-  ROU: { suit: '#1e3a8a', stripe1: '#facc15', stripe2: '#ef4444' },
-  TUR: { suit: '#991b1b', stripe1: '#ffffff', stripe2: '#ef4444' },
-  SVK: { suit: '#1e3a8a', stripe1: '#ffffff', stripe2: '#ef4444' },
-}
-
-const DEFAULT_SUIT_THEME: CountrySuitTheme = {
-  suit: '#0369a1',
-  stripe1: '#38bdf8',
-  stripe2: '#e2e8f0',
-}
-
-const getSuitTheme = (countryCode?: string | null): CountrySuitTheme => {
-  const code = String(countryCode || '').trim().toUpperCase()
-  return COUNTRY_SUIT_THEMES[code] || DEFAULT_SUIT_THEME
-}
 
 const getDisciplineCardTitle = (cardInfo?: DisciplineCardInfo | null): string => {
   if (!cardInfo) return ''
@@ -1884,8 +1846,8 @@ const exportArenaPng = async () => {
         ctx.textAlign = 'left'
       }
 
-      // Ski Jumping Suit Top with national stripes + bib
-      const theme = getSuitTheme(p.country)
+      // Sleeveless FIS Ski-Jumping Start Bib + national bottom trim
+      const bibAccent = getBibAccentTheme(p.country)
       const cx = x + w / 2
       const sy = y + 48
       const sc = 1.68
@@ -1893,71 +1855,64 @@ const exportArenaPng = async () => {
       ctx.translate(cx - 32 * sc, sy)
       ctx.scale(sc, sc)
 
-      // Collar
+      // Elastic side straps
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)'
+      ctx.lineWidth = 1.4
       ctx.beginPath()
-      ctx.moveTo(25, 5)
-      ctx.lineTo(39, 5)
-      ctx.lineTo(41, 11)
-      ctx.lineTo(23, 11)
-      ctx.closePath()
-      ctx.fillStyle = theme.suit
-      ctx.fill()
-
-      // Suit torso & sleeves
-      ctx.beginPath()
-      ctx.moveTo(23, 10)
-      ctx.lineTo(11, 14)
-      ctx.lineTo(3, 30)
-      ctx.lineTo(10, 34)
-      ctx.lineTo(17, 22)
-      ctx.lineTo(17, 48)
-      ctx.lineTo(47, 48)
-      ctx.lineTo(47, 22)
-      ctx.lineTo(54, 34)
-      ctx.lineTo(61, 30)
-      ctx.lineTo(53, 14)
-      ctx.lineTo(41, 10)
-      ctx.closePath()
-      ctx.fillStyle = theme.suit
-      ctx.fill()
-      ctx.strokeStyle = 'rgba(255,255,255,0.28)'
-      ctx.lineWidth = 0.8
+      ctx.moveTo(12.5, 27.5)
+      ctx.lineTo(18.2, 27.5)
+      ctx.moveTo(45.8, 27.5)
+      ctx.lineTo(51.5, 27.5)
       ctx.stroke()
 
-      // Shoulder national stripes
-      const drawPoly = (pts: number[][], fill: string) => {
+      // Sleeveless vest silhouette
+      const traceBibVest = () => {
         ctx.beginPath()
-        pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px!, py!) : ctx.lineTo(px!, py!)))
+        ctx.moveTo(19, 5.5)
+        ctx.lineTo(25.5, 5.5)
+        ctx.quadraticCurveTo(32, 13.5, 38.5, 5.5)
+        ctx.lineTo(45, 5.5)
+        ctx.lineTo(49.5, 13)
+        ctx.quadraticCurveTo(44.5, 18.5, 45.8, 27.5)
+        ctx.lineTo(48, 45)
+        ctx.quadraticCurveTo(32, 48.5, 16, 45)
+        ctx.lineTo(18.2, 27.5)
+        ctx.quadraticCurveTo(19.5, 18.5, 14.5, 13)
         ctx.closePath()
-        ctx.fillStyle = fill
-        ctx.fill()
       }
-      drawPoly([[22, 10.5], [11.5, 14], [9.2, 18.8], [20.5, 14.5]], theme.stripe1)
-      drawPoly([[20.5, 14.5], [9.2, 18.8], [7.5, 22.3], [19.2, 17.5]], theme.stripe2)
-      drawPoly([[42, 10.5], [52.5, 14], [54.8, 18.8], [43.5, 14.5]], theme.stripe1)
-      drawPoly([[43.5, 14.5], [54.8, 18.8], [56.5, 22.3], [44.8, 17.5]], theme.stripe2)
-
-      // Zipper
-      ctx.beginPath()
-      ctx.moveTo(32, 5.5)
-      ctx.lineTo(32, 21)
-      ctx.strokeStyle = 'rgba(255,255,255,0.55)'
-      ctx.lineWidth = 1.1
+      traceBibVest()
+      const vestGrad = ctx.createLinearGradient(0, 5.5, 0, 46)
+      vestGrad.addColorStop(0, '#1e3557')
+      vestGrad.addColorStop(1, '#111f36')
+      ctx.fillStyle = vestGrad
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.36)'
+      ctx.lineWidth = 0.9
       ctx.stroke()
 
-      // White bib / plastron
-      rRect(20, 21, 24, 22, 3.5)
-      ctx.fillStyle = '#f8fafc'
+      // National trim clipped inside bottom hem
+      ctx.save()
+      traceBibVest()
+      ctx.clip()
+      ctx.fillStyle = bibAccent.stripe1
+      ctx.fillRect(12, 40.5, 40, 2.4)
+      ctx.fillStyle = bibAccent.stripe2
+      ctx.fillRect(12, 42.9, 40, 2.8)
+      ctx.restore()
+
+      // White chest bib panel (soft yellow tint for captain)
+      rRect(20.5, 16.5, 23, 20, 3.2)
+      ctx.fillStyle = p.isCaptain ? '#fef9c3' : '#f8fafc'
       ctx.fill()
-      ctx.strokeStyle = 'rgba(15,23,42,0.28)'
-      ctx.lineWidth = 0.8
+      ctx.strokeStyle = p.isCaptain ? 'rgba(234, 179, 8, 0.85)' : 'rgba(15, 23, 42, 0.3)'
+      ctx.lineWidth = 0.9
       ctx.stroke()
 
       ctx.fillStyle = '#0f172a'
-      ctx.font = '900 10px Inter, Segoe UI, Arial, sans-serif'
+      ctx.font = '900 10.5px Inter, Segoe UI, Arial, sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText(getPlayerInitials(p.name), 32, 32.5)
+      ctx.fillText(getPlayerInitials(p.name), 32, 27)
       ctx.restore()
 
       // Nameplate
@@ -2459,30 +2414,11 @@ onUnmounted(() => {
                   </div>
 
                   <div class="at-bib-wrap" aria-hidden="true">
-                    <svg class="at-suit-svg" viewBox="0 0 64 52">
-                      <path
-                        d="M25 5 L39 5 L41 11 L23 11 Z"
-                        :fill="getSuitTheme(player.country).suit"
-                        stroke="rgba(255,255,255,0.22)"
-                        stroke-width="0.9"
-                      />
-                      <path
-                        d="M23 10 L11 14 L3 30 L10 34 L17 22 L17 48 L47 48 L47 22 L54 34 L61 30 L53 14 L41 10 Z"
-                        :fill="getSuitTheme(player.country).suit"
-                        stroke="rgba(255,255,255,0.3)"
-                        stroke-width="1"
-                        stroke-linejoin="round"
-                      />
-                      <path d="M22 10.5 L11.5 14 L9.2 18.8 L20.5 14.5 Z" :fill="getSuitTheme(player.country).stripe1" opacity="0.95" />
-                      <path d="M20.5 14.5 L9.2 18.8 L7.5 22.3 L19.2 17.5 Z" :fill="getSuitTheme(player.country).stripe2" opacity="0.92" />
-                      <path d="M42 10.5 L52.5 14 L54.8 18.8 L43.5 14.5 Z" :fill="getSuitTheme(player.country).stripe1" opacity="0.95" />
-                      <path d="M43.5 14.5 L54.8 18.8 L56.5 22.3 L44.8 17.5 Z" :fill="getSuitTheme(player.country).stripe2" opacity="0.92" />
-                      <line x1="32" y1="5.5" x2="32" y2="21" stroke="rgba(255,255,255,0.55)" stroke-width="1.2" />
-                      <line x1="23" y1="16" x2="23" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
-                      <line x1="41" y1="16" x2="41" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
-                      <rect x="20" y="21" width="24" height="22" rx="3.5" fill="#f8fafc" stroke="rgba(15,23,42,0.3)" stroke-width="0.9" />
-                    </svg>
-                    <span class="at-bib-initials">{{ getPlayerInitials(player.name) }}</span>
+                    <JumperBibGraphic
+                      :initials="getPlayerInitials(player.name)"
+                      :country-code="player.country"
+                      :is-captain="Boolean(player.isCaptain)"
+                    />
                   </div>
 
                   <div class="at-nameplate">
@@ -2533,30 +2469,11 @@ onUnmounted(() => {
                   </div>
 
                   <div class="at-bib-wrap" aria-hidden="true">
-                    <svg class="at-suit-svg" viewBox="0 0 64 52">
-                      <path
-                        d="M25 5 L39 5 L41 11 L23 11 Z"
-                        :fill="getSuitTheme(player.country).suit"
-                        stroke="rgba(255,255,255,0.22)"
-                        stroke-width="0.9"
-                      />
-                      <path
-                        d="M23 10 L11 14 L3 30 L10 34 L17 22 L17 48 L47 48 L47 22 L54 34 L61 30 L53 14 L41 10 Z"
-                        :fill="getSuitTheme(player.country).suit"
-                        stroke="rgba(255,255,255,0.3)"
-                        stroke-width="1"
-                        stroke-linejoin="round"
-                      />
-                      <path d="M22 10.5 L11.5 14 L9.2 18.8 L20.5 14.5 Z" :fill="getSuitTheme(player.country).stripe1" opacity="0.95" />
-                      <path d="M20.5 14.5 L9.2 18.8 L7.5 22.3 L19.2 17.5 Z" :fill="getSuitTheme(player.country).stripe2" opacity="0.92" />
-                      <path d="M42 10.5 L52.5 14 L54.8 18.8 L43.5 14.5 Z" :fill="getSuitTheme(player.country).stripe1" opacity="0.95" />
-                      <path d="M43.5 14.5 L54.8 18.8 L56.5 22.3 L44.8 17.5 Z" :fill="getSuitTheme(player.country).stripe2" opacity="0.92" />
-                      <line x1="32" y1="5.5" x2="32" y2="21" stroke="rgba(255,255,255,0.55)" stroke-width="1.2" />
-                      <line x1="23" y1="16" x2="23" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
-                      <line x1="41" y1="16" x2="41" y2="21" stroke="rgba(248,250,252,0.65)" stroke-width="1.3" />
-                      <rect x="20" y="21" width="24" height="22" rx="3.5" fill="#f8fafc" stroke="rgba(15,23,42,0.3)" stroke-width="0.9" />
-                    </svg>
-                    <span class="at-bib-initials">{{ getPlayerInitials(player.name) }}</span>
+                    <JumperBibGraphic
+                      :initials="getPlayerInitials(player.name)"
+                      :country-code="player.country"
+                      :is-captain="Boolean(player.isCaptain)"
+                    />
                   </div>
 
                   <div class="at-nameplate">
@@ -4121,21 +4038,9 @@ onUnmounted(() => {
   opacity: 0.88;
 }
 
-.at-suit-svg {
+.at-bib-wrap :deep(.at-suit-svg) {
   width: 58px;
   height: 48px;
-  filter: drop-shadow(0 3px 6px rgba(2, 6, 23, 0.5));
-}
-
-.at-bib-initials {
-  position: absolute;
-  top: 61%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.03em;
-  color: #0f172a;
 }
 
 .at-nameplate {
@@ -5247,13 +5152,9 @@ onUnmounted(() => {
     height: 60px;
   }
 
-  .at-suit-svg {
+  .at-bib-wrap :deep(.at-suit-svg) {
     width: 72px;
     height: 60px;
-  }
-
-  .at-bib-initials {
-    font-size: 0.82rem;
   }
 
   .at-nameplate {
@@ -5439,12 +5340,9 @@ onUnmounted(() => {
   .at-bib-wrap {
     height: 38px;
   }
-  .at-suit-svg {
+  .at-bib-wrap :deep(.at-suit-svg) {
     width: 46px;
     height: 38px;
-  }
-  .at-bib-initials {
-    font-size: 0.62rem;
   }
   .at-nameplate {
     padding: 2.5px 2px;

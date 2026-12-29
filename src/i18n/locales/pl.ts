@@ -45,6 +45,8 @@ export const pl = {
   'common.action': 'Akcja',
   'common.status': 'Status',
   'common.pts': 'pkt',
+  'common.leaderBibTitle': 'Żółty plastron lidera (#1)',
+  'common.positionBibTitle': 'Plastron pozycji #{rank}',
   'common.ptsWc': 'pkt PŚ',
   'common.retry': 'Spróbuj ponownie 🔄',
   'common.serverError': 'Błąd serwera',
