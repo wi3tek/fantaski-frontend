@@ -327,7 +327,7 @@ export const pl = {
   'nav.planLabel': 'Plan',
   'nav.toastHint': 'Kliknij, aby otworzyć →',
   'nav.titleStandings': 'Oficjalne klasyfikacje FIS',
-  'nav.titleStatsLocked': '🔒 Dostępne po darmowym zalogowaniu',
+  'nav.titleStatsLocked': '🔒 Dostępne po zalogowaniu',
   'nav.titleStats': 'Porównywarka zawodników',
   'nav.titleDraft': 'Ligi Drafta Fantasy',
   'nav.titlePredLocked': '🔒 Dostępne wyłącznie w pakiecie PRO',
@@ -354,7 +354,7 @@ export const pl = {
     'Bazy FIS, klasyfikacje generalne, Porównywarka (max 2 skoczków i 10 skoków) oraz 1 liga Drafta.',
   'auth.planProDesc':
     'Nielimitowana Porównywarka & ESM, nieograniczone ligi Drafta, wyceny Fantasy oraz Prognozy AI.',
-  'auth.freeBadge': 'DARMOWE (po zalogowaniu)',
+  'auth.freeBadge': 'PODSTAWOWE (po zalogowaniu)',
   'auth.loginError': 'Błąd logowania testowego',
   'auth.googleError': 'Błąd logowania przez Google',
   'notice.loginCta': '🔑 Zaloguj się do FantaSKI',
@@ -384,7 +384,7 @@ export const pl = {
   'router.noAccessMsg':
     'Ta sekcja administracyjna jest zastrzeżona. Skontaktuj się z administratorem serwisu.',
   'router.blockedBadge': 'ZABLOKOWANE',
-  'router.loginReqTitle': 'Wymagane darmowe logowanie',
+  'router.loginReqTitle': 'Wymagane logowanie',
   'router.loginReqMsg':
     'Zaloguj się bezpłatnie kontem Google, aby korzystać z porównywarki skoczków i lig Drafta.',
   'router.loginReqBadge': 'ZALOGUJ SIĘ',
@@ -527,7 +527,7 @@ export const pl = {
   'profile.roleProDesc':
     'Pełny pakiet analityczny: nielimitowana porównywarka, wszystkie składy ESM znajomych, nielimitowane ligi Drafta oraz prognozy AI.',
   'profile.roleFreeDesc':
-    'Darmowy dostęp po zalogowaniu: bazy i klasyfikacje FIS, 1 liga Drafta, porównywarka (max 2 skoczków i 10 skoków).',
+    'Dostęp po zalogowaniu: bazy i klasyfikacje FIS, 1 liga Drafta, porównywarka (max 2 skoczków i 10 skoków).',
   'profile.modulesTitle': 'Dostępne moduły:',
   'profile.modDb': '✓ Baza skoczków, sesji, skoczni i klasyfikacje FIS',
   'profile.modStats': 'Porównywarka zawodników (Panel Statystyczny)',
@@ -1150,7 +1150,7 @@ export const pl = {
   'draft.subtitle':
     'Twórz ligi drafta (3–8 skoczków w drużynie), zapraszaj innych graczy po nazwie i rywalizuj o sumę punktów klasyfikacji generalnej sezonu.',
   'draft.proPill': '👑 PRO: Nielimitowane ligi',
-  'draft.freePill': '🆓 Darmowe: {count}/1 liga',
+  'draft.freePill': '🆓 Podstawowe: {count}/1 liga',
   'draft.joinBtn': '🔑 Dołącz do ligi',
   'draft.closeJoinBtn': '✕ Zamknij dołączanie',
   'draft.createBtn': '+ Nowa liga drafta',
@@ -1404,9 +1404,10 @@ export const pl = {
   'sessionDetail.thWcPts': 'Pkt PŚ',
   'sessionDetail.leader': '👑 Lider',
   'sessionDetail.pickAria': 'Wybierz {name}',
-  'search.freeLimitTitle': 'Limit konta darmowego',
+  'search.freeLimitTitle': 'Limit konta podstawowego',
   'search.freeLimitSearchMsg':
-    'Darmowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników i 10 skoków. Przejdź na pakiet PRO, aby analizować dowolną liczbę skoczków i pełną historię.',
+    'Podstawowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników i 10 skoków. Przejdź na konto PRO,' +
+ ' aby analizować dowolną liczbę skoczków i pełną historię.',
   'search.freeBadgeMax2': 'FREE: MAX 2',
   'search.fetchErrTitle': 'Błąd pobierania danych',
   'search.fetchErrBadge': 'BŁĄD',
@@ -1428,7 +1429,9 @@ export const pl = {
     'Dodaj co najmniej jednego skoczka do listy, aby pobrać i porównać statystyki.',
   'searchForm.errPickBadge': 'WYMAGANY SKOCZEK',
   'searchForm.errFreeMsg':
-    'Darmowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników. Przejdź na pakiet PRO, aby analizować dowolną liczbę skoczków.',
+    'Podstawowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników. Przejdź na konto PRO, aby' +
+    ' analizować' +
+ ' dowolną liczbę skoczków.',
   'searchForm.saveBtnTitle': 'Zapisz bieżącą listę zawodników',
   'searchForm.placePh': 'np. Zakopane',
   'results.hideEmptyInline': 'ukryj puste',
@@ -2081,7 +2084,7 @@ export const pl = {
   'admin.filterAll': 'Wszyscy ({count})',
   'admin.filterAdmin': 'Admin ({count})',
   'admin.filterPro': 'PRO ({count})',
-  'admin.filterFree': 'Darmowe ({count})',
+  'admin.filterFree': 'Podstawowe ({count})',
   'admin.clearFilters': '✕ Wyczyść filtry',
   'admin.clearSearchTitle': 'Wyczyść pole wyszukiwania',
   'admin.esmLeaguePh': 'np. 6ae06420a36131d6eb48db15',

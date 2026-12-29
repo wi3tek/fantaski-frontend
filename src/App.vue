@@ -197,7 +197,7 @@ const getRoleBadgeLabel = (role?: string) => {
 const getRoleFullLabel = (role?: string) => {
   if (role === 'ADMIN') return 'Administrator'
   if (role === 'USER_PRO') return 'FantaSKI PRO'
-  return 'Konto darmowe'
+  return 'Konto podstawowe'
 }
 
 // Zamykanie dropdownów po kliknięciu gdziekolwiek indziej na ekranie

@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import SkiLoader from '@/components/SkiLoader.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
@@ -130,7 +131,15 @@ interface LiveStatusPayload {
 const POLL_INTERVAL_MS = 4000
 
 const auth = useAuth()
-const { t, bcp47Locale, formatSessionType, formatJumpersCount, formatCompetitionTitle, formatTournamentLabel } = useI18n()
+const {
+  t,
+  bcp47Locale,
+  formatSessionType,
+  formatHillType,
+  formatJumpersCount,
+  formatCompetitionTitle,
+  formatTournamentLabel,
+} = useI18n()
 
 const snapshot = ref<LiveSnapshot | null>(null)
 const liveStatus = ref<LiveStatusPayload | null>(null)
@@ -287,6 +296,18 @@ const isValidDisplayCountry = (code?: string | null): boolean => {
   return Boolean(norm && norm !== 'FIS')
 }
 
+const isGenericTourPlace = (place?: string | null): boolean => {
+  const norm = String(place || '').trim().toLowerCase()
+  if (!norm) return true
+  return /four hills tournament|vierschanzentournee|raw air|planica\s*7|willinger\s*5/i.test(norm)
+}
+
+const hillTypeLabel = (type?: string | null): string => (type ? formatHillType(type) : '')
+
+const isCodexOverrideActive = computed(() =>
+  Boolean(auth.isAdmin.value && activeCodexOverride.value),
+)
+
 const isLivePollingState = computed(() => {
   const st = snapshot.value?.state
   return st === 'LIVE' || st === 'STARTING_SOON'
@@ -371,7 +392,7 @@ const fetchLiveStatus = async () => {
       liveStatus.value = res
     }
   } catch {
-    // status pomocniczy dla stanu IDLE
+    // status pomocniczy dla stanu IDLE / STARTING_SOON
   }
 }
 
@@ -390,7 +411,7 @@ const fetchLiveSnapshot = async (opts: { silent?: boolean } = {}) => {
     snapshot.value = res
     fetchError.value = ''
     lastClientUpdatedAt.value = new Date()
-    if (res.state === 'IDLE' || !res.enabled) {
+    if (res.state === 'IDLE' || !res.enabled || (!liveStatus.value && res.state === 'STARTING_SOON')) {
       fetchLiveStatus()
     }
   } catch (e: any) {
@@ -407,7 +428,12 @@ const fetchLiveSnapshot = async (opts: { silent?: boolean } = {}) => {
 
 const handleManualRefresh = () => {
   fetchLiveSnapshot({ silent: false })
-  if (!snapshot.value || snapshot.value.state === 'IDLE' || !snapshot.value.enabled) {
+  if (
+    !snapshot.value ||
+    snapshot.value.state === 'IDLE' ||
+    snapshot.value.state === 'STARTING_SOON' ||
+    !snapshot.value.enabled
+  ) {
     fetchLiveStatus()
   }
 }
@@ -518,8 +544,124 @@ const isIdleView = computed(() => {
 })
 
 const upcomingSession = computed<LiveSessionSummary | null>(
-  () => liveStatus.value?.next_session || liveStatus.value?.active_session || null,
+  () => liveStatus.value?.active_session || liveStatus.value?.next_session || null,
 )
+
+// Dopasowanie bogatszych metadanych z bazy (/stats/live-status) do bieżącej sesji LIVE
+const resolvedLiveSession = computed<LiveSessionSummary | null>(() => {
+  if (isCodexOverrideActive.value) return null
+  const active = liveStatus.value?.active_session || null
+  const next = liveStatus.value?.next_session || null
+  const sid = snapshot.value?.session_id ? String(snapshot.value.session_id) : ''
+
+  let primary: LiveSessionSummary | null = null
+  if (sid && active?.id && String(active.id) === sid) {
+    primary = active
+  } else if (sid && next?.id && String(next.id) === sid) {
+    primary = next
+  } else {
+    primary = active || next
+  }
+
+  if (!primary) return null
+
+  const fallbackPeer = primary === active ? next : active
+  const primaryDate = String(primary.date || '').slice(0, 10)
+  const peerDate = String(fallbackPeer?.date || '').slice(0, 10)
+  const sameDayPeer = Boolean(fallbackPeer && primaryDate && peerDate && primaryDate === peerDate)
+
+  return {
+    ...primary,
+    event_place:
+      !isGenericTourPlace(primary.event_place)
+        ? primary.event_place
+        : sameDayPeer && !isGenericTourPlace(fallbackPeer?.event_place)
+          ? fallbackPeer?.event_place
+          : primary.event_place,
+    event_country:
+      isValidDisplayCountry(primary.event_country)
+        ? primary.event_country
+        : sameDayPeer && isValidDisplayCountry(fallbackPeer?.event_country)
+          ? fallbackPeer?.event_country
+          : primary.event_country,
+    time: primary.time || (sameDayPeer ? fallbackPeer?.time : null) || null,
+    hill_size: primary.hill_size ?? (sameDayPeer ? fallbackPeer?.hill_size : null) ?? null,
+    hill_type: primary.hill_type || (sameDayPeer ? fallbackPeer?.hill_type : null) || null,
+  }
+})
+
+const matchedAvailableSession = computed<LiveAvailableSession | null>(() => {
+  const list = snapshot.value?.available_sessions || []
+  if (list.length === 0) return null
+  const sid = snapshot.value?.session_id ? String(snapshot.value.session_id) : ''
+  if (sid) {
+    const byId = list.find((s) => String(s.id) === sid)
+    if (byId) return byId
+  }
+  return null
+})
+
+// Miejsce, flaga, data i godzina wyświetlane w topbarze oraz karcie oczekiwania (4A)
+const displayEventPlace = computed<string>(() => {
+  const snapPlace = String(snapshot.value?.event_place || '').trim()
+  const dbPlace = String(resolvedLiveSession.value?.event_place || '').trim()
+  if (isCodexOverrideActive.value) {
+    return snapPlace || dbPlace || t('live.defaultTitle')
+  }
+  if (dbPlace && !isGenericTourPlace(dbPlace)) return dbPlace
+  if (snapPlace && !isGenericTourPlace(snapPlace)) return snapPlace
+  return dbPlace || snapPlace || t('live.defaultTitle')
+})
+
+const displayEventCountry = computed<string>(() => {
+  if (isCodexOverrideActive.value) return ''
+  const code = String(resolvedLiveSession.value?.event_country || '').trim().toUpperCase()
+  return isValidDisplayCountry(code) ? code : ''
+})
+
+const displayEventDate = computed<string>(() => {
+  if (isCodexOverrideActive.value) {
+    return String(snapshot.value?.date || '').slice(0, 10)
+  }
+  return String(
+    resolvedLiveSession.value?.date ||
+    matchedAvailableSession.value?.date ||
+    snapshot.value?.date ||
+    '',
+  ).slice(0, 10)
+})
+
+const displayEventTime = computed<string>(() => {
+  if (isCodexOverrideActive.value) {
+    return String(snapshot.value?.time || '').trim()
+  }
+  return String(
+    resolvedLiveSession.value?.time ||
+    matchedAvailableSession.value?.time ||
+    snapshot.value?.time ||
+    '',
+  ).trim()
+})
+
+const resolvedTournamentLabel = computed<string>(() => {
+  if (isCodexOverrideActive.value || !resolvedLiveSession.value) return ''
+  return formatTournamentLabel(
+    resolvedLiveSession.value.tournament_tag,
+    resolvedLiveSession.value.tournament_season,
+    resolvedLiveSession.value.category_code,
+  )
+})
+
+const resolvedLocalizedTitle = computed<string>(() => {
+  if (isCodexOverrideActive.value || !resolvedLiveSession.value) return ''
+  return formatCompetitionTitle({
+    sessionType: resolvedLiveSession.value.session_type,
+    title: resolvedLiveSession.value.title,
+    type: resolvedLiveSession.value.type,
+    hillSize: resolvedLiveSession.value.hill_size,
+    hillType: resolvedLiveSession.value.hill_type,
+  })
+})
 
 const upcomingTournamentLabel = computed<string>(() => {
   if (!upcomingSession.value) return ''
@@ -558,14 +700,52 @@ const upcomingCountdownText = computed<string>(() =>
   formatCountdownRemaining(upcomingSessionStartMs.value, countdownNow.value),
 )
 
-const startingSoonStartMs = computed<number | null>(() => {
-  if (snapshot.value?.state !== 'STARTING_SOON') return null
-  return parseWarsawDateTimeMs(snapshot.value.date, snapshot.value.time)
+const activeSessionStartMs = computed<number | null>(() => {
+  if (!displayEventDate.value || !displayEventTime.value) return null
+  return parseWarsawDateTimeMs(displayEventDate.value, displayEventTime.value)
 })
 
-const startingSoonCountdownText = computed<string>(() =>
-  formatCountdownRemaining(startingSoonStartMs.value, countdownNow.value),
-)
+const startingSoonCountdownText = computed<string>(() => {
+  if (snapshot.value?.state !== 'STARTING_SOON') return ''
+  return formatCountdownRemaining(activeSessionStartMs.value, countdownNow.value)
+})
+
+// Kafelki odliczania w stylu DashboardView (2A)
+const waitingHeroCountdown = computed(() => {
+  const targetMs = activeSessionStartMs.value
+  if (targetMs == null) return null
+  const diffMs = targetMs - countdownNow.value
+  if (diffMs <= 0) {
+    return {
+      isStarting: true,
+      days: 0,
+      hours: '00',
+      minutes: '00',
+      seconds: '00',
+    }
+  }
+  const totalSec = Math.floor(diffMs / 1000)
+  const days = Math.floor(totalSec / 86400)
+  const hours = Math.floor((totalSec % 86400) / 3600)
+  const minutes = Math.floor((totalSec % 3600) / 60)
+  const seconds = totalSec % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return {
+    isStarting: false,
+    days,
+    hours: pad(hours),
+    minutes: pad(minutes),
+    seconds: pad(seconds),
+  }
+})
+
+// Karta oczekiwania HERO (1A): tylko gdy STARTING_SOON lub LIVE oraz brak wpisów (0 skoczków)
+const showWaitingHeroCard = computed<boolean>(() => {
+  if (!snapshot.value || isIdleView.value) return false
+  const st = snapshot.value.state
+  if (st !== 'STARTING_SOON' && st !== 'LIVE') return false
+  return liveEntries.value.length === 0 && !lastJumpRef.value
+})
 
 const formatSigned = (val?: number | null, digits = 1): string => {
   if (val == null || Number.isNaN(Number(val))) return ''
@@ -804,10 +984,11 @@ onUnmounted(() => {
         </div>
         <template v-if="snapshot && !isIdleView">
           <span class="tb-title-inline">
-            <strong>{{ snapshot.event_place || t('live.defaultTitle') }}</strong>
+            <CountryFlag v-if="displayEventCountry" :code="displayEventCountry" size="xs" />
+            <strong>{{ displayEventPlace }}</strong>
             <span class="tb-round-chip">{{ formattedRoundLabel }}</span>
-            <small v-if="snapshot.time" class="tb-time-inline">{{ snapshot.time }}</small>
-            <span v-if="startingSoonCountdownText" class="tb-countdown-chip font-mono">
+            <small v-if="displayEventTime" class="tb-time-inline tabular-nums">{{ displayEventTime }}</small>
+            <span v-if="startingSoonCountdownText && !showWaitingHeroCard" class="tb-countdown-chip font-mono">
               ⏳ {{ startingSoonCountdownText }}
             </span>
           </span>
@@ -888,8 +1069,8 @@ onUnmounted(() => {
         <span v-if="snapshot?.codex" class="live-updated-label">
           #{{ snapshot.codex }}
         </span>
-        <span v-if="snapshot?.date" class="live-updated-label">
-          {{ snapshot.date }}
+        <span v-if="displayEventDate" class="live-updated-label">
+          {{ displayEventDate }}
         </span>
         <span v-if="jumperCount > 0" class="live-updated-label">
           {{ formatJumpersCount(jumperCount) }}
@@ -1009,8 +1190,94 @@ onUnmounted(() => {
         </button>
       </div>
 
+      <!-- KARTA OCZEKIWANIA HERO (gdy FIS wystawił placeholder / brak jeszcze listy startowej) -->
+      <section
+        v-if="showWaitingHeroCard"
+        class="live-waiting-hero"
+        role="region"
+        :aria-label="t('dash.ariaNextComp')"
+      >
+        <div class="lwh-top-row">
+          <span class="lwh-eyebrow">{{ t('dash.nextCompEyebrow') }}</span>
+
+          <span
+            v-if="resolvedLiveSession?.hill_size"
+            class="lwh-hill-pill tabular-nums"
+          >
+            <AppIcon name="mountain" :size="14" />
+            <span>
+              HS {{ resolvedLiveSession.hill_size }}
+              <template v-if="hillTypeLabel(resolvedLiveSession.hill_type)">
+                · {{ hillTypeLabel(resolvedLiveSession.hill_type) }}
+              </template>
+            </span>
+          </span>
+        </div>
+
+        <div class="lwh-grid">
+          <div class="lwh-main">
+            <div v-if="resolvedTournamentLabel" class="lwh-tour-row">
+              <span class="lwh-tour-label">{{ resolvedTournamentLabel }}</span>
+            </div>
+
+            <div class="lwh-place-row">
+              <CountryFlag v-if="displayEventCountry" :code="displayEventCountry" size="lg" />
+              <div class="lwh-place-copy">
+                <h2 class="lwh-title">{{ displayEventPlace }}</h2>
+                <p class="lwh-sub">
+                  {{ resolvedLocalizedTitle || formattedRoundLabel || t('dash.mainComp') }}
+                </p>
+              </div>
+            </div>
+
+            <div v-if="displayEventDate || displayEventTime" class="lwh-datetime tabular-nums">
+              <AppIcon name="calendar" :size="17" />
+              <span v-if="displayEventDate" class="lwh-date-val">
+                {{ formatShortDate(displayEventDate) }}
+              </span>
+              <span v-if="displayEventTime" class="lwh-time-val">
+                {{ displayEventTime }}
+              </span>
+            </div>
+          </div>
+
+          <div v-if="waitingHeroCountdown" class="lwh-side">
+            <div class="lwh-countdown" role="timer" :aria-label="t('dash.countdownLabel')">
+              <span class="lwh-countdown-eyebrow">{{ t('dash.countdownLabel') }}</span>
+              <div v-if="waitingHeroCountdown.isStarting" class="lwh-starting-pill">
+                <AppIcon name="clock" :size="14" />
+                <span>{{ t('live.countdownStarting') }}</span>
+              </div>
+              <div v-else class="lwh-countdown-units tabular-nums">
+                <div v-if="waitingHeroCountdown.days > 0" class="lwh-cd-unit">
+                  <span class="lwh-cd-num">{{ waitingHeroCountdown.days }}</span>
+                  <span class="lwh-cd-lbl">{{ t('dash.countdownDays') }}</span>
+                </div>
+                <div class="lwh-cd-unit">
+                  <span class="lwh-cd-num">{{ waitingHeroCountdown.hours }}</span>
+                  <span class="lwh-cd-lbl">{{ t('dash.unitH') }}</span>
+                </div>
+                <div class="lwh-cd-unit">
+                  <span class="lwh-cd-num">{{ waitingHeroCountdown.minutes }}</span>
+                  <span class="lwh-cd-lbl">{{ t('dash.unitM') }}</span>
+                </div>
+                <div v-if="waitingHeroCountdown.days === 0" class="lwh-cd-unit">
+                  <span class="lwh-cd-num">{{ waitingHeroCountdown.seconds }}</span>
+                  <span class="lwh-cd-lbl">{{ t('dash.unitS') }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lwh-waiting-footer">
+          <span class="lwh-waiting-dot" aria-hidden="true"></span>
+          <span>{{ t('live.sessionNotStartedMsg') }}</span>
+        </div>
+      </section>
+
       <!-- AUTORSKI LEKKI TICKER FANTASKI (inspirowany przejrzystością FIS, własny styl alpejski) -->
-      <section class="alpine-ticker" role="region" :aria-label="t('live.scoreboardAria')">
+      <section v-else class="alpine-ticker" role="region" :aria-label="t('live.scoreboardAria')">
         <div class="at-main">
           <!-- NEXT -->
           <div v-if="nextJumpRef" class="at-row is-next">
@@ -1211,7 +1478,7 @@ onUnmounted(() => {
           <div class="drawer-header drawer-header-flex">
             <div>
               <span class="drawer-title">
-                {{ t('live.drawerTitle', { place: snapshot.event_place || '' }) }}
+                {{ t('live.drawerTitle', { place: displayEventPlace || '' }) }}
               </span>
               <small class="drawer-subtitle">{{ t('live.drawerSub') }}</small>
             </div>
@@ -1429,31 +1696,31 @@ onUnmounted(() => {
         >
           <table class="results-table fis-table sj-table">
             <thead>
-              <tr>
-                <th v-if="showSquadTools" class="th-pkg" :title="t('sessionDetail.thPkgTitle')">📦</th>
-                <th class="th-rank sj-rank">{{ t('sessionDetail.thRank') }}</th>
-                <th class="th-bib sj-num">{{ t('sessionDetail.thBib') }}</th>
-                <th class="th-name">{{ t('sessionDetail.thName') }}</th>
-                <th class="th-country sj-center">{{ t('common.country') }}</th>
-                <th v-if="showSquadTools" class="th-price sj-num">{{ t('common.price') }}</th>
-                <th v-if="fisTab === 'ranking' || fisTab === 'speed'" class="th-num">{{ t('live.speed') }}</th>
-                <th v-if="fisTab === 'ranking' || fisTab === 'distance'" class="th-num">{{ t('live.wind') }}</th>
-                <th v-if="fisTab === 'ranking'" class="th-num">{{ t('live.gate') }}</th>
-                <th v-if="fisTab === 'ranking' || fisTab === 'judges'" class="th-num">{{ t('live.judPtsShort') }}</th>
-                <th v-if="fisTab === 'ranking' || fisTab === 'distance'" class="th-num">{{ t('live.distPtsShort') }}</th>
-                <th v-for="rNum in maxRoundsCount" :key="rNum" class="th-jump">
-                  {{ t('common.round') }} {{ rNum }}
-                </th>
-                <th class="th-total sj-num">{{ t('sessionDetail.thTotalNote') }}</th>
-                <th class="th-num">{{ t('live.diffShort') }}</th>
-                <th v-if="hasCompetitionPoints && showSquadTools" class="th-points sj-num">{{ t('sessionDetail.thWcPts') }}</th>
-              </tr>
+            <tr>
+              <th v-if="showSquadTools" class="th-pkg" :title="t('sessionDetail.thPkgTitle')">📦</th>
+              <th class="th-rank sj-rank">{{ t('sessionDetail.thRank') }}</th>
+              <th class="th-bib sj-num">{{ t('sessionDetail.thBib') }}</th>
+              <th class="th-name">{{ t('sessionDetail.thName') }}</th>
+              <th class="th-country sj-center">{{ t('common.country') }}</th>
+              <th v-if="showSquadTools" class="th-price sj-num">{{ t('common.price') }}</th>
+              <th v-if="fisTab === 'ranking' || fisTab === 'speed'" class="th-num">{{ t('live.speed') }}</th>
+              <th v-if="fisTab === 'ranking' || fisTab === 'distance'" class="th-num">{{ t('live.wind') }}</th>
+              <th v-if="fisTab === 'ranking'" class="th-num">{{ t('live.gate') }}</th>
+              <th v-if="fisTab === 'ranking' || fisTab === 'judges'" class="th-num">{{ t('live.judPtsShort') }}</th>
+              <th v-if="fisTab === 'ranking' || fisTab === 'distance'" class="th-num">{{ t('live.distPtsShort') }}</th>
+              <th v-for="rNum in maxRoundsCount" :key="rNum" class="th-jump">
+                {{ t('common.round') }} {{ rNum }}
+              </th>
+              <th class="th-total sj-num">{{ t('sessionDetail.thTotalNote') }}</th>
+              <th class="th-num">{{ t('live.diffShort') }}</th>
+              <th v-if="hasCompetitionPoints && showSquadTools" class="th-points sj-num">{{ t('sessionDetail.thWcPts') }}</th>
+            </tr>
             </thead>
             <tbody>
-              <tr
-                v-for="(athlete, aIdx) in displayedEntries"
-                :key="'ld_' + (athlete.fis_code || `${athlete.name}_${aIdx}`)"
-                :class="{
+            <tr
+              v-for="(athlete, aIdx) in displayedEntries"
+              :key="'ld_' + (athlete.fis_code || `${athlete.name}_${aIdx}`)"
+              :class="{
                   'row-selected': showSquadTools && isAthleteSelected(athlete.name),
                   'row-last-jumped': lastJumpedBib != null && athlete.bib === lastJumpedBib,
                   'row-esm-starter': isEsmStarter(athlete),
@@ -1462,89 +1729,89 @@ onUnmounted(() => {
                   'sj-podium-2': athlete.rank === 2,
                   'sj-podium-3': athlete.rank === 3,
                 }"
-                @click="showSquadTools ? toggleAthlete(athlete.name) : null"
-              >
-                <td v-if="showSquadTools" class="td-pkg" @click.stop>
-                  <input
-                    type="checkbox"
-                    :checked="isAthleteSelected(athlete.name)"
-                    @change="toggleAthlete(athlete.name)"
-                    :disabled="!isAthleteSelected(athlete.name) && selectedAthletes.length >= 8"
-                    class="smart-checkbox"
-                    :aria-label="t('sessionDetail.pickAria', { name: athlete.name })"
-                  />
-                </td>
-                <td class="td-rank sj-rank">
-                  <span v-if="athlete.rank === 1" class="sj-rank-num gold">1.</span>
-                  <span v-else-if="athlete.rank === 2" class="sj-rank-num silver">2.</span>
-                  <span v-else-if="athlete.rank === 3" class="sj-rank-num bronze">3.</span>
-                  <span v-else class="sj-rank-num">{{ athlete.rank ? `${athlete.rank}.` : '-' }}</span>
-                </td>
-                <td class="td-bib sj-num">
-                  <span class="bib-clean">{{ athlete.bib ?? '-' }}</span>
-                </td>
-                <td class="td-name">
-                  <RouterLink
-                    v-if="athlete.fis_code"
-                    :to="`/athletes/${athlete.fis_code}`"
-                    class="athlete-link"
-                    @click.stop
-                  >
-                    {{ athlete.name }}
-                  </RouterLink>
-                  <span v-else class="athlete-name-plain">{{ athlete.name }}</span>
-                  <span
-                    v-if="athlete.status && athlete.status !== 'OK' && athlete.status !== 'Classified'"
-                    class="status-dns"
-                  >
+              @click="showSquadTools ? toggleAthlete(athlete.name) : null"
+            >
+              <td v-if="showSquadTools" class="td-pkg" @click.stop>
+                <input
+                  type="checkbox"
+                  :checked="isAthleteSelected(athlete.name)"
+                  @change="toggleAthlete(athlete.name)"
+                  :disabled="!isAthleteSelected(athlete.name) && selectedAthletes.length >= 8"
+                  class="smart-checkbox"
+                  :aria-label="t('sessionDetail.pickAria', { name: athlete.name })"
+                />
+              </td>
+              <td class="td-rank sj-rank">
+                <span v-if="athlete.rank === 1" class="sj-rank-num gold">1.</span>
+                <span v-else-if="athlete.rank === 2" class="sj-rank-num silver">2.</span>
+                <span v-else-if="athlete.rank === 3" class="sj-rank-num bronze">3.</span>
+                <span v-else class="sj-rank-num">{{ athlete.rank ? `${athlete.rank}.` : '-' }}</span>
+              </td>
+              <td class="td-bib sj-num">
+                <span class="bib-clean">{{ athlete.bib ?? '-' }}</span>
+              </td>
+              <td class="td-name">
+                <RouterLink
+                  v-if="athlete.fis_code"
+                  :to="`/athletes/${athlete.fis_code}`"
+                  class="athlete-link"
+                  @click.stop
+                >
+                  {{ athlete.name }}
+                </RouterLink>
+                <span v-else class="athlete-name-plain">{{ athlete.name }}</span>
+                <span
+                  v-if="athlete.status && athlete.status !== 'OK' && athlete.status !== 'Classified'"
+                  class="status-dns"
+                >
                     {{ athlete.status }}
                   </span>
-                  <span
-                    v-if="isEsmStarter(athlete)"
-                    class="sj-micro-tag esm-tag-inline"
-                    :title="t('sessionDetail.esmStarterTitle')"
-                  >
+                <span
+                  v-if="isEsmStarter(athlete)"
+                  class="sj-micro-tag esm-tag-inline"
+                  :title="t('sessionDetail.esmStarterTitle')"
+                >
                     {{ t('sessionDetail.esmShort') }}
                   </span>
-                  <span
-                    v-else-if="isEsmBench(athlete)"
-                    class="sj-micro-tag esm-tag-inline muted"
-                    :title="t('sessionDetail.esmBenchTitle')"
-                  >
+                <span
+                  v-else-if="isEsmBench(athlete)"
+                  class="sj-micro-tag esm-tag-inline muted"
+                  :title="t('sessionDetail.esmBenchTitle')"
+                >
                     {{ t('sessionDetail.esmBenchShort') }}
                   </span>
-                </td>
-                <td class="td-country sj-center">
-                  <CountryFlag v-if="athlete.country" :code="athlete.country" size="sm" />
-                  <span v-else class="dim-dash">-</span>
-                </td>
-                <td v-if="showSquadTools" class="td-price sj-num">
+              </td>
+              <td class="td-country sj-center">
+                <CountryFlag v-if="athlete.country" :code="athlete.country" size="sm" />
+                <span v-else class="dim-dash">-</span>
+              </td>
+              <td v-if="showSquadTools" class="td-price sj-num">
                   <span v-if="getAthletePrice(athlete) != null" class="price-clean">
                     {{ getAthletePrice(athlete)!.toFixed(1) }}
                   </span>
-                  <span v-else class="dim-dash">-</span>
-                </td>
-                <td v-if="fisTab === 'ranking' || fisTab === 'speed'" class="td-num font-mono">
-                  {{ getLatestJump(athlete)?.speed != null ? formatNumber(getLatestJump(athlete)!.speed, 1) : '-' }}
-                </td>
-                <td v-if="fisTab === 'ranking' || fisTab === 'distance'" class="td-num font-mono">
-                  {{ getLatestJump(athlete)?.wind != null ? formatSigned(getLatestJump(athlete)!.wind, 2) : '-' }}
-                </td>
-                <td v-if="fisTab === 'ranking'" class="td-num font-mono">
-                  {{ getLatestJump(athlete)?.gate ?? '-' }}
-                </td>
-                <td v-if="fisTab === 'ranking' || fisTab === 'judges'" class="td-num font-mono">
-                  {{ getLatestJump(athlete)?.judge_points != null ? formatNumber(getLatestJump(athlete)!.judge_points, 1) : '-' }}
-                </td>
-                <td v-if="fisTab === 'ranking' || fisTab === 'distance'" class="td-num font-mono">
-                  {{ getLatestJump(athlete)?.distance_points != null ? formatNumber(getLatestJump(athlete)!.distance_points, 1) : '-' }}
-                </td>
-                <td v-for="rNum in maxRoundsCount" :key="rNum" class="td-jump">
-                  <div v-if="athlete.jumps?.[rNum - 1]" class="jump-block">
+                <span v-else class="dim-dash">-</span>
+              </td>
+              <td v-if="fisTab === 'ranking' || fisTab === 'speed'" class="td-num font-mono">
+                {{ getLatestJump(athlete)?.speed != null ? formatNumber(getLatestJump(athlete)!.speed, 1) : '-' }}
+              </td>
+              <td v-if="fisTab === 'ranking' || fisTab === 'distance'" class="td-num font-mono">
+                {{ getLatestJump(athlete)?.wind != null ? formatSigned(getLatestJump(athlete)!.wind, 2) : '-' }}
+              </td>
+              <td v-if="fisTab === 'ranking'" class="td-num font-mono">
+                {{ getLatestJump(athlete)?.gate ?? '-' }}
+              </td>
+              <td v-if="fisTab === 'ranking' || fisTab === 'judges'" class="td-num font-mono">
+                {{ getLatestJump(athlete)?.judge_points != null ? formatNumber(getLatestJump(athlete)!.judge_points, 1) : '-' }}
+              </td>
+              <td v-if="fisTab === 'ranking' || fisTab === 'distance'" class="td-num font-mono">
+                {{ getLatestJump(athlete)?.distance_points != null ? formatNumber(getLatestJump(athlete)!.distance_points, 1) : '-' }}
+              </td>
+              <td v-for="rNum in maxRoundsCount" :key="rNum" class="td-jump">
+                <div v-if="athlete.jumps?.[rNum - 1]" class="jump-block">
                     <span class="distance-main font-mono">
                       {{ athlete.jumps[rNum - 1]?.distance != null ? `${formatNumber(athlete.jumps[rNum - 1]!.distance, 1)} m` : '—' }}
                     </span>
-                    <span class="jump-sub">
+                  <span class="jump-sub">
                       <template v-if="athlete.jumps[rNum - 1]?.points != null">
                         {{ formatNumber(athlete.jumps[rNum - 1]!.points, 1) }} {{ t('common.pts') }}
                       </template>
@@ -1552,7 +1819,7 @@ onUnmounted(() => {
                         ({{ athlete.jumps[rNum - 1]!.rank }}.)
                       </template>
                     </span>
-                    <span v-if="hasAnyTelemetry(athlete.jumps[rNum - 1])" class="jump-telemetry">
+                  <span v-if="hasAnyTelemetry(athlete.jumps[rNum - 1])" class="jump-telemetry">
                       <span v-if="athlete.jumps[rNum - 1]?.speed != null">
                         {{ formatNumber(athlete.jumps[rNum - 1]!.speed, 1) }} km/h
                       </span>
@@ -1563,28 +1830,28 @@ onUnmounted(() => {
                         B{{ athlete.jumps[rNum - 1]!.gate }}
                       </span>
                     </span>
-                  </div>
-                  <span v-else class="dim-dash">-</span>
-                </td>
-                <td class="td-total font-mono">
-                  <strong>{{ athlete.total_points != null ? formatNumber(athlete.total_points, 1) : '-' }}</strong>
-                </td>
-                <td class="td-num font-mono td-diff">
-                  <template v-if="getEntryDiff(athlete) != null && getEntryDiff(athlete)! < 0">
-                    {{ formatSigned(getEntryDiff(athlete), 1) }}
-                  </template>
-                  <span v-else-if="getEntryDiff(athlete) === 0" class="dim-dash">0.0</span>
-                  <span v-else class="dim-dash">-</span>
-                </td>
-                <td v-if="hasCompetitionPoints && showSquadTools" class="td-points font-mono">
+                </div>
+                <span v-else class="dim-dash">-</span>
+              </td>
+              <td class="td-total font-mono">
+                <strong>{{ athlete.total_points != null ? formatNumber(athlete.total_points, 1) : '-' }}</strong>
+              </td>
+              <td class="td-num font-mono td-diff">
+                <template v-if="getEntryDiff(athlete) != null && getEntryDiff(athlete)! < 0">
+                  {{ formatSigned(getEntryDiff(athlete), 1) }}
+                </template>
+                <span v-else-if="getEntryDiff(athlete) === 0" class="dim-dash">0.0</span>
+                <span v-else class="dim-dash">-</span>
+              </td>
+              <td v-if="hasCompetitionPoints && showSquadTools" class="td-points font-mono">
                   <span
                     class="comp-pts-chip"
                     :class="{ active: (athlete.competition_points || 0) > 0 }"
                   >
                     {{ (athlete.competition_points || 0) > 0 ? `+${athlete.competition_points}` : '-' }}
                   </span>
-                </td>
-              </tr>
+              </td>
+            </tr>
             </tbody>
           </table>
         </div>
@@ -2095,6 +2362,215 @@ onUnmounted(() => {
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);
+}
+
+/* KARTA OCZEKIWANIA HERO (styl spójny z DashboardView.vue) */
+.live-waiting-hero {
+  background: var(--color-hero-bg);
+  color: var(--color-hero-text);
+  border: 1px solid var(--color-hero-border);
+  border-radius: 16px;
+  padding: 1.25rem 1.4rem 1rem;
+  box-shadow: var(--shadow-elevated);
+}
+
+.lwh-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+
+.lwh-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-hero-muted);
+}
+
+.lwh-hill-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--color-hero-border);
+  color: var(--color-hero-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.lwh-grid {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.lwh-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1 1 300px;
+}
+
+.lwh-tour-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lwh-tour-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-cyan);
+}
+
+.lwh-place-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.lwh-place-copy {
+  min-width: 0;
+}
+
+.lwh-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 3.2vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--color-hero-text);
+}
+
+.lwh-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.86rem;
+  color: var(--color-hero-muted);
+}
+
+.lwh-datetime {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  color: var(--color-hero-text);
+  margin-top: 0.1rem;
+}
+
+.lwh-datetime :deep(.app-icon) {
+  align-self: center;
+  color: var(--color-cyan);
+}
+
+.lwh-date-val {
+  font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.lwh-time-val {
+  font-size: clamp(1rem, 2vw, 1.2rem);
+  font-weight: 600;
+  color: var(--color-cyan);
+}
+
+.lwh-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: 0 0 auto;
+}
+
+.lwh-countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.lwh-countdown-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--color-hero-muted);
+}
+
+.lwh-countdown-units {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.lwh-cd-unit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.18rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--color-hero-border);
+}
+
+.lwh-cd-num {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-hero-text);
+}
+
+.lwh-cd-lbl {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--color-hero-muted);
+}
+
+.lwh-starting-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.38rem 0.78rem;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #fde68a;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.lwh-waiting-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.05rem;
+  padding-top: 0.78rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 0.82rem;
+  color: var(--color-hero-muted);
+  text-align: center;
+}
+
+.lwh-waiting-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-cyan);
+  opacity: 0.85;
+  flex-shrink: 0;
 }
 
 /* HEADER CARD */
@@ -3331,6 +3807,41 @@ onUnmounted(() => {
 
   .live-header-place-row h1 {
     font-size: 1.2rem;
+  }
+
+  .live-waiting-hero {
+    padding: 1.05rem 1.1rem 0.9rem;
+    border-radius: 14px;
+  }
+
+  .lwh-grid {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
+  .lwh-main {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .lwh-side {
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .lwh-countdown {
+    align-items: flex-start;
+  }
+
+  .lwh-countdown-units {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .lwh-cd-unit {
+    flex: 1 1 0;
+    justify-content: center;
   }
 
   .floating-squad-bar {
