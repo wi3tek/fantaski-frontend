@@ -2478,6 +2478,14 @@ export const pl = {
   'live.squadToolsBtn': 'Porównywarka składów',
   'live.lastJumpShort': 'Ost.',
   'live.finishSessionBtn': 'Zakończ sesję',
+  'live.finishBlockedNoStartlist': 'Nie można zakończyć sesji bez listy zawodników.',
+  'live.finishBlockedNotStarted': 'Nie można zakończyć sesji przed jej rozpoczęciem.',
+  'live.finishBlockedInProgress':
+    'Nie można zakończyć sesji przed zakończeniem wszystkich skoków zawodników z listy.',
+  'live.confirmFinishTitle': 'Czy na pewno chcesz zakończyć sesję LIVE?',
+  'live.confirmFinishDesc':
+    'Wyniki zakończonej sesji zostaną zapisane (jeśli jeszcze ich nie ma w bazie), a podgląd LIVE przejdzie w oczekiwanie na kolejne zawody z kalendarza FIS.',
+  'live.confirmFinishBtn': 'Tak, zakończ sesję',
   'live.allJumpedHint':
     'Wszyscy skoczkowie oddali już skok (lub DNS/DSQ). Możesz zakończyć sesję i przejść do oczekiwania na kolejną.',
   'live.finishSuccess':

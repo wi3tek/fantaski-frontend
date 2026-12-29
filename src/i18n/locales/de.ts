@@ -2372,6 +2372,14 @@ const de: Record<I18nKey, string> = {
   'live.squadToolsBtn': 'Kadervergleich',
   'live.lastJumpShort': 'Letzt.',
   'live.finishSessionBtn': 'Session beenden',
+  'live.finishBlockedNoStartlist': 'Ohne Startliste kann eine Session nicht beendet werden.',
+  'live.finishBlockedNotStarted': 'Eine Session kann nicht vor Beginn beendet werden.',
+  'live.finishBlockedInProgress':
+    'Die Session kann erst beendet werden, wenn alle Springer auf der Liste gesprungen sind.',
+  'live.confirmFinishTitle': 'Bist du sicher, dass du diese LIVE-Session beenden möchtest?',
+  'live.confirmFinishDesc':
+    'Die Ergebnisse werden gespeichert (falls noch nicht vorhanden) und die LIVE-Ansicht wechselt zum nächsten Termin im FIS-Kalender.',
+  'live.confirmFinishBtn': 'Ja, Session beenden',
   'live.allJumpedHint': 'Alle Springer haben gesprungen (oder DNS/DSQ). Die Session kann beendet werden.',
   'live.finishSuccess': 'Session beendet und gespeichert — Warten auf die nächste FIS-Session.',
   'live.finishAlreadyExists': 'Session hat bereits Ergebnisse (nicht überschrieben) — Warten auf die nächste FIS-Session.',

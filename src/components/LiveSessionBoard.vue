@@ -64,6 +64,7 @@ interface LiveJumperRef {
 interface LiveEntry {
   rank?: number | null
   bib?: number | null
+  start_order?: number | null
   fis_code?: string | number | null
   name: string
   country?: string | null
@@ -148,6 +149,8 @@ interface LiveSnapshot {
   entries: LiveEntry[]
   updated_at?: string | null
   source_used?: 'primary' | 'fallback' | 'none'
+  can_finish?: boolean
+  finish_block_reason?: string | null
 }
 
 interface LiveStatusPayload {
@@ -188,6 +191,7 @@ const optionsOpen = ref(false)
 const showSquadTools = ref(false)
 const isFinishingSession = ref(false)
 const finishMessage = ref('')
+const confirmFinishOpen = ref(false)
 const koModalTarget = ref<TcsKoTarget | null>(null)
 
 // Tryby tabeli LIVE
@@ -383,15 +387,42 @@ const buildLiveResultsEndpoint = (): string => {
 
 const allJumpersFinished = computed<boolean>(() => {
   if (!hasSessionJumps.value || liveEntries.value.length === 0) return false
+  if (snapshot.value?.state !== 'FINISHED' && snapshot.value?.next_jumper) return false
   return liveEntries.value.every(
     (e) =>
       e.total_points != null ||
-      ['DNS', 'DSQ', 'DNF', 'NPS'].includes(String(e.status || '').toUpperCase()),
+      ['DNS', 'DSQ', 'DNF', 'NPS', 'SCR'].includes(String(e.status || '').toUpperCase()),
   )
 })
 
+const canFinishLiveSession = computed<boolean>(() => {
+  if (!auth.isAdmin.value || !snapshot.value) return false
+  if (typeof snapshot.value.can_finish === 'boolean') {
+    return snapshot.value.can_finish
+  }
+  return allJumpersFinished.value
+})
+
+const finishBlockedReason = computed<string>(() => {
+  if (!snapshot.value || canFinishLiveSession.value) return ''
+  if (snapshot.value.finish_block_reason) return snapshot.value.finish_block_reason
+  if (liveEntries.value.length === 0) return t('live.finishBlockedNoStartlist')
+  if (!hasSessionJumps.value) return t('live.finishBlockedNotStarted')
+  return t('live.finishBlockedInProgress')
+})
+
+const openFinishConfirmModal = () => {
+  if (!auth.isAdmin.value || !canFinishLiveSession.value || isFinishingSession.value) return
+  confirmFinishOpen.value = true
+}
+
+const closeFinishConfirmModal = () => {
+  if (isFinishingSession.value) return
+  confirmFinishOpen.value = false
+}
+
 const handleFinishLiveSession = async () => {
-  if (!auth.isAdmin.value || isFinishingSession.value) return
+  if (!auth.isAdmin.value || !canFinishLiveSession.value || isFinishingSession.value) return
   isFinishingSession.value = true
   finishMessage.value = ''
   try {
@@ -404,6 +435,7 @@ const handleFinishLiveSession = async () => {
       {},
     )
     activeCodexOverride.value = null
+    confirmFinishOpen.value = false
     if (res?.saved) {
       finishMessage.value = t('live.finishSuccess')
     } else if (res?.status === 'skipped_already_exists' || res?.status === 'skipped_official') {
@@ -420,6 +452,7 @@ const handleFinishLiveSession = async () => {
     }
     await fetchLiveSnapshot({ silent: false })
   } catch (e: any) {
+    confirmFinishOpen.value = false
     fetchError.value = e?.message || t('live.finishError')
   } finally {
     isFinishingSession.value = false
@@ -452,7 +485,11 @@ const fetchLiveSnapshot = async (opts: { silent?: boolean } = {}) => {
     snapshot.value = res
     fetchError.value = ''
     lastClientUpdatedAt.value = new Date()
-    if (res.state === 'IDLE' || !res.enabled || (!liveStatus.value && res.state === 'STARTING_SOON')) {
+    if (props.embedded && res.session_summary?.has_results) {
+      emit('session-finished')
+      return
+    }
+    if (!props.embedded && (res.state === 'IDLE' || !res.enabled || (!liveStatus.value && res.state === 'STARTING_SOON'))) {
       fetchLiveStatus()
     }
   } catch (e: any) {
@@ -958,14 +995,16 @@ const lastJumpRef = computed<LiveJumperRef | null>(() => {
 const nextJumpRef = computed<LiveJumperRef | null>(() => {
   if (snapshot.value?.next_jumper) return snapshot.value.next_jumper
   if (!hasSessionJumps.value && liveEntries.value.length > 0) {
-    const firstByBib = [...liveEntries.value].sort((a, b) => (a.bib ?? 9999) - (b.bib ?? 9999))[0]
-    if (firstByBib) {
+    const firstScheduled = [...liveEntries.value].sort(
+      (a, b) => (a.start_order ?? a.bib ?? 9999) - (b.start_order ?? b.bib ?? 9999),
+    )[0]
+    if (firstScheduled) {
       return {
-        bib: firstByBib.bib,
-        fis_code: firstByBib.fis_code,
-        name: firstByBib.name,
-        country: firstByBib.country,
-        price: firstByBib.price,
+        bib: firstScheduled.bib,
+        fis_code: firstScheduled.fis_code,
+        name: firstScheduled.name,
+        country: firstScheduled.country,
+        price: firstScheduled.price,
       }
     }
   }
@@ -1040,7 +1079,7 @@ const formatCombinedWGComp = (ref?: LiveJumperRef | LiveJump | null): string => 
 const displayedEntries = computed<LiveEntry[]>(() => {
   const list = [...liveEntries.value]
   if (fisTab.value === 'startlist') {
-    return list.sort((a, b) => (a.bib ?? 9999) - (b.bib ?? 9999))
+    return list.sort((a, b) => (a.start_order ?? a.bib ?? 9999) - (b.start_order ?? b.bib ?? 9999))
   }
   if (fisTab.value === 'speed') {
     return list.sort((a, b) => {
@@ -1255,13 +1294,13 @@ onUnmounted(() => {
         ✓ {{ finishMessage }}
       </div>
 
-      <div v-if="auth.isAdmin.value && allJumpersFinished" class="live-finish-cta">
+      <div v-if="auth.isAdmin.value && canFinishLiveSession" class="live-finish-cta">
         <span>{{ t('live.allJumpedHint') }}</span>
         <button
           type="button"
           class="lo-chip-btn finish"
           :disabled="isFinishingSession"
-          @click="handleFinishLiveSession"
+          @click="openFinishConfirmModal"
         >
           {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
         </button>
@@ -1342,8 +1381,9 @@ onUnmounted(() => {
               v-if="auth.isAdmin.value"
               type="button"
               class="lo-chip-btn finish"
-              :disabled="isFinishingSession"
-              @click="handleFinishLiveSession"
+              :disabled="isFinishingSession || !canFinishLiveSession"
+              :title="finishBlockedReason || t('live.finishSessionBtn')"
+              @click="openFinishConfirmModal"
             >
               {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
             </button>
@@ -1552,8 +1592,9 @@ onUnmounted(() => {
               v-if="auth.isAdmin.value"
               type="button"
               class="lo-chip-btn finish"
-              :disabled="isFinishingSession"
-              @click="handleFinishLiveSession"
+              :disabled="isFinishingSession || !canFinishLiveSession"
+              :title="finishBlockedReason || t('live.finishSessionBtn')"
+              @click="openFinishConfirmModal"
             >
               {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
             </button>
@@ -2338,6 +2379,47 @@ onUnmounted(() => {
       :target="koModalTarget"
       @close="koModalTarget = null"
     />
+
+    <Teleport to="body">
+      <div
+        v-if="confirmFinishOpen"
+        class="live-confirm-backdrop"
+        @click.self="closeFinishConfirmModal"
+      >
+        <div
+          class="live-confirm-modal"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="t('live.confirmFinishTitle')"
+        >
+          <h4>{{ t('live.confirmFinishTitle') }}</h4>
+          <p class="live-confirm-meta">
+            <strong>{{ displayEventPlace }}</strong>
+            <template v-if="formattedRoundLabel"> · {{ formattedRoundLabel }}</template>
+            <template v-if="jumperCount > 0"> · {{ formatJumpersCount(jumperCount) }}</template>
+          </p>
+          <p class="live-confirm-desc">{{ t('live.confirmFinishDesc') }}</p>
+          <div class="live-confirm-actions">
+            <button
+              type="button"
+              class="btn-confirm-cancel"
+              :disabled="isFinishingSession"
+              @click="closeFinishConfirmModal"
+            >
+              {{ t('common.cancel') }}
+            </button>
+            <button
+              type="button"
+              class="btn-confirm-submit"
+              :disabled="isFinishingSession"
+              @click="handleFinishLiveSession"
+            >
+              {{ isFinishingSession ? t('common.saving') : t('live.confirmFinishBtn') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -4885,6 +4967,89 @@ tr.row-last-jumped td:first-child {
   border-color: rgba(16, 185, 129, 0.45);
   background: rgba(16, 185, 129, 0.14);
   color: #059669;
+}
+
+.lo-chip-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.live-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10650;
+  background: rgba(8, 13, 24, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.live-confirm-modal {
+  width: min(440px, 100%);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: 14px;
+  border: 1px solid var(--color-border);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.live-confirm-modal h4 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.live-confirm-meta {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--color-primary);
+}
+
+.live-confirm-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.live-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.btn-confirm-cancel,
+.btn-confirm-submit {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-confirm-cancel {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.btn-confirm-submit {
+  border: 1px solid #059669;
+  background: #059669;
+  color: #fff;
+}
+
+.btn-confirm-submit:disabled,
+.btn-confirm-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .live-finish-banner {
