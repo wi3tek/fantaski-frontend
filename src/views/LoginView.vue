@@ -214,15 +214,13 @@ onMounted(() => {
           </form>
         </template>
 
-        <div class="tiers-box">
-          <div class="tier-row">
-            <span class="tier-pill free">{{ t('auth.freeBadge') }}</span>
-            <small>{{ t('login.freeSmall') }}</small>
-          </div>
-          <div class="tier-row">
-            <span class="tier-pill pro">PRO</span>
-            <small>{{ t('login.proSmall') }}</small>
-          </div>
+        <div class="login-benefits-box">
+          <div class="lb-title">{{ t('login.afterLoginTitle') }}</div>
+          <ul class="lb-list">
+            <li>{{ t('login.afterLoginItem1') }}</li>
+            <li>{{ t('login.afterLoginItem2') }}</li>
+            <li>{{ t('login.afterLoginItem3') }}</li>
+          </ul>
         </div>
       </section>
     </div>
@@ -531,7 +529,7 @@ onMounted(() => {
   text-align: center;
 }
 
-.tiers-box {
+.login-benefits-box {
   margin-top: 20px;
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border-subtle);
@@ -539,37 +537,25 @@ onMounted(() => {
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
-.tier-row {
+.lb-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--color-text);
+  letter-spacing: 0.01em;
+}
+
+.lb-list {
+  margin: 0;
+  padding-left: 17px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-}
-
-.tier-row small {
+  gap: 5px;
   color: var(--color-text-secondary);
-  font-size: 0.77rem;
+  font-size: 0.78rem;
   line-height: 1.4;
-}
-
-.tier-pill {
-  align-self: flex-start;
-  font-size: 0.68rem;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
-.tier-pill.free {
-  background: var(--color-info-soft);
-  color: var(--color-info-text);
-}
-
-.tier-pill.pro {
-  background: var(--color-warning-soft);
-  color: var(--color-warning-text);
 }
 
 @media (max-width: 900px) {

@@ -317,10 +317,10 @@ const en: Record<I18nKey, string> = {
   'nav.planLabel': 'Plan',
   'nav.toastHint': 'Click to open →',
   'nav.titleStandings': 'Official FIS Standings',
-  'nav.titleStatsLocked': '🔒 Available after free sign-in',
+  'nav.titleStatsLocked': '🔒 Available after sign-in',
   'nav.titleStats': 'Athlete comparison tool',
   'nav.titleDraft': 'Fantasy Draft Leagues',
-  'nav.titlePredLocked': '🔒 Available exclusively on PRO plan',
+  'nav.titlePredLocked': '🔒 Available with a PRO account',
   'nav.envTestTitle': 'Active TEST environment (DB: FIS_DATA_DB_TEST)',
   'footer.copy': 'FantaSKI • Ski Jumping Fantasy & Results • 2026',
 
@@ -337,12 +337,16 @@ const en: Record<I18nKey, string> = {
   'auth.namePh': 'Your name',
   'auth.loggingIn': 'Signing in...',
   'auth.submitBtn': 'Sign in',
-  'auth.plansTitle': 'Available FantaSKI plans:',
+  'auth.plansTitle': 'Included in FantaSKI:',
   'auth.planFreeDesc':
-    'FIS databases, standings, Comparison (up to 2 jumpers & 10 jumps) and 1 Draft league.',
+    'Basic account: FIS databases, standings, Comparison (up to 2 jumpers & 10 jumps) and 1 Draft league.',
   'auth.planProDesc':
-    'Unlimited Comparison squads, unlimited Draft leagues, Fantasy prices and AI Predictions.',
-  'auth.freeBadge': 'FREE (signed in)',
+    'PRO account: unlimited Comparison squads, unlimited Draft leagues, Fantasy prices and AI Predictions.',
+  'auth.freeBadge': 'Basic account',
+  'auth.roleBasicShort': 'Basic',
+  'auth.roleProShort': 'PRO account',
+  'auth.roleBasicFull': 'Basic account',
+  'auth.roleProFull': 'PRO account',
   'auth.loginError': 'Test login error',
   'auth.googleError': 'Google Sign-In error',
   'notice.loginCta': '🔑 Sign in to FantaSKI',
@@ -353,7 +357,7 @@ const en: Record<I18nKey, string> = {
     'Your request goes directly to the admin panel. You will receive a notification when the admin replies.',
   'support.sent': '✅ Your message has been sent to the administrator!',
   'support.goMessages': '💬 Go to my messages',
-  'support.ph': 'Briefly describe your question or request PRO access...',
+  'support.ph': 'Briefly describe your question or request PRO account access...',
   'support.sendBtn': '📩 Send message',
   'support.emptyErr': 'Enter a message before sending.',
   'support.sendErr': 'Failed to send message.',
@@ -370,15 +374,15 @@ const en: Record<I18nKey, string> = {
   'router.noAccess': 'Access denied',
   'router.noAccessMsg': 'This admin section is restricted. Contact the site administrator.',
   'router.blockedBadge': 'RESTRICTED',
-  'router.loginReqTitle': 'Free sign-in required',
+  'router.loginReqTitle': 'Sign-in required',
   'router.loginReqMsg':
-    'Sign in for free with Google to use the jumper comparison tool and Draft leagues.',
+    'Sign in with Google to use the jumper comparison tool, Draft leagues, and Fantasy CC.',
   'router.loginReqBadge': 'SIGN IN',
   'router.proLoginTitle': 'Sign-in required',
-  'router.proLoginMsg': 'AI predictions require signing in with an active PRO package.',
-  'router.proReqTitle': 'FantaSKI PRO required',
+  'router.proLoginMsg': 'AI predictions require signing in with an active PRO account.',
+  'router.proReqTitle': 'PRO account required',
   'router.proReqMsg':
-    'AI predictions and neural network models are available exclusively with FantaSKI PRO. Contact an administrator to activate PRO.',
+    'AI predictions and neural network models are available with a PRO account. Contact an administrator to activate access.',
 
   'login.badge': 'WINTER SEASON 2026/27',
   'login.subtitle':
@@ -390,22 +394,26 @@ const en: Record<I18nKey, string> = {
   'login.guestHint': 'Browse as guest:',
   'login.featDraftTitle': 'Draft Leagues',
   'login.featDraftDesc':
-    'Create your own league or join with an 8-character invite code and compete across the season (1 league free, unlimited in PRO).',
+    'Create your own league or join with an 8-character invite code and compete across the season.',
   'login.featStatsTitle': 'Jumper Comparison',
   'login.featStatsDesc':
-    'Compare jump form and series (up to 2 jumpers / 10 jumps free, unlimited + ESM squads in PRO).',
+    'Compare jump form and series across seasons and hill sizes.',
   'login.featDbTitle': 'FIS Database & Calendar',
   'login.featDbDesc':
     'Full results from training, qualifications, competitions, hill profiles, and FIS standings.',
-  'login.featAiTitle': 'AI Predictions (PRO)',
+  'login.featAiTitle': 'AI Predictions',
   'login.featAiDesc':
     'Neural network, 300 Monte Carlo simulations, wind forecasts, and Fantasy valuations before every event.',
   'login.expiredTitle': 'Signed out automatically',
   'login.expiredDesc': 'Your session expired. Sign in again to continue.',
   'login.freeSmall':
-    '1 Draft league (create or join), Comparison (max 2 jumpers / 10 jumps), FIS Databases & Standings.',
+    'Draft leagues, Jumper Comparison, FIS Databases & Standings.',
   'login.proSmall':
-    'Unlimited Draft leagues, full Comparison + ESM squads, Fantasy prices, and AI Predictions.',
+    'Advanced analytics, ESM squads & AI Predictions.',
+  'login.afterLoginTitle': 'Once signed in, you get access to:',
+  'login.afterLoginItem1': 'Jumper comparison with filters by hill size, series, venue, and form.',
+  'login.afterLoginItem2': 'Draft leagues, Fantasy Continental Cup, My Squad view, and friends.',
+  'login.afterLoginItem3': 'Full FIS database, KO pairings calendar, notifications, and price history.',
 
   'dash.loading': 'Preparing your FantaSKI dashboard...',
   'dash.greeting': 'Hello',
@@ -505,9 +513,9 @@ const en: Record<I18nKey, string> = {
   'profile.roleAdminDesc':
     'Full technical access: FIS scrapers, quarantine review, user roles and neural network training.',
   'profile.roleProDesc':
-    'Full analytics plan: unlimited comparison, all ESM friend squads, unlimited Draft leagues and AI predictions.',
+    'PRO account: unlimited comparison, all ESM friend squads, unlimited Draft leagues and AI predictions.',
   'profile.roleFreeDesc':
-    'Free tier: FIS databases & standings, 1 Draft league, jumper comparison (max 2 jumpers / 10 jumps).',
+    'Basic account: FIS databases & standings, 1 Draft league, jumper comparison (max 2 jumpers / 10 jumps).',
   'profile.modulesTitle': 'Available modules:',
   'profile.modDb': '✓ Jumpers, sessions, hills & FIS standings databases',
   'profile.modStats': 'Jumper Comparison (Analytics Panel)',
@@ -873,9 +881,9 @@ const en: Record<I18nKey, string> = {
   'standings.emptyTitle': 'No standings data available for this season and category.',
   'standings.emptyHint': 'Make sure sessions for {cat} in season {season} have been scraped.',
 
-  'search.freePlanLabel': 'Standard access',
+  'search.freePlanLabel': 'Basic account',
   'search.freeBanner':
-    'ℹ️ You can compare up to 2 jumpers and up to 10 most recent jumps. See your account details in Profile.',
+    'Basic account: compare up to 2 jumpers and 10 recent jumps. Details in Profile.',
   'search.pricesUpdatedAt': 'Prices updated: {date}',
   'search.tabRanking': '📊 Value Ranking',
   'search.tabChart': '📈 Price vs Rank Chart',
@@ -885,7 +893,7 @@ const en: Record<I18nKey, string> = {
     'No jumps matched these filters. Selected athletes may not have competed in these events or criteria are too narrow.',
   'search.resetWc': '🏆 Show full World Cup',
   'search.resetCriteria': '🔄 Reset search criteria',
-  'searchForm.title': 'Comparison & Statistics',
+  'searchForm.title': 'Comparison criteria',
   'searchForm.modeCompare': 'Compare jumpers',
   'searchForm.modePrice': 'Price analysis',
   'searchForm.subPro': 'Pick ski jumpers or a price range and explore historical results.',
@@ -1110,8 +1118,8 @@ const en: Record<I18nKey, string> = {
 
   'draft.subtitle':
     'Create Draft leagues (3–8 jumpers per team), invite friends by name, and compete for overall season points.',
-  'draft.proPill': '👑 PRO: Unlimited leagues',
-  'draft.freePill': '🆓 Free: {count}/1 league',
+  'draft.proPill': '👑 PRO account: Unlimited leagues',
+  'draft.freePill': 'Basic account: {count}/1 league',
   'draft.joinBtn': '🔑 Join league',
   'draft.closeJoinBtn': '✕ Close join',
   'draft.createBtn': '+ New Draft league',
@@ -1225,7 +1233,7 @@ const en: Record<I18nKey, string> = {
   'admin.athletesSub': 'Fetch latest FIS competitor roster or update Fantasy prices.',
   'admin.refreshAthletes': '🔄 Refresh Jumpers DB',
   'admin.usersTitle': 'Users & Permissions Management',
-  'admin.usersSub': 'Browse registered accounts and manage FantaSKI PRO / ESM access.',
+  'admin.usersSub': 'Browse registered accounts and manage PRO account / ESM access.',
   'admin.refreshList': '🔄 Refresh list',
   'admin.usersSearchPh': 'Search user by name or e-mail...',
   'admin.esmLeagueLabel': '🏆 ESM League ID (current season):',
@@ -1359,10 +1367,10 @@ const en: Record<I18nKey, string> = {
   'sessionDetail.thWcPts': 'WC Pts',
   'sessionDetail.leader': '👑 Leader',
   'sessionDetail.pickAria': 'Select {name}',
-  'search.freeLimitTitle': 'Free account limit',
+  'search.freeLimitTitle': 'Basic account limit',
   'search.freeLimitSearchMsg':
-    'A free account lets you compare up to 2 athletes and 10 jumps at once. Upgrade to PRO for unlimited athletes and full history.',
-  'search.freeBadgeMax2': 'FREE: MAX 2',
+    'A Basic account lets you compare up to 2 athletes and 10 jumps at once. Upgrade to a PRO account for unlimited athletes and full history.',
+  'search.freeBadgeMax2': 'BASIC: MAX 2',
   'search.fetchErrTitle': 'Data loading error',
   'search.fetchErrBadge': 'ERROR',
   'searchForm.previewPriceRange': 'Price range {min}–{max}',
@@ -1381,7 +1389,7 @@ const en: Record<I18nKey, string> = {
   'searchForm.errPickMsg': 'Add at least one jumper to the list to load and compare statistics.',
   'searchForm.errPickBadge': 'ATHLETE REQUIRED',
   'searchForm.errFreeMsg':
-    'A free account lets you compare up to 2 athletes simultaneously. Upgrade to PRO to analyze unlimited jumpers.',
+    'A Basic account lets you compare up to 2 athletes simultaneously. Upgrade to a PRO account to analyze unlimited jumpers.',
   'searchForm.saveBtnTitle': 'Save current athlete list',
   'searchForm.placePh': 'e.g. Zakopane',
   'results.hideEmptyInline': 'hide empty',
@@ -2016,8 +2024,8 @@ const en: Record<I18nKey, string> = {
   'admin.emptyRevSessions': 'No results awaiting review. 🎿',
   'admin.filterAll': 'All ({count})',
   'admin.filterAdmin': 'Admin ({count})',
-  'admin.filterPro': 'PRO ({count})',
-  'admin.filterFree': 'Free ({count})',
+  'admin.filterPro': 'PRO account ({count})',
+  'admin.filterFree': 'Basic account ({count})',
   'admin.clearFilters': '✕ Clear filters',
   'admin.clearSearchTitle': 'Clear search query',
   'admin.esmLeaguePh': 'e.g. 6ae06420a36131d6eb48db15',

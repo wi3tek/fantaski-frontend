@@ -210,14 +210,14 @@ const devError = ref<string>('')
 
 const getRoleBadgeLabel = (role?: string) => {
   if (role === 'ADMIN') return 'ADMIN'
-  if (role === 'USER_PRO') return 'PRO'
-  return 'FREE'
+  if (role === 'USER_PRO') return t('auth.roleProShort')
+  return t('auth.roleBasicShort')
 }
 
 const getRoleFullLabel = (role?: string) => {
   if (role === 'ADMIN') return 'Administrator'
-  if (role === 'USER_PRO') return 'FantaSKI PRO'
-  return 'Konto podstawowe'
+  if (role === 'USER_PRO') return t('auth.roleProFull')
+  return t('auth.roleBasicFull')
 }
 
 // Zamykanie dropdownów po kliknięciu gdziekolwiek indziej na ekranie
@@ -770,7 +770,6 @@ onUnmounted(() => {
                 <AppIcon name="sparkles" :size="15" />
                 <span>{{ t('nav.predictions') }}</span>
                 <span v-if="!auth.isPro.value" class="lock-icon">🔒</span>
-                <span class="badge-pro-mini">PRO</span>
               </RouterLink>
             </div>
           </div>
@@ -1124,12 +1123,13 @@ onUnmounted(() => {
             </div>
           </template>
 
-          <!-- Informacja o planach -->
+          <!-- Informacja o korzyściach z logowania -->
           <div class="roles-explanation">
-            <h4>{{ t('auth.plansTitle') }}</h4>
+            <h4>{{ t('login.afterLoginTitle') }}</h4>
             <ul>
-              <li><strong>FREE:</strong> {{ t('auth.planFreeDesc') }}</li>
-              <li><strong>FantaSKI PRO:</strong> {{ t('auth.planProDesc') }}</li>
+              <li>{{ t('login.afterLoginItem1') }}</li>
+              <li>{{ t('login.afterLoginItem2') }}</li>
+              <li>{{ t('login.afterLoginItem3') }}</li>
             </ul>
           </div>
         </div>

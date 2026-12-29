@@ -403,7 +403,8 @@ onMounted(async () => {
   <div class="page">
     <h2 class="page-heading">{{ t('nav.stats') }}</h2>
 
-    <div v-if="!auth.isPro.value" class="lite-notice-banner">
+    <div v-if="!auth.isPro.value" class="lite-inline-note">
+      <span class="lin-dot" aria-hidden="true">i</span>
       <span>{{ t('search.freeBanner') }}</span>
     </div>
 
@@ -508,61 +509,76 @@ onMounted(async () => {
   background: transparent;
   border: none;
   box-shadow: none;
-  padding: 24px 30px;
+  padding: 16px 22px;
   width: 100%;
-  max-width: 1900px;
+  max-width: 1680px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 
 .page-heading {
   margin: 0;
   color: var(--color-text);
+  font-size: 1.38rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
-.lite-notice-banner {
-  background: var(--color-info-soft);
-  border: 1px solid var(--color-info-border);
-  color: var(--color-info-text);
-  padding: 12px 18px;
-  border-radius: 8px;
-  font-size: 0.9em;
+.lite-inline-note {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.lin-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  font-size: 0.68rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .results-layout {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .results-tabs-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   flex-wrap: wrap;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border-subtle);
-  border-radius: 10px;
-  padding: 6px;
-  box-shadow: var(--shadow-card);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: 4px;
 }
 
 .results-tab-btn {
   flex: 1 1 auto;
-  min-width: 140px;
-  padding: 10px 16px;
+  min-width: 130px;
+  padding: 7px 12px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -570,7 +586,7 @@ onMounted(async () => {
 }
 
 .results-tab-btn:hover {
-  background: var(--color-surface-subtle);
+  background: var(--color-surface);
   color: var(--color-text);
 }
 
@@ -578,7 +594,6 @@ onMounted(async () => {
   background: var(--color-primary);
   color: #ffffff;
   border-color: var(--color-primary);
-  box-shadow: var(--shadow-sm);
 }
 
 :global(:root[data-theme='dark']) .results-tab-btn.active {
@@ -666,22 +681,26 @@ onMounted(async () => {
 /* Responsive Layout */
 @media (max-width: 768px) {
   .page {
-    padding: 12px 10px;
-    gap: 12px;
+    padding: 10px 8px;
+    gap: 10px;
   }
   .page-heading {
-    font-size: 1.3rem;
+    font-size: 1.2rem;
     text-align: left;
     padding: 0 2px;
   }
+  .lite-inline-note {
+    font-size: 0.74rem;
+    padding: 5px 8px;
+  }
   .results-tabs-bar {
-    gap: 6px;
-    padding: 5px;
+    gap: 4px;
+    padding: 4px;
   }
   .results-tab-btn {
     min-width: 0;
-    padding: 9px 10px;
-    font-size: 0.8rem;
+    padding: 7px 8px;
+    font-size: 0.76rem;
   }
 }
 </style>

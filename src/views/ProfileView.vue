@@ -353,8 +353,8 @@ const handleSave = async () => {
 
 const getRoleBadgeLabel = (role?: string) => {
   if (role === 'ADMIN') return t('profile.roleAdmin')
-  if (role === 'USER_PRO') return 'PRO'
-  return 'FREE'
+  if (role === 'USER_PRO') return t('auth.roleProFull')
+  return t('auth.roleBasicFull')
 }
 
 const getRoleClass = (role?: string) => {
@@ -655,7 +655,7 @@ const formatDate = (isoString?: string) => {
           <div class="card-body">
             <div class="plan-summary-box" :class="getRoleClass(auth.user.value?.role)">
               <div class="plan-badge-large">{{ getRoleBadgeLabel(auth.user.value?.role) }}</div>
-              <h4>{{ auth.user.value?.role === 'ADMIN' ? 'Admin' : auth.user.value?.role === 'USER_PRO' ? 'FantaSKI PRO' : 'FREE' }}</h4>
+              <h4>{{ auth.user.value?.role === 'ADMIN' ? t('profile.roleAdmin') : auth.user.value?.role === 'USER_PRO' ? t('auth.roleProFull') : t('auth.roleBasicFull') }}</h4>
               <p class="plan-desc">
                 {{ auth.user.value?.role === 'ADMIN' ? t('profile.roleAdminDesc') : auth.user.value?.role === 'USER_PRO' ? t('profile.roleProDesc') : t('profile.roleFreeDesc') }}
               </p>

@@ -164,9 +164,9 @@ const getSessionName = (code: string) => formatSessionType(code)
 
 <template>
   <div>
-    <div class="card view-filters-card" style="margin-bottom: 16px">
-      <div class="card-header vf-header-row">
-        <div>
+    <div class="view-filters-card" style="margin-bottom: 12px">
+      <div class="vf-header-row">
+        <div class="vf-head-copy">
           <h3>{{ t('results.filtersTitle') }}</h3>
           <p class="subtitle">
             {{ t('results.filtersSub', { topN: localHighlightTopN }) }}{{ localHideEmpty ? `, ${t('results.hideEmptyInline')}` : '' }}{{ localOnlyCommon ? `, ${t('results.onlyCommonInline')}` : '' }}.
@@ -475,45 +475,73 @@ const getSessionName = (code: string) => formatSessionType(code)
 
 <style scoped>
 .btn-reset-common {
-  background: #0284c7;
-  color: white;
+  background: var(--color-primary);
+  color: #ffffff;
   border: none;
-  padding: 8px 16px;
-  border-radius: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   cursor: pointer;
   transition: background 0.15s;
 }
 
 .btn-reset-common:hover {
-  background: #0369a1;
+  background: var(--color-primary-hover);
 }
 /* Klasy kontrolujące widoczność RWD */
 .desktop-only { display: flex; }
 .mobile-only { display: none; }
 
 .view-filters-card {
-  background: var(--color-surface-subtle);
-  border-left: 4px solid #38bdf8;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
 }
+
+.vf-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.vf-head-copy h3 {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.vf-head-copy .subtitle {
+  margin: 1px 0 0;
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+}
+
 .frontend-filters-row {
   display: flex;
-  gap: 30px;
+  gap: 18px;
   align-items: center;
   flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-subtle);
 }
 .checkbox-filters {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 14px;
 }
 .results-container {
-  margin-top: 10px;
+  margin-top: 8px;
   background: var(--color-surface);
-  border-radius: 8px;
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
   padding: 0;
+  overflow: hidden;
 }
 .table-layout-wrapper {
   align-items: stretch;
@@ -762,13 +790,13 @@ const getSessionName = (code: string) => formatSessionType(code)
     display: block;
     background: var(--color-info-soft);
     color: var(--color-info-text);
-    border: 1px solid #bfdbfe;
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 0.78rem;
+    border: 1px solid var(--color-info-border);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    font-size: 0.74rem;
     font-weight: 600;
-    margin-bottom: 10px;
-    line-height: 1.4;
+    margin: 8px 8px 6px;
+    line-height: 1.35;
   }
 }
 
@@ -818,16 +846,15 @@ const getSessionName = (code: string) => formatSessionType(code)
   /* --- STYLIZACJA KART MOBILNYCH (Cards Layout) --- */
   .m-card {
     background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
     overflow: hidden;
-    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
   }
 
   .m-card-header {
     background: var(--color-surface-subtle);
-    padding: 15px;
-    border-bottom: 2px solid var(--color-border-subtle);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
   .m-date-row {
@@ -835,25 +862,24 @@ const getSessionName = (code: string) => formatSessionType(code)
     justify-content: space-between;
     margin-bottom: 4px;
   }
-  .m-date { font-weight: 800; color: var(--color-text-secondary); font-size: 0.9em; }
+  .m-date { font-weight: 700; color: var(--color-text-secondary); font-size: 0.8em; }
   .m-time { color: var(--color-text-muted); font-size: 0.85em; }
 
   .m-title {
     font-weight: 800;
     color: var(--color-text);
-    font-size: 1.15em;
-    margin: 4px 0;
+    font-size: 0.94em;
+    margin: 2px 0;
     line-height: 1.3;
   }
 
-  .m-subtitle { font-size: 0.85em; color: var(--color-text-muted); margin-bottom: 8px; }
+  .m-subtitle { font-size: 0.76em; color: var(--color-text-muted); margin-bottom: 2px; }
   .m-link {
-    font-size: 0.85em;
-    color: #0284c7;
-    font-weight: bold;
+    font-size: 0.78em;
+    color: var(--color-primary);
+    font-weight: 700;
     text-decoration: none;
     display: inline-block;
-    padding-top: 4px;
   }
 
   .m-card-body {

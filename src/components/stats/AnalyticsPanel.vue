@@ -1457,40 +1457,41 @@ const emptyRowColspan = computed(() => {
 
 <style scoped>
 .analytics-card {
-  border-left: 4px solid #2563eb;
+  border: 1px solid var(--color-border-subtle);
   background: var(--color-surface);
-  border-radius: 12px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-  margin-top: 24px;
+  border-radius: var(--radius-md);
+  margin-top: 12px;
+  padding: 14px 16px;
 }
 
 .header-badge-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
+  gap: 8px;
+  margin-bottom: 6px;
   flex-wrap: wrap;
 }
 
 .math-badge {
   display: inline-flex;
   align-items: center;
-  background: linear-gradient(135deg, #1e3a8a, #2563eb);
-  color: white;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  background: var(--color-info-soft);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info-text);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
 }
 
 .hill-filter-badge {
   background: var(--color-success-soft);
-  border: 1px solid #bbf7d0;
+  border: 1px solid var(--color-success-border);
   color: var(--color-success-text);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 /* LIDERZY STATYSTYCZNI GRID */
@@ -2521,10 +2522,10 @@ const emptyRowColspan = computed(() => {
   .mobile-desktop-hint {
     background: var(--color-info-soft);
     color: var(--color-info-text);
-    border: 1px solid #bfdbfe;
-    border-radius: 8px;
+    border: 1px solid var(--color-info-border);
+    border-radius: var(--radius-sm);
     padding: 7px 10px;
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     font-weight: 600;
     line-height: 1.35;
   }

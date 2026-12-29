@@ -321,10 +321,10 @@ const de: Record<I18nKey, string> = {
   'nav.planLabel': 'Tarif',
   'nav.toastHint': 'Zum Öffnen klicken →',
   'nav.titleStandings': 'Offizielle FIS-Gesamtwertungen',
-  'nav.titleStatsLocked': '🔒 Nach kostenloser Anmeldung verfügbar',
+  'nav.titleStatsLocked': '🔒 Nach Anmeldung verfügbar',
   'nav.titleStats': 'Athletenvergleich',
   'nav.titleDraft': 'Fantasy-Draft-Ligen',
-  'nav.titlePredLocked': '🔒 Exklusiv im PRO-Tarif',
+  'nav.titlePredLocked': '🔒 Verfügbar mit PRO-Konto',
   'nav.envTestTitle': 'Aktive TEST-Umgebung (DB: FIS_DATA_DB_TEST)',
   'footer.copy': 'FantaSKI • Skisprung-Fantasy & Ergebnisse • 2026',
 
@@ -341,12 +341,16 @@ const de: Record<I18nKey, string> = {
   'auth.namePh': 'Ihr Name',
   'auth.loggingIn': 'Anmeldung...',
   'auth.submitBtn': 'Anmelden',
-  'auth.plansTitle': 'Verfügbare FantaSKI-Tarife:',
+  'auth.plansTitle': 'Verfügbar in FantaSKI:',
   'auth.planFreeDesc':
-    'FIS-Datenbanken, Wertungen, Vergleich (max. 2 Springer / 10 Sprünge) und 1 Draft-Liga.',
+    'Basiskonto: FIS-Datenbanken, Wertungen, Vergleich (max. 2 Springer / 10 Sprünge) und 1 Draft-Liga.',
   'auth.planProDesc':
-    'Unbegrenzter Vergleich-Teams, unbegrenzte Draft-Ligen, Fantasy-Preise und KI-Prognosen.',
-  'auth.freeBadge': 'FREE (angemeldet)',
+    'PRO-Konto: unbegrenzte Vergleichs-Teams, unbegrenzte Draft-Ligen, Fantasy-Preise und KI-Prognosen.',
+  'auth.freeBadge': 'Basiskonto',
+  'auth.roleBasicShort': 'Basis',
+  'auth.roleProShort': 'PRO-Konto',
+  'auth.roleBasicFull': 'Basiskonto',
+  'auth.roleProFull': 'PRO-Konto',
   'auth.loginError': 'Fehler bei der Test-Anmeldung',
   'auth.googleError': 'Google-Anmeldefehler',
   'notice.loginCta': '🔑 Bei FantaSKI anmelden',
@@ -357,7 +361,7 @@ const de: Record<I18nKey, string> = {
     'Ihre Anfrage geht direkt an das Admin-Panel. Sie erhalten hier eine Benachrichtigung bei Antwort.',
   'support.sent': '✅ Nachricht wurde an den Administrator gesendet!',
   'support.goMessages': '💬 Zu meinen Nachrichten',
-  'support.ph': 'Beschreiben Sie kurz Ihr Anliegen oder bitten Sie um PRO-Freischaltung...',
+  'support.ph': 'Beschreiben Sie kurz Ihr Anliegen oder bitten Sie um Freischaltung für das PRO-Konto...',
   'support.sendBtn': '📩 Nachricht senden',
   'support.emptyErr': 'Bitte geben Sie eine Nachricht ein.',
   'support.sendErr': 'Nachricht konnte nicht gesendet werden.',
@@ -375,15 +379,15 @@ const de: Record<I18nKey, string> = {
   'router.noAccess': 'Kein Zugriff',
   'router.noAccessMsg': 'Dieser Adminbereich ist geschützt. Kontaktieren Sie den Administrator.',
   'router.blockedBadge': 'GESPERRT',
-  'router.loginReqTitle': 'Kostenlose Anmeldung erforderlich',
+  'router.loginReqTitle': 'Anmeldung erforderlich',
   'router.loginReqMsg':
-    'Melden Sie sich kostenlos mit Google an, um den Vergleich und Draft-Ligen zu nutzen.',
+    'Melden Sie sich mit Google an, um den Springervergleich, Draft-Ligen und Fantasy COC zu nutzen.',
   'router.loginReqBadge': 'ANMELDEN',
   'router.proLoginTitle': 'Anmeldung erforderlich',
-  'router.proLoginMsg': 'KI-Prognosen erfordern eine Anmeldung und ein aktives PRO-Paket.',
-  'router.proReqTitle': 'FantaSKI PRO erforderlich',
+  'router.proLoginMsg': 'KI-Prognosen erfordern eine Anmeldung mit einem aktiven PRO-Konto.',
+  'router.proReqTitle': 'PRO-Konto erforderlich',
   'router.proReqMsg':
-    'KI-Prognosen und neuronale Modelle sind exklusiv im Tarif FantaSKI PRO verfügbar.',
+    'KI-Prognosen und neuronale Modelle stehen mit einem PRO-Konto zur Verfügung.',
 
   'login.badge': 'WINTERSAISON 2026/27',
   'login.subtitle':
@@ -395,22 +399,26 @@ const de: Record<I18nKey, string> = {
   'login.guestHint': 'Als Gast ansehen:',
   'login.featDraftTitle': 'Draft-Ligen',
   'login.featDraftDesc':
-    'Erstellen Sie Ihre eigene Liga oder treten Sie per 8-stelligem Code bei (1 Liga kostenlos, unbegrenzt in PRO).',
+    'Erstellen Sie Ihre eigene Liga oder treten Sie per 8-stelligem Code bei und sammeln Sie Saisonpunkte.',
   'login.featStatsTitle': 'Springervergleich',
   'login.featStatsDesc':
-    'Vergleichen Sie Form und Sprungserien (bis 2 Springer / 10 Sprünge gratis, unbegrenzt + ESM in PRO).',
+    'Vergleichen Sie Form und Sprungserien über Saisons und Schanzen hinweg.',
   'login.featDbTitle': 'FIS-Datenbank & Kalender',
   'login.featDbDesc':
     'Alle Ergebnisse aus Training, Qualifikation, Wettkampf, Schanzenprofile und Gesamtwertungen.',
-  'login.featAiTitle': 'KI-Prognosen (PRO)',
+  'login.featAiTitle': 'KI-Prognosen',
   'login.featAiDesc':
     'Neuronales Netz, 300 Monte-Carlo-Simulationen, Windprognose und Fantasy-Preise vor jedem Springen.',
   'login.expiredTitle': 'Automatisch abgemeldet',
   'login.expiredDesc': 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
   'login.freeSmall':
-    '1 Draft-Liga, Vergleich (max. 2 Springer / 10 Sprünge), FIS-Datenbanken & Wertungen.',
+    'Draft-Ligen, Springervergleich, FIS-Datenbanken & Wertungen.',
   'login.proSmall':
-    'Unbegrenzte Draft-Ligen, voller Vergleich + ESM-Teams, Preise und KI-Prognosen.',
+    'Erweiterte Analysen, ESM-Kader & KI-Prognosen.',
+  'login.afterLoginTitle': 'Nach der Anmeldung erhalten Sie Zugriff auf:',
+  'login.afterLoginItem1': 'Springervergleich mit Filtern nach Schanze, Serie, Ort und Form.',
+  'login.afterLoginItem2': 'Draft-Ligen, Fantasy COC, Mein-Kader-Ansicht und Freunde.',
+  'login.afterLoginItem3': 'FIS-Datenbank, K.O.-Paarungen, Benachrichtigungen und Preisverlauf.',
 
   'dash.loading': 'Ihr FantaSKI-Dashboard wird geladen...',
   'dash.greeting': 'Hallo',
@@ -511,9 +519,9 @@ const de: Record<I18nKey, string> = {
   'profile.roleAdminDesc':
     'Vollzugriff: FIS-Scraper, Quarantäne, Benutzerrollen und Training neuronaler Netze.',
   'profile.roleProDesc':
-    'Voller Analyse-Tarif: unbegrenzter Vergleich, alle ESM-Freundesteams, unbegrenzte Draft-Ligen & KI-Prognosen.',
+    'PRO-Konto: unbegrenzter Vergleich, alle ESM-Freundesteams, unbegrenzte Draft-Ligen & KI-Prognosen.',
   'profile.roleFreeDesc':
-    'Kostenloser Zugang: FIS-Datenbanken & Wertungen, 1 Draft-Liga, Vergleich (max. 2 Springer / 10 Sprünge).',
+    'Basiskonto: FIS-Datenbanken & Wertungen, 1 Draft-Liga, Vergleich (max. 2 Springer / 10 Sprünge).',
   'profile.modulesTitle': 'Verfügbare Module:',
   'profile.modDb': '✓ Springer-, Einheiten-, Schanzen- & FIS-Wertungsdatenbank',
   'profile.modStats': 'Springervergleich (Analyse-Panel)',
@@ -877,9 +885,9 @@ const de: Record<I18nKey, string> = {
   'standings.emptyHint':
     'Bitte prüfen Sie, ob Ergebnisse für {cat} in Saison {season} importiert wurden.',
 
-  'search.freePlanLabel': 'Standardzugang',
+  'search.freePlanLabel': 'Basiskonto',
   'search.freeBanner':
-    'ℹ️ Du kannst bis zu 2 Springer und maximal 10 letzte Sprünge vergleichen. Details zu deinem Konto findest du im Profil.',
+    'Basiskonto: Vergleich von bis zu 2 Springern und 10 Sprüngen. Details im Profil.',
   'search.pricesUpdatedAt': 'Preise aktualisiert: {date}',
   'search.tabRanking': '📊 Effizienz-Ranking',
   'search.tabChart': '📈 Preis vs. Platz',
@@ -889,7 +897,7 @@ const de: Record<I18nKey, string> = {
     'Keine Sprünge für die gewählten Filter gefunden. Eventuell sind die Filter zu eng gewählt.',
   'search.resetWc': '🏆 Gesamten Weltcup zeigen',
   'search.resetCriteria': '🔄 Suchkriterien zurücksetzen',
-  'searchForm.title': 'Vergleich & Statistiken',
+  'searchForm.title': 'Suchkriterien',
   'searchForm.modeCompare': 'Springer vergleichen',
   'searchForm.modePrice': 'Preisanalyse',
   'searchForm.subPro': 'Wählen Sie Springer oder einen Preisbereich für historische Ergebnisse.',
@@ -1116,8 +1124,8 @@ const de: Record<I18nKey, string> = {
 
   'draft.subtitle':
     'Erstellen Sie Draft-Ligen (3–8 Springer pro Team), laden Sie Freunde ein und kämpfen Sie um Gesamtweltcup-Punkte.',
-  'draft.proPill': '👑 PRO: Unbegrenzte Ligen',
-  'draft.freePill': '🆓 Gratis: {count}/1 Liga',
+  'draft.proPill': '👑 PRO-Konto: Unbegrenzte Ligen',
+  'draft.freePill': 'Basiskonto: {count}/1 Liga',
   'draft.joinBtn': '🔑 Liga beitreten',
   'draft.closeJoinBtn': '✕ Beitritt schließen',
   'draft.createBtn': '+ Neue Draft-Liga',
@@ -1230,7 +1238,7 @@ const de: Record<I18nKey, string> = {
   'admin.athletesSub': 'Neueste FIS-Springerliste laden oder Fantasy-Preise aktualisieren.',
   'admin.refreshAthletes': '🔄 Springer-DB aktualisieren',
   'admin.usersTitle': 'Benutzer & Berechtigungen verwalten',
-  'admin.usersSub': 'Registrierte Konten verwalten und FantaSKI PRO / ESM zuweisen.',
+  'admin.usersSub': 'Registrierte Konten verwalten und PRO-Konto / ESM zuweisen.',
   'admin.refreshList': '🔄 Liste aktualisieren',
   'admin.usersSearchPh': 'Benutzer nach Name oder E-Mail suchen...',
   'admin.esmLeagueLabel': '🏆 ESM-Liga-ID (aktuelle Saison):',
@@ -1364,10 +1372,10 @@ const de: Record<I18nKey, string> = {
   'sessionDetail.thWcPts': 'WC-Pkt',
   'sessionDetail.leader': '👑 Führender',
   'sessionDetail.pickAria': '{name} auswählen',
-  'search.freeLimitTitle': 'Limit des kostenlosen Kontos',
+  'search.freeLimitTitle': 'Limit des Basiskontos',
   'search.freeLimitSearchMsg':
-    'Im kostenlosen Konto können maximal 2 Springer und 10 Sprünge gleichzeitig verglichen werden. Upgraden Sie auf PRO für unbegrenzte Analysen.',
-  'search.freeBadgeMax2': 'FREE: MAX 2',
+    'Mit dem Basiskonto können maximal 2 Springer und 10 Sprünge gleichzeitig verglichen werden. Wechseln Sie auf ein PRO-Konto für unbegrenzte Analysen.',
+  'search.freeBadgeMax2': 'BASIS: MAX 2',
   'search.fetchErrTitle': 'Fehler beim Laden der Daten',
   'search.fetchErrBadge': 'FEHLER',
   'searchForm.previewPriceRange': 'Preisbereich {min}–{max}',
@@ -1388,7 +1396,7 @@ const de: Record<I18nKey, string> = {
     'Fügen Sie mindestens einen Springer zur Liste hinzu, um Statistiken abzurufen.',
   'searchForm.errPickBadge': 'SPRINGER ERFORDERLICH',
   'searchForm.errFreeMsg':
-    'Im kostenlosen Konto können bis zu 2 Springer verglichen werden. Wechseln Sie auf PRO für unbegrenzte Springer.',
+    'Mit dem Basiskonto können bis zu 2 Springer verglichen werden. Wechseln Sie auf ein PRO-Konto für unbegrenzte Springer.',
   'searchForm.saveBtnTitle': 'Aktuelle Liste speichern',
   'searchForm.placePh': 'z. B. Zakopane',
   'results.hideEmptyInline': 'leere ausblenden',
@@ -2023,8 +2031,8 @@ const de: Record<I18nKey, string> = {
   'admin.emptyRevSessions': 'Keine Ergebnisse warten auf Überprüfung. 🎿',
   'admin.filterAll': 'Alle ({count})',
   'admin.filterAdmin': 'Admin ({count})',
-  'admin.filterPro': 'PRO ({count})',
-  'admin.filterFree': 'Kostenlos ({count})',
+  'admin.filterPro': 'PRO-Konto ({count})',
+  'admin.filterFree': 'Basiskonto ({count})',
   'admin.clearFilters': '✕ Filter löschen',
   'admin.clearSearchTitle': 'Suchfeld leeren',
   'admin.esmLeaguePh': 'z. B. 6ae06420a36131d6eb48db15',

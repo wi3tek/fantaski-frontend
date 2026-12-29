@@ -531,7 +531,7 @@ const submitSearch = () => {
             :class="{ active: !localPriceMode }"
             @click="switchToCompareMode"
           >
-            <AppIcon name="users" :size="16" />
+            <AppIcon name="users" :size="14" />
             <span>{{ t('searchForm.modeCompare') }}</span>
           </button>
           <button
@@ -545,7 +545,7 @@ const submitSearch = () => {
             "
             @click="switchToPriceMode"
           >
-            <AppIcon name="trending-up" :size="16" />
+            <AppIcon name="trending-up" :size="14" />
             <span>{{ t('searchForm.modePrice') }}</span>
           </button>
         </div>
@@ -898,28 +898,28 @@ const submitSearch = () => {
 </template>
 
 <style scoped>
-/* JEDNA CZYSTA POWIERZCHNIA (bez 3-poziomowych pudełek) */
+/* JEDNA LEKKA POWIERZCHNIA (w duchu skijumping.pl) */
 .search-surface {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  padding: 18px 20px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 14px 16px;
 }
 
 .sf-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 12px;
+  gap: 8px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .sf-title {
   margin: 0;
   color: var(--color-text);
-  font-size: 1.05rem;
+  font-size: 0.94rem;
   font-weight: 700;
   min-width: 0;
   overflow: hidden;
@@ -937,14 +937,14 @@ const submitSearch = () => {
 .sf-icon-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  min-height: 32px;
+  gap: 4px;
+  padding: 4px 9px;
+  min-height: 28px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -968,45 +968,52 @@ const submitSearch = () => {
 }
 
 .sf-section {
-  padding: 14px 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .sf-mode-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
-/* PRZEŁĄCZNIK 2 TRYBÓW (50/50, wysoki kontrast WCAG AA w light i dark) */
+/* PRZEŁĄCZNIK 2 TRYBÓW (50/50, kompaktowy i bez ucinania na 360px) */
 .mode-switch {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
   background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-subtle);
 }
 
 .mode-tab-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 8px 10px;
+  gap: 5px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 8px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 0.86rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   transition: all 0.15s ease;
+}
+
+.mode-tab-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .mode-tab-btn:hover:not(.active) {
@@ -1063,20 +1070,20 @@ const submitSearch = () => {
 .presets-pills-wrap {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
 }
 
 .preset-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
-  padding: 6px 12px;
-  min-height: 34px;
+  padding: 4px 10px;
+  min-height: 28px;
   border-radius: 9999px;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -1605,22 +1612,22 @@ const submitSearch = () => {
 
 /* GŁÓWNY PRZYCISK CTA */
 .form-actions {
-  padding-top: 14px;
+  padding-top: 10px;
 }
 
 .btn-submit-cta {
   width: 100%;
-  min-height: 44px;
+  min-height: 38px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 11px 20px;
+  gap: 7px;
+  padding: 8px 16px;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--color-primary);
   color: #ffffff;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.15s ease, transform 0.1s ease;
@@ -1702,33 +1709,37 @@ const submitSearch = () => {
   display: none;
 }
 
-/* RESPONSIVE MOBILE (390px) */
+/* RESPONSIVE MOBILE (<= 768px / 360px) */
 @media (max-width: 768px), (max-width: 960px) and (max-height: 520px) {
   .search-surface {
-    padding: 14px;
+    padding: 11px 12px;
   }
   .sf-header {
-    padding-bottom: 10px;
+    padding-bottom: 8px;
   }
   .sf-title {
-    font-size: 0.96rem;
+    font-size: 0.88rem;
+  }
+  .sf-section {
+    padding: 9px 0;
   }
   .sf-icon-btn {
-    min-height: 32px;
-    padding: 5px 9px;
-    font-size: 0.76rem;
+    min-height: 28px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
   }
   .mode-tab-btn {
-    font-size: 0.82rem;
-    padding: 8px 6px;
-    gap: 5px;
+    font-size: 0.74rem;
+    min-height: 32px;
+    padding: 5px 5px;
+    gap: 4px;
   }
   .prices-updated-meta {
-    font-size: 0.7rem;
+    font-size: 0.69rem;
   }
   .sf-price-sliders {
     grid-template-columns: 1fr;
-    gap: 14px;
+    gap: 12px;
   }
   .form-grid {
     grid-template-columns: 1fr;
@@ -1738,13 +1749,13 @@ const submitSearch = () => {
     font-size: 16px;
   }
   .preset-chip {
-    font-size: 0.78rem;
-    padding: 5px 10px;
-    min-height: 32px;
+    font-size: 0.74rem;
+    padding: 4px 9px;
+    min-height: 28px;
   }
   .chip {
-    font-size: 0.78rem;
-    padding: 3px 9px;
+    font-size: 0.76rem;
+    padding: 3px 8px;
   }
   .saved-sets-toolbar {
     flex-direction: column;

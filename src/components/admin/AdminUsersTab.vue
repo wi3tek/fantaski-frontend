@@ -337,7 +337,7 @@ onMounted(() => {
                         'role-user': u.role !== 'ADMIN' && u.role !== 'USER_PRO',
                       }"
                     >
-                      {{ u.role === 'ADMIN' ? 'ADMIN' : (u.role === 'USER_PRO' ? 'PRO' : 'FREE') }}
+                      {{ u.role === 'ADMIN' ? 'ADMIN' : (u.role === 'USER_PRO' ? t('auth.roleProFull') : t('auth.roleBasicFull')) }}
                     </span>
                   </td>
                   <td>
@@ -347,8 +347,8 @@ onMounted(() => {
                       :disabled="updatingUserId === u.id"
                       @change="changeUserRole(u, ($event.target as HTMLSelectElement).value)"
                     >
-                      <option value="USER">FREE</option>
-                      <option value="USER_PRO">PRO</option>
+                      <option value="USER">{{ t('auth.roleBasicFull') }}</option>
+                      <option value="USER_PRO">{{ t('auth.roleProFull') }}</option>
                       <option value="ADMIN">ADMIN</option>
                     </select>
                   </td>
@@ -412,7 +412,7 @@ onMounted(() => {
                     'role-user': u.role !== 'ADMIN' && u.role !== 'USER_PRO',
                   }"
                 >
-                  {{ u.role === 'ADMIN' ? 'ADMIN' : (u.role === 'USER_PRO' ? 'PRO' : 'FREE') }}
+                  {{ u.role === 'ADMIN' ? 'ADMIN' : (u.role === 'USER_PRO' ? t('auth.roleProFull') : t('auth.roleBasicFull')) }}
                 </span>
               </div>
 
@@ -424,8 +424,8 @@ onMounted(() => {
                   :disabled="updatingUserId === u.id"
                   @change="changeUserRole(u, ($event.target as HTMLSelectElement).value)"
                 >
-                  <option value="USER">FREE</option>
-                  <option value="USER_PRO">PRO</option>
+                  <option value="USER">{{ t('auth.roleBasicFull') }}</option>
+                  <option value="USER_PRO">{{ t('auth.roleProFull') }}</option>
                   <option value="ADMIN">ADMIN</option>
                 </select>
               </div>
@@ -525,8 +525,8 @@ onMounted(() => {
   font-size: 0.84rem;
   font-weight: 600;
   border-radius: var(--radius-sm);
-  min-width: 96px;
-  max-width: 135px;
+  min-width: 120px;
+  max-width: 185px;
   white-space: nowrap;
 }
 

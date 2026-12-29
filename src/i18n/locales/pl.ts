@@ -330,7 +330,7 @@ export const pl = {
   'nav.titleStatsLocked': '🔒 Dostępne po zalogowaniu',
   'nav.titleStats': 'Porównywarka zawodników',
   'nav.titleDraft': 'Ligi Drafta Fantasy',
-  'nav.titlePredLocked': '🔒 Dostępne wyłącznie w pakiecie PRO',
+  'nav.titlePredLocked': '🔒 Dostępne w ramach Konta PRO',
   'nav.envTestTitle': 'Aktywne środowisko testowe (baza: FIS_DATA_DB_TEST)',
   'footer.copy': 'FantaSKI • Fantasy & Wyniki Skoków Narciarskich • 2026',
 
@@ -349,12 +349,16 @@ export const pl = {
   'auth.namePh': 'Twoje imię',
   'auth.loggingIn': 'Logowanie...',
   'auth.submitBtn': 'Zaloguj się',
-  'auth.plansTitle': 'Dostępne plany FantaSKI:',
+  'auth.plansTitle': 'Dostępne w FantaSKI:',
   'auth.planFreeDesc':
-    'Bazy FIS, klasyfikacje generalne, Porównywarka (max 2 skoczków i 10 skoków) oraz 1 liga Drafta.',
+    'Konto podstawowe: bazy FIS, klasyfikacje generalne, Porównywarka (max 2 skoczków i 10 skoków) oraz 1 liga Drafta.',
   'auth.planProDesc':
-    'Nielimitowana Porównywarka, nieograniczone ligi Drafta, wyceny Fantasy oraz Prognozy AI.',
-  'auth.freeBadge': 'Po zalogowaniu',
+    'Konto PRO: nielimitowana Porównywarka, nieograniczone ligi Drafta, wyceny Fantasy oraz Prognozy AI.',
+  'auth.freeBadge': 'Konto podstawowe',
+  'auth.roleBasicShort': 'Podstawowe',
+  'auth.roleProShort': 'Konto PRO',
+  'auth.roleBasicFull': 'Konto podstawowe',
+  'auth.roleProFull': 'Konto PRO',
   'auth.loginError': 'Błąd logowania testowego',
   'auth.googleError': 'Błąd logowania przez Google',
   'notice.loginCta': '🔑 Zaloguj się',
@@ -388,10 +392,10 @@ export const pl = {
   'router.loginReqMsg': 'Zaloguj się aby uzyskać pełny dostęp do FantaSKI',
   'router.loginReqBadge': 'STOP',
   'router.proLoginTitle': 'Wymagane logowanie',
-  'router.proLoginMsg': 'Dostęp do modułu Prognoz AI wymaga zalogowania i aktywnego konta PRO.',
-  'router.proReqTitle': 'Wymagany pakiet FantaSKI PRO',
+  'router.proLoginMsg': 'Dostęp do modułu Prognoz AI wymaga zalogowania i aktywnego Konta PRO.',
+  'router.proReqTitle': 'Wymagane Konto PRO',
   'router.proReqMsg':
-    'Prognozy wyników i modele sztucznej inteligencji (AI) są dostępne wyłącznie w ramach pakietu FantaSKI PRO. Skontaktuj się z administratorem serwisu, aby aktywować pakiet.',
+    'Prognozy wyników i modele sztucznej inteligencji (AI) są dostępne w ramach Konta PRO. Skontaktuj się z administratorem serwisu, aby aktywować dostęp.',
 
   // === LOGIN VIEW ===
   'login.badge': 'SEZON ZIMOWY 2026/27',
@@ -410,16 +414,20 @@ export const pl = {
   'login.featDbTitle': 'Baza FIS & Kalendarz PŚ',
   'login.featDbDesc':
     'Kompletne wyniki treningów, kwalifikacji, konkursów, profile skoczni oraz klasyfikacje generalne FIS.',
-  'login.featAiTitle': 'Prognozy AI (PRO)',
+  'login.featAiTitle': 'Prognozy AI',
   'login.featAiDesc':
     'Sieć neuronowa, 300 symulacji, prognoza wiatru oraz wyceny Fantasy przed każdym konkursem.',
   'login.expiredTitle': 'Wylogowano automatycznie',
   'login.expiredDesc':
     'Twoja sesja wygasła po upływie czasu ważności tokenu. Zaloguj się ponownie, aby kontynuować.',
   'login.freeSmall':
-    '1 liga Drafta (tworzenie lub dołączenie), Porównywarka (max 2 skoczków / 10 skoków), Bazy i Klasyfikacje FIS.',
+    'Ligi Drafta, Porównywarka skoczków, Bazy i Klasyfikacje FIS.',
   'login.proSmall':
-    'Nielimitowane ligi Fantasy PK / Drafta, pełna Porównywarka + składy ESM, wyceny oraz Prognozy AI.',
+    'Zaawansowana analityka, składy ESM i Prognozy AI.',
+  'login.afterLoginTitle': 'Po zalogowaniu zyskujesz dostęp m.in. do:',
+  'login.afterLoginItem1': 'Porównywarki skoczków z filtrami serii, skoczni i wyników historycznych.',
+  'login.afterLoginItem2': 'Lig Drafta, gry Fantasy PK oraz śledzenia własnego składu i znajomych.',
+  'login.afterLoginItem3': 'Pełnej bazy FIS, kalendarza par KO, powiadomień oraz historii cen skoczków.',
 
   // === DASHBOARD ===
   'dash.loading': 'Przygotowujemy Twój pulpit FantaSKI...',
@@ -522,9 +530,9 @@ export const pl = {
   'profile.roleAdminDesc':
     'Pełny dostęp techniczny: scrapowanie danych FIS, kwarantanna wyników, zarządzanie rolami użytkowników i trenowanie modeli AI.',
   'profile.roleProDesc':
-    'Pełny pakiet analityczny: nielimitowana porównywarka, wszystkie składy ESM znajomych, nielimitowane ligi Drafta oraz prognozy AI.',
+    'Konto PRO: nielimitowana porównywarka, wszystkie składy ESM znajomych, nielimitowane ligi Drafta oraz prognozy AI.',
   'profile.roleFreeDesc':
-    'Dostęp po zalogowaniu: bazy i klasyfikacje FIS, 1 liga Drafta, porównywarka (max 2 skoczków i 10 skoków).',
+    'Konto podstawowe: bazy i klasyfikacje FIS, 1 liga Drafta, porównywarka (max 2 skoczków i 10 skoków).',
   'profile.modulesTitle': 'Dostępne moduły:',
   'profile.modDb': '✓ Baza skoczków, sesji, skoczni i klasyfikacje FIS',
   'profile.modStats': 'Porównywarka zawodników (Panel Statystyczny)',
@@ -574,7 +582,7 @@ export const pl = {
   'profile.notifOpen': 'Otwórz →',
   'profile.msgTitle': '💬 Wiadomości do Administratora',
   'profile.msgSub':
-    'Zadaj pytanie o pakiet PRO, integrację ESM lub zgłoś problem — odpowiedź pojawi się tutaj i w dzwoneczku.',
+    'Zadaj pytanie o Konto PRO, integrację ESM lub zgłoś problem — odpowiedź pojawi się tutaj i w dzwoneczku.',
   'profile.msgLoading': 'Ładowanie rozmowy...',
   'profile.msgEmpty':
     'Nie wysłałeś jeszcze żadnej wiadomości. Napisz poniżej, aby rozpocząć rozmowę z administratorem.',
@@ -902,9 +910,9 @@ export const pl = {
     'Upewnij się, że sesje dla kategorii {cat} w sezonie {season} zostały pobrane.',
 
   // === STATS / SEARCH / RESULTS / ANALYTICS ===
-  'search.freePlanLabel': 'Standardowy dostęp',
+  'search.freePlanLabel': 'Konto podstawowe',
   'search.freeBanner':
-    'ℹ️ Możesz porównywać do 2 zawodników i maksymalnie 10 ostatnich skoków. Szczegóły uprawnień konta znajdziesz w Profilu.',
+    'Konto podstawowe: porównywanie do 2 skoczków (maks. 10 ostatnich skoków). Szczegóły w Profilu.',
   'search.pricesUpdatedAt': 'Ceny zaktualizowane: {date}',
   'search.tabRanking': '📊 Ranking opłacalności',
   'search.tabChart': '📈 Wykres Cena vs Pozycja',
@@ -914,7 +922,7 @@ export const pl = {
     'Baza danych nie odnalazła skoków dla wskazanych filtrów. Możliwe, że wybrani skoczkowie nie startowali w wytypowanych zawodach lub ustawiono zbyt wąskie kryteria.',
   'search.resetWc': '🏆 Pokaż cały Puchar Świata',
   'search.resetCriteria': '🔄 Zresetuj kryteria wyszukiwania',
-  'searchForm.title': 'Porównywarka i statystyki',
+  'searchForm.title': 'Kryteria porównania',
   'searchForm.modeCompare': 'Porównaj skoczków',
   'searchForm.modePrice': 'Analiza cen',
   'searchForm.subPro': 'Wybierz skoczków lub zakres cenowy i sprawdź wyniki historyczne.',
@@ -1149,8 +1157,8 @@ export const pl = {
   // === DRAFT ===
   'draft.subtitle':
     'Twórz ligi drafta (3–8 skoczków w drużynie), zapraszaj innych graczy po nazwie i rywalizuj o sumę punktów klasyfikacji generalnej sezonu.',
-  'draft.proPill': '👑 PRO: Nielimitowane ligi',
-  'draft.freePill': '🆓 Podstawowe: {count}/1 liga',
+  'draft.proPill': '👑 Konto PRO: Nielimitowane ligi',
+  'draft.freePill': 'Konto podstawowe: {count}/1 liga',
   'draft.joinBtn': '🔑 Dołącz do ligi',
   'draft.closeJoinBtn': '✕ Zamknij dołączanie',
   'draft.createBtn': '+ Nowa liga drafta',
@@ -1280,7 +1288,7 @@ export const pl = {
   'admin.refreshAthletes': '🔄 Odśwież Bazę Skoczków',
   'admin.usersTitle': 'Zarządzanie Użytkownikami i Uprawnieniami',
   'admin.usersSub':
-    'Przeglądaj zarejestrowanych użytkowników i zarządzaj dostępem do FantaSKI PRO.',
+    'Przeglądaj zarejestrowanych użytkowników i zarządzaj dostępem do Konta PRO oraz ESM.',
   'admin.refreshList': '🔄 Odśwież listę',
   'admin.usersSearchPh': 'Szukaj użytkownika po nazwie lub adresie e-mail...',
   'admin.esmLeagueLabel': '🏆 ID Ligi ESM (bieżący sezon):',
@@ -1416,11 +1424,11 @@ export const pl = {
   'sessionDetail.thWcPts': 'Pkt PŚ',
   'sessionDetail.leader': '👑 Lider',
   'sessionDetail.pickAria': 'Wybierz {name}',
-  'search.freeLimitTitle': 'Limit konta podstawowego',
+  'search.freeLimitTitle': 'Limit Konta podstawowego',
   'search.freeLimitSearchMsg':
-    'Podstawowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników i 10 skoków. Przejdź na konto PRO,' +
+    'Konto podstawowe pozwala na jednoczesne porównanie maksymalnie 2 zawodników i 10 skoków. Przejdź na Konto PRO,' +
     ' aby analizować dowolną liczbę skoczków i pełną historię.',
-  'search.freeBadgeMax2': 'FREE: MAX 2',
+  'search.freeBadgeMax2': 'KONTO PODSTAWOWE: MAX 2',
   'search.fetchErrTitle': 'Błąd pobierania danych',
   'search.fetchErrBadge': 'BŁĄD',
   'searchForm.previewPriceRange': 'Przedział cenowy {min}–{max}',
@@ -1441,7 +1449,7 @@ export const pl = {
     'Dodaj co najmniej jednego skoczka do listy, aby pobrać i porównać statystyki.',
   'searchForm.errPickBadge': 'WYMAGANY SKOCZEK',
   'searchForm.errFreeMsg':
-    'Podstawowe konto pozwala na jednoczesne porównanie maksymalnie 2 zawodników. Przejdź na konto PRO, aby' +
+    'Konto podstawowe pozwala na jednoczesne porównanie maksymalnie 2 zawodników. Przejdź na Konto PRO, aby' +
     ' analizować' +
     ' dowolną liczbę skoczków.',
   'searchForm.saveBtnTitle': 'Zapisz bieżącą listę zawodników',
@@ -2095,8 +2103,8 @@ export const pl = {
   'admin.emptyRevSessions': 'Brak wyników oczekujących na weryfikację. 🎿',
   'admin.filterAll': 'Wszyscy ({count})',
   'admin.filterAdmin': 'Admin ({count})',
-  'admin.filterPro': 'PRO ({count})',
-  'admin.filterFree': 'Podstawowe ({count})',
+  'admin.filterPro': 'Konto PRO ({count})',
+  'admin.filterFree': 'Konto podstawowe ({count})',
   'admin.clearFilters': '✕ Wyczyść filtry',
   'admin.clearSearchTitle': 'Wyczyść pole wyszukiwania',
   'admin.esmLeaguePh': 'np. 6ae06420a36131d6eb48db15',
