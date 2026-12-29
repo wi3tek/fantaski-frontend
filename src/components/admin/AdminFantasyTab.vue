@@ -21,6 +21,50 @@ const pkBonusFullSquad = ref(4)
 const pkBonusCaptain = ref(4)
 const pkBonusWildcard = ref(2)
 
+interface ReplayTierSummary {
+  seed_date: string
+  competitions_replayed: number
+  athletes_count: number
+  history_points_written: number
+}
+
+interface ReplayPricesResponse {
+  status: string
+  season: string
+  tiers: Record<string, ReplayTierSummary>
+}
+
+const isReplayingPrices = ref(false)
+const replayError = ref('')
+const replayResult = ref<ReplayPricesResponse | null>(null)
+
+const runReplay2027Prices = async () => {
+  if (isReplayingPrices.value) return
+  isReplayingPrices.value = true
+  replayError.value = ''
+  replayResult.value = null
+  try {
+    const res = await fetch(`${API_BASE_URL}/fantasy-pk/admin/replay-prices`, {
+      method: 'POST',
+      headers: getAdminHeaders(),
+      body: JSON.stringify({
+        season: '2027',
+        tiers: ['COC', 'WC', 'FC'],
+      }),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      replayError.value = err?.detail || `HTTP ${res.status}`
+      return
+    }
+    replayResult.value = await res.json()
+  } catch (e: any) {
+    replayError.value = e?.message || t('admin.fantasyReplayError')
+  } finally {
+    isReplayingPrices.value = false
+  }
+}
+
 const loadFantasyPkSettings = async () => {
   isLoadingPkSettings.value = true
   pkSettingsError.value = ''
@@ -254,6 +298,59 @@ onMounted(() => {
         </div>
       </form>
     </div>
+
+    <div class="admin-card pk-replay-card">
+      <div class="admin-card-header">
+        <h3>🔄 {{ t('admin.fantasyReplayTitle') }}</h3>
+        <p class="subtitle">{{ t('admin.fantasyReplaySub') }}</p>
+      </div>
+
+      <div class="pk-replay-body">
+        <div class="pk-replay-note">
+          {{ t('admin.fantasyReplaySafetyNote') }}
+        </div>
+
+        <div class="pk-replay-actions">
+          <button
+            type="button"
+            class="btn-primary"
+            :disabled="isReplayingPrices"
+            @click="runReplay2027Prices"
+          >
+            {{ isReplayingPrices ? t('admin.fantasyReplayRunning') : t('admin.fantasyReplayBtn') }}
+          </button>
+        </div>
+
+        <div v-if="replayError" class="pk-admin-alert err">
+          ⚠️ {{ replayError }}
+        </div>
+
+        <div v-if="replayResult" class="pk-admin-alert ok pk-replay-summary">
+          <div class="pk-replay-summary-head">
+            ✓ {{ t('admin.fantasyReplaySuccess', { season: replayResult.season }) }}
+          </div>
+          <div class="pk-replay-tiers-grid">
+            <div
+              v-for="(tierInfo, tierKey) in replayResult.tiers"
+              :key="tierKey"
+              class="pk-replay-tier-box"
+            >
+              <strong>{{ tierKey }}</strong>
+              <span class="tabular-nums">
+                {{
+                  t('admin.fantasyReplayTierLine', {
+                    seedDate: tierInfo.seed_date,
+                    comps: tierInfo.competitions_replayed,
+                    athletes: tierInfo.athletes_count,
+                    points: tierInfo.history_points_written,
+                  })
+                }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -432,11 +529,68 @@ onMounted(() => {
   justify-content: flex-end;
 }
 
+.pk-replay-card {
+  margin-top: 16px;
+}
+
+.pk-replay-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pk-replay-note {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-info-border);
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.pk-replay-actions {
+  display: flex;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pk-replay-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-replay-summary-head {
+  font-weight: 700;
+}
+
+.pk-replay-tiers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pk-replay-tier-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: 0.78rem;
+}
+
 @media (max-width: 768px) {
   .pk-policy-grid,
   .pk-deadline-grid,
   .pk-country-limit-grid,
-  .pk-bonus-inputs {
+  .pk-bonus-inputs,
+  .pk-replay-tiers-grid {
     grid-template-columns: 1fr;
   }
 

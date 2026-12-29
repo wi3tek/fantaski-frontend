@@ -278,6 +278,44 @@ const selectedAthlete = computed<PkMarketAthlete | null>(() => {
     : props.bench[selectedSlot.value.index] ?? null
 })
 
+const selectedFormRows = computed(() => {
+  const ath = selectedAthlete.value
+  if (!ath) return []
+  const rows = [
+    {
+      key: 'COC',
+      label: t('fantasyPk.formTierCoc'),
+      items: buildFormStripItems(ath.recent_form, ath.recent_ranks, 5),
+    },
+    {
+      key: 'WC',
+      label: t('fantasyPk.formTierWc'),
+      items: buildFormStripItems(ath.recent_form_wc, ath.recent_ranks_wc, 5),
+    },
+    {
+      key: 'FC',
+      label: t('fantasyPk.formTierFc'),
+      items: buildFormStripItems(ath.recent_form_fc, ath.recent_ranks_fc, 5),
+    },
+  ]
+  return rows.filter((r) => r.items.length > 0)
+})
+
+const selectedRecentPriceHistory = computed(() => {
+  const list = selectedAthlete.value?.recent_price_history
+  if (!Array.isArray(list) || list.length === 0) return []
+  return [...list].reverse()
+})
+
+const formatShortHistDate = (iso?: string | null): string => {
+  if (!iso) return '—'
+  const text = String(iso).trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(text)) {
+    return `${text.slice(8, 10)}.${text.slice(5, 7)}.${text.slice(2, 4)}`
+  }
+  return text.slice(0, 10)
+}
+
 const closeModal = () => {
   selectedSlot.value = null
 }
@@ -739,12 +777,51 @@ const benchValue = computed(() =>
           </button>
         </div>
 
-        <div v-if="selectedAthlete.recent_form?.length || selectedAthlete.recent_ranks?.length" class="pms-form-row">
-          <span class="pms-form-label">{{ t('fantasyPk.cocFormLabel') }}</span>
-          <FormStrip
-            :items="buildFormStripItems(selectedAthlete.recent_form, selectedAthlete.recent_ranks, 5)"
-            :max="5"
-          />
+        <div class="pms-section">
+          <span class="pms-section-title">{{ t('fantasyPk.modalFormTitle') }}</span>
+          <div v-if="selectedFormRows.length > 0" class="pms-form-tiers">
+            <div v-for="row in selectedFormRows" :key="row.key" class="pms-form-row">
+              <span class="pms-form-label">{{ row.label }}</span>
+              <FormStrip :items="row.items" :max="5" />
+            </div>
+          </div>
+          <span v-else class="pms-empty-note">—</span>
+        </div>
+
+        <div class="pms-section">
+          <span class="pms-section-title">{{ t('fantasyPk.modalPriceHistoryTitle') }}</span>
+          <div v-if="selectedRecentPriceHistory.length > 0" class="pms-price-hist-list">
+            <div
+              v-for="(entry, hIdx) in selectedRecentPriceHistory"
+              :key="`${entry.date || ''}-${hIdx}`"
+              class="pms-ph-row tabular-nums"
+            >
+              <span class="pms-ph-left">
+                <span class="pms-ph-date">{{ formatShortHistDate(entry.date) }}</span>
+                <span class="pms-ph-sep">·</span>
+                <span class="pms-ph-place">
+                  {{ entry.event_place || (entry.source === 'seed' ? t('athleteDetail.pkPriceHistory.seedLabel') : 'PK') }}
+                </span>
+                <template v-if="entry.actual_pts != null">
+                  <span class="pms-ph-sep">·</span>
+                  <span class="pms-ph-pts">{{ entry.actual_pts }} {{ t('common.pts') }}</span>
+                </template>
+              </span>
+              <span class="pms-ph-right">
+                <strong>{{ fmtPkPrice(entry.price) }}</strong>
+                <span
+                  class="pms-ph-delta"
+                  :class="{
+                    'txt-up': entry.delta > 0,
+                    'txt-down': entry.delta < 0,
+                  }"
+                >
+                  ({{ fmtPkDelta(entry.delta) }})
+                </span>
+              </span>
+            </div>
+          </div>
+          <span v-else class="pms-empty-note">—</span>
         </div>
 
         <div v-if="startListFound" class="pms-sl-status" :class="selectedAthlete.on_start_list ? 'sl-ok' : 'sl-miss'">
@@ -789,12 +866,12 @@ const benchValue = computed(() =>
 
         <div class="pms-footer">
           <RouterLink
-            :to="`/athletes/${selectedAthlete.fis_code}`"
+            :to="{ path: `/athletes/${selectedAthlete.fis_code}`, query: { tab: 'prices' } }"
             class="pms-profile-link"
             @click="closeModal"
           >
             <AppIcon name="external-link" :size="14" />
-            <span>{{ t('fantasyPk.openProfileBtn') }}</span>
+            <span>{{ t('fantasyPk.openPriceChartProfileBtn') }}</span>
           </RouterLink>
           <button type="button" class="pms-cancel-btn" @click="closeModal">
             {{ t('common.close') }}
@@ -1348,7 +1425,9 @@ const benchValue = computed(() =>
 
 .pk-modal-sheet {
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
+  max-height: 88vh;
+  overflow-y: auto;
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border);
@@ -1415,11 +1494,11 @@ const benchValue = computed(() =>
 }
 
 .txt-up {
-  color: #16a34a;
+  color: var(--color-success-text);
 }
 
 .txt-down {
-  color: #dc2626;
+  color: var(--color-danger-text);
 }
 
 .pms-close {
@@ -1435,20 +1514,98 @@ const benchValue = computed(() =>
   cursor: pointer;
 }
 
+.pms-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pms-section-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pms-empty-note {
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.pms-form-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .pms-form-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  padding: 6px 10px;
+  border-radius: 9px;
   background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
 }
 
 .pms-form-label {
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: 0.74rem;
+  font-weight: 800;
   color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.pms-price-hist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pms-ph-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  font-size: 0.76rem;
+  color: var(--color-text);
+}
+
+.pms-ph-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.pms-ph-date,
+.pms-ph-sep,
+.pms-ph-pts {
+  color: var(--color-text-muted);
+}
+
+.pms-ph-place {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.pms-ph-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pms-ph-delta {
+  font-weight: 700;
+  color: var(--color-text-muted);
 }
 
 .pms-sl-status {

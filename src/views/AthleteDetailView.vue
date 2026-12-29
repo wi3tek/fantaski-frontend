@@ -66,7 +66,7 @@ const photoFailed = ref(false)
 const resolveTabFromQuery = (raw: unknown): TabId => {
   const val = typeof raw === 'string' ? raw : ''
   if (val === 'results') return 'results'
-  if (val === 'prices' && auth.isPro.value) return 'prices'
+  if (val === 'prices' && auth.isAuthenticated.value) return 'prices'
   return 'overview'
 }
 
@@ -80,7 +80,7 @@ watch(
 )
 
 watch(
-  () => auth.isPro.value,
+  () => auth.isAuthenticated.value,
   (allowed) => {
     if (!allowed && activeTab.value === 'prices') {
       activeTab.value = 'overview'
@@ -89,7 +89,7 @@ watch(
 )
 
 const setTab = (tab: TabId) => {
-  if (tab === 'prices' && !auth.isPro.value) return
+  if (tab === 'prices' && !auth.isAuthenticated.value) return
   activeTab.value = tab
   router.replace({
     query: {
@@ -292,7 +292,7 @@ const tabs = computed(() => {
     { id: 'overview', label: t('athleteDetail.tabs.overview') },
     { id: 'results', label: t('athleteDetail.tabs.results') },
   ]
-  if (auth.isPro.value) {
+  if (auth.isAuthenticated.value) {
     items.push({ id: 'prices', label: t('athleteDetail.tabs.prices') })
   }
   return items
@@ -573,9 +573,12 @@ const formatPoints = (val: number | string | null | undefined): string => {
           </div>
 
           <!-- Tab: Price History -->
-          <div v-else-if="activeTab === 'prices' && auth.isPro.value">
-            <AthletePriceHistoryChart :fis-code="athlete.fis_code" />
-            <AthletePkPriceHistoryChart :fis-code="athlete.fis_code" />
+          <div v-else-if="activeTab === 'prices' && auth.isAuthenticated.value">
+            <AthletePriceHistoryChart v-if="auth.isPro.value" :fis-code="athlete.fis_code" />
+            <AthletePkPriceHistoryChart
+              :fis-code="athlete.fis_code"
+              :show-empty-note="!auth.isPro.value"
+            />
           </div>
         </div>
       </section>

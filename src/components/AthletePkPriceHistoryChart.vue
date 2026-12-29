@@ -3,6 +3,8 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { API_BASE_URL } from '@/api/client'
 import { useI18n } from '@/i18n'
 
+type EngineTier = 'WC' | 'COC' | 'FC'
+
 interface PkPricePoint {
   date: string
   event_date: string | null
@@ -27,41 +29,72 @@ interface PkPriceSummary {
   seasons: string[]
 }
 
-interface PkPriceHistoryResponse {
-  fis_code: number
-  has_pk_history: boolean
-  season: string | null
+interface EngineTierSeries {
   seasons: string[]
   summary: PkPriceSummary | null
   points: PkPricePoint[]
 }
 
-const props = defineProps<{
-  fisCode: number | string
-}>()
+interface EnginePriceHistoryResponse {
+  fis_code: number
+  has_history: boolean
+  available_tiers: EngineTier[]
+  season: string | null
+  seasons: string[]
+  series: Partial<Record<EngineTier, EngineTierSeries>>
+}
+
+const TIER_PRIORITY: EngineTier[] = ['WC', 'COC', 'FC']
+
+const props = withDefaults(
+  defineProps<{
+    fisCode: number | string
+    showEmptyNote?: boolean
+  }>(),
+  {
+    showEmptyNote: false,
+  },
+)
 
 const { t, formatLocaleDate } = useI18n()
 
 const loading = ref(false)
-const data = ref<PkPriceHistoryResponse | null>(null)
+const data = ref<EnginePriceHistoryResponse | null>(null)
+const selectedTier = ref<EngineTier>('WC')
 const selectedSeason = ref<string>('')
 const activeIndex = ref<number | null>(null)
 const tableOpen = ref(false)
 
-const fetchHistory = async (seasonParam = '') => {
+const availableTiers = computed<EngineTier[]>(() => {
+  const raw = data.value?.available_tiers ?? []
+  return TIER_PRIORITY.filter(
+    (tier) => raw.includes(tier) && (data.value?.series?.[tier]?.points?.length || 0) > 0,
+  )
+})
+
+const fetchHistory = async () => {
   loading.value = true
   activeIndex.value = null
   try {
     const token = localStorage.getItem('token')
-    const qs = seasonParam ? `?season=${encodeURIComponent(seasonParam)}` : ''
-    const res = await fetch(`${API_BASE_URL}/athletes/${props.fisCode}/pk-price-history${qs}`, {
+    const res = await fetch(`${API_BASE_URL}/athletes/${props.fisCode}/engine-price-history`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
     if (!res.ok) {
       data.value = null
       return
     }
-    data.value = await res.json()
+    const payload: EnginePriceHistoryResponse = await res.json()
+    data.value = payload
+    const firstTier = TIER_PRIORITY.find(
+      (tier) =>
+        (payload.available_tiers || []).includes(tier) &&
+        (payload.series?.[tier]?.points?.length || 0) > 0,
+    )
+    if (firstTier) {
+      selectedTier.value = firstTier
+    }
+    selectedSeason.value = ''
   } catch {
     data.value = null
   } finally {
@@ -73,23 +106,70 @@ watch(
   () => props.fisCode,
   () => {
     selectedSeason.value = ''
-    fetchHistory('')
+    fetchHistory()
   },
 )
 
 onMounted(() => {
-  fetchHistory('')
+  fetchHistory()
 })
 
-const onSeasonChange = () => {
-  fetchHistory(selectedSeason.value)
+const selectTier = (tier: EngineTier) => {
+  if (selectedTier.value === tier) return
+  selectedTier.value = tier
+  activeIndex.value = null
+  const tierSeasons = data.value?.series?.[tier]?.seasons ?? []
+  if (selectedSeason.value && !tierSeasons.includes(selectedSeason.value)) {
+    selectedSeason.value = ''
+  }
 }
 
-const hasPkHistory = computed(() => Boolean(data.value?.has_pk_history && (data.value?.points?.length || 0) > 0))
-const points = computed<PkPricePoint[]>(() => data.value?.points ?? [])
-const summary = computed<PkPriceSummary | null>(() => data.value?.summary ?? null)
-const availableSeasons = computed<string[]>(() => data.value?.seasons ?? summary.value?.seasons ?? [])
+const activeSeries = computed<EngineTierSeries | null>(() => {
+  if (!data.value) return null
+  return data.value.series?.[selectedTier.value] ?? null
+})
+
+const hasHistory = computed(
+  () => Boolean(data.value?.has_history && availableTiers.value.length > 0),
+)
+
+const availableSeasons = computed<string[]>(() => activeSeries.value?.seasons ?? [])
+
+const points = computed<PkPricePoint[]>(() => {
+  const all = activeSeries.value?.points ?? []
+  if (!selectedSeason.value) return all
+  return all.filter((p) => p.season === selectedSeason.value)
+})
+
+const summary = computed<PkPriceSummary | null>(() => {
+  const list = points.value
+  if (!list.length) return null
+  if (!selectedSeason.value && activeSeries.value?.summary) {
+    return activeSeries.value.summary
+  }
+  const vals = list.map((p) => p.price)
+  const startPrice = vals[0]!
+  const currPrice = vals[vals.length - 1]!
+  return {
+    start_price: startPrice,
+    current_price: currPrice,
+    min_price: Math.min(...vals),
+    max_price: Math.max(...vals),
+    total_delta: Math.round((currPrice - startPrice) * 100) / 100,
+    changes_count: list.filter((p) => p.delta != null && p.delta !== 0).length,
+    seasons: availableSeasons.value,
+  }
+})
+
 const reversedPoints = computed<PkPricePoint[]>(() => [...points.value].reverse())
+
+const tierLabel = (tier: EngineTier): string => {
+  if (tier === 'WC') return t('athleteDetail.enginePriceHistory.tierWc')
+  if (tier === 'FC') return t('athleteDetail.enginePriceHistory.tierFc')
+  return t('athleteDetail.enginePriceHistory.tierCoc')
+}
+
+const activeTierShort = computed(() => (selectedTier.value === 'COC' ? 'PK' : selectedTier.value))
 
 const formatPrice = (val: number | null | undefined): string => {
   if (val == null || Number.isNaN(Number(val))) return '—'
@@ -130,6 +210,14 @@ const formatSeasonLabel = (s: string): string => {
     return `${yr - 1}/${String(yr).slice(-2)}`
   }
   return s
+}
+
+const pointEventTitle = (p: PkPricePoint): string => {
+  if (p.event_place) return p.event_place
+  if (p.source === 'seed') {
+    return t('athleteDetail.enginePriceHistory.seedLabel', { tier: activeTierShort.value })
+  }
+  return activeTierShort.value
 }
 
 // Geometria SVG
@@ -197,27 +285,56 @@ const activePoint = computed(() => {
 </script>
 
 <template>
-  <section v-if="!loading && hasPkHistory" class="pk-ph-card">
+  <div v-if="loading && showEmptyNote" class="pk-ph-loading">
+    {{ t('athleteDetail.priceHistory.loading') }}
+  </div>
+
+  <p v-else-if="!loading && !hasHistory && showEmptyNote" class="pk-ph-empty-note">
+    {{ t('athleteDetail.enginePriceHistory.emptyNote') }}
+  </p>
+
+  <section
+    v-else-if="!loading && hasHistory"
+    class="pk-ph-card"
+    :class="`tier-${selectedTier.toLowerCase()}`"
+  >
     <div class="pk-ph-head">
       <div>
         <div class="pk-ph-title-row">
-          <span class="pk-badge">PK (COC)</span>
-          <h3>{{ t('athleteDetail.pkPriceHistory.title') }}</h3>
+          <span class="pk-badge">{{ tierLabel(selectedTier) }}</span>
+          <h3>{{ t('athleteDetail.enginePriceHistory.title') }}</h3>
         </div>
-        <p class="pk-ph-sub">{{ t('athleteDetail.pkPriceHistory.subtitle') }}</p>
+        <p class="pk-ph-sub">{{ t('athleteDetail.enginePriceHistory.subtitle') }}</p>
       </div>
 
-      <select
-        v-if="availableSeasons.length > 1"
-        v-model="selectedSeason"
-        class="pk-ph-select"
-        @change="onSeasonChange"
-      >
-        <option value="">{{ t('athleteDetail.priceHistory.allSeasons') }}</option>
-        <option v-for="s in availableSeasons" :key="s" :value="s">
-          {{ formatSeasonLabel(s) }}
-        </option>
-      </select>
+      <div class="pk-ph-controls">
+        <div v-if="availableTiers.length > 0" class="pk-tier-pills" role="tablist">
+          <button
+            v-for="tier in availableTiers"
+            :key="tier"
+            type="button"
+            role="tab"
+            class="pk-tier-pill"
+            :class="[`is-${tier.toLowerCase()}`, { active: selectedTier === tier }]"
+            :aria-selected="selectedTier === tier"
+            @click="selectTier(tier)"
+          >
+            {{ tierLabel(tier) }}
+          </button>
+        </div>
+
+        <select
+          v-if="availableSeasons.length > 1"
+          v-model="selectedSeason"
+          class="pk-ph-select"
+          :aria-label="t('athleteDetail.priceHistory.seasonFilter')"
+        >
+          <option value="">{{ t('athleteDetail.priceHistory.allSeasons') }}</option>
+          <option v-for="s in availableSeasons" :key="s" :value="s">
+            {{ formatSeasonLabel(s) }}
+          </option>
+        </select>
+      </div>
     </div>
 
     <div v-if="summary" class="pk-ph-kpi-row">
@@ -244,7 +361,12 @@ const activePoint = computed(() => {
     </div>
 
     <div class="pk-ph-chart-wrap" @mouseleave="activeIndex = null">
-      <svg :viewBox="`0 0 ${SVG_W} ${SVG_H}`" class="pk-ph-svg" role="img">
+      <svg
+        :viewBox="`0 0 ${SVG_W} ${SVG_H}`"
+        class="pk-ph-svg"
+        role="img"
+        :aria-label="t('athleteDetail.enginePriceHistory.title')"
+      >
         <g v-for="(tick, idx) in yTicks" :key="idx">
           <line
             :x1="PAD_LEFT"
@@ -261,11 +383,20 @@ const activePoint = computed(() => {
         <path v-if="areaPath" :d="areaPath" class="pk-area" />
         <polyline v-if="chartPoints.length >= 2" :points="polylinePoints" class="pk-line" />
 
+        <line
+          v-if="activePoint"
+          :x1="activePoint.x"
+          :y1="PAD_TOP"
+          :x2="activePoint.x"
+          :y2="PAD_TOP + PLOT_H"
+          class="pk-guide-line"
+        />
+
         <g
           v-for="(cp, idx) in chartPoints"
           :key="idx"
           @mouseenter="activeIndex = idx"
-          @click="activeIndex = idx"
+          @click="activeIndex = activeIndex === idx ? null : idx"
         >
           <circle :cx="cp.x" :cy="cp.y" r="10" fill="transparent" class="pk-hit" />
           <circle
@@ -288,10 +419,10 @@ const activePoint = computed(() => {
       </svg>
 
       <div v-if="activePoint" class="pk-ph-tooltip">
-        <strong>{{ activePoint.point.event_place || (activePoint.point.source === 'seed' ? t('athleteDetail.pkPriceHistory.seedLabel') : 'PK') }}</strong>
+        <strong>{{ pointEventTitle(activePoint.point) }}</strong>
         <span class="tabular-nums">{{ fullDate(activePoint.point) }}</span>
         <span class="tabular-nums">
-          {{ formatPrice(activePoint.point.price) }} mln
+          {{ formatPrice(activePoint.point.price) }} {{ t('fantasyPk.mlnUnit') }}
           (<span :class="deltaClass(activePoint.point.delta)">{{ formatDelta(activePoint.point.delta) }}</span>)
         </span>
         <span v-if="activePoint.point.actual_pts != null" class="tabular-nums">
@@ -314,15 +445,13 @@ const activePoint = computed(() => {
             <th>{{ t('athleteDetail.priceHistory.colEvent') }}</th>
             <th class="num">{{ t('athleteDetail.priceHistory.colPrice') }}</th>
             <th class="num">{{ t('athleteDetail.priceHistory.colDelta') }}</th>
-            <th class="num">{{ t('athleteDetail.pkPriceHistory.colPts') }}</th>
+            <th class="num">{{ t('athleteDetail.enginePriceHistory.colPts', { tier: activeTierShort }) }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="(p, idx) in reversedPoints" :key="idx">
             <td class="tabular-nums">{{ fullDate(p) }}</td>
-            <td>
-              {{ p.event_place || (p.source === 'seed' ? t('athleteDetail.pkPriceHistory.seedLabel') : 'PK') }}
-            </td>
+            <td>{{ pointEventTitle(p) }}</td>
             <td class="num tabular-nums"><strong>{{ formatPrice(p.price) }}</strong></td>
             <td class="num tabular-nums" :class="deltaClass(p.delta)">{{ formatDelta(p.delta) }}</td>
             <td class="num tabular-nums">{{ p.actual_pts != null ? p.actual_pts : '—' }}</td>
@@ -334,7 +463,21 @@ const activePoint = computed(() => {
 </template>
 
 <style scoped>
+.pk-ph-loading,
+.pk-ph-empty-note {
+  margin: 0;
+  padding: 18px 0;
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+}
+
 .pk-ph-card {
+  --tier-accent: #10b981;
+  --tier-area: rgba(16, 185, 129, 0.14);
+  --tier-soft: rgba(16, 185, 129, 0.14);
+  --tier-border: rgba(16, 185, 129, 0.35);
+  --tier-badge-text: #047857;
+
   margin-top: 18px;
   padding: 18px;
   border-radius: 14px;
@@ -343,6 +486,38 @@ const activePoint = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.pk-ph-card.tier-wc {
+  --tier-accent: #0284c7;
+  --tier-area: rgba(2, 132, 199, 0.14);
+  --tier-soft: var(--color-info-soft);
+  --tier-border: var(--color-info-border);
+  --tier-badge-text: var(--color-info-text);
+}
+
+.pk-ph-card.tier-fc {
+  --tier-accent: #7c3aed;
+  --tier-area: rgba(124, 58, 237, 0.14);
+  --tier-soft: rgba(124, 58, 237, 0.12);
+  --tier-border: rgba(124, 58, 237, 0.34);
+  --tier-badge-text: #6d28d9;
+}
+
+:global(:root[data-theme="dark"]) .pk-ph-card {
+  --tier-badge-text: #34d399;
+}
+
+:global(:root[data-theme="dark"]) .pk-ph-card.tier-wc {
+  --tier-accent: #38bdf8;
+  --tier-area: rgba(56, 189, 248, 0.16);
+  --tier-badge-text: var(--color-info-text);
+}
+
+:global(:root[data-theme="dark"]) .pk-ph-card.tier-fc {
+  --tier-accent: #a78bfa;
+  --tier-area: rgba(167, 139, 250, 0.16);
+  --tier-badge-text: #c4b5fd;
 }
 
 .pk-ph-head {
@@ -372,22 +547,55 @@ const activePoint = computed(() => {
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.14);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  color: #047857;
+  background: var(--tier-soft);
+  border: 1px solid var(--tier-border);
+  color: var(--tier-badge-text);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.04em;
-}
-
-:global(:root[data-theme="dark"]) .pk-badge {
-  color: #34d399;
 }
 
 .pk-ph-sub {
   margin: 4px 0 0;
   font-size: 0.8rem;
   color: var(--color-text-muted);
+}
+
+.pk-ph-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pk-tier-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.pk-tier-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.pk-tier-pill:hover {
+  border-color: var(--tier-accent);
+  color: var(--color-text);
+}
+
+.pk-tier-pill.active {
+  background: var(--tier-soft);
+  border-color: var(--tier-accent);
+  color: var(--tier-badge-text);
 }
 
 .pk-ph-select {
@@ -431,11 +639,11 @@ const activePoint = computed(() => {
 }
 
 .delta-up {
-  color: #16a34a;
+  color: var(--color-success-text);
 }
 
 .delta-down {
-  color: #dc2626;
+  color: var(--color-danger-text);
 }
 
 .delta-neutral {
@@ -460,6 +668,12 @@ const activePoint = computed(() => {
   stroke-dasharray: 3 4;
 }
 
+.pk-guide-line {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
 .pk-axis-text {
   fill: var(--color-text-muted);
   font-size: 11px;
@@ -467,12 +681,12 @@ const activePoint = computed(() => {
 }
 
 .pk-area {
-  fill: rgba(16, 185, 129, 0.14);
+  fill: var(--tier-area);
 }
 
 .pk-line {
   fill: none;
-  stroke: #10b981;
+  stroke: var(--tier-accent);
   stroke-width: 2.4;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -483,14 +697,13 @@ const activePoint = computed(() => {
 }
 
 .pk-dot {
-  fill: #10b981;
+  fill: var(--tier-accent);
   stroke: var(--color-surface);
   stroke-width: 1.8;
   transition: r 0.12s ease;
 }
 
 .pk-dot.active {
-  fill: #059669;
   stroke-width: 2.2;
 }
 
@@ -498,7 +711,7 @@ const activePoint = computed(() => {
   margin-top: 6px;
   padding: 8px 12px;
   border-radius: 9px;
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  border: 1px solid var(--tier-border);
   background: var(--color-surface-subtle);
   display: flex;
   flex-wrap: wrap;
@@ -537,6 +750,10 @@ const activePoint = computed(() => {
 }
 
 @media (max-width: 640px) {
+  .pk-ph-card {
+    padding: 14px 12px;
+  }
+
   .pk-ph-kpi-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

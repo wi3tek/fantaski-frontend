@@ -45,6 +45,15 @@ export interface PkGameweek {
   my_points?: number
 }
 
+export interface PkRecentPriceHistoryEntry {
+  event_place?: string | null
+  date?: string | null
+  price: number
+  delta: number
+  actual_pts?: number | null
+  source: string
+}
+
 export interface PkMarketAthlete {
   fis_code: number
   full_name: string
@@ -60,6 +69,11 @@ export interface PkMarketAthlete {
   coc_pts_prev2?: number
   recent_ranks?: (number | string | null)[]
   recent_form?: RecentFormEntry[]
+  recent_ranks_wc?: (number | string | null)[]
+  recent_form_wc?: RecentFormEntry[]
+  recent_ranks_fc?: (number | string | null)[]
+  recent_form_fc?: RecentFormEntry[]
+  recent_price_history?: PkRecentPriceHistoryEntry[]
   on_start_list?: boolean
 }
 

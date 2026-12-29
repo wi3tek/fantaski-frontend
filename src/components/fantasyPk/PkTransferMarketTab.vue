@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useI18n } from '@/i18n'
 import CountryFlag from '@/components/CountryFlag.vue'
 import FormStrip from '@/components/FormStrip.vue'
@@ -49,11 +50,15 @@ const focusSearch = () => {
 }
 defineExpose({ focusSearch })
 
+type MarketMetric = 'coc_curr' | 'coc_prev' | 'coc_avg'
+type SortField = 'name' | 'metric' | 'price' | 'delta'
+type SortDir = 'asc' | 'desc'
+
 const searchQuery = ref('')
 const selectedCountry = ref('ALL')
-const sortBy = ref<
-  'price_desc' | 'price_asc' | 'delta_desc' | 'avg_desc' | 'coc_pts_curr_desc' | 'coc_pts_prev_desc'
->('price_desc')
+const selectedMetric = ref<MarketMetric>('coc_curr')
+const sortField = ref<SortField>('price')
+const sortDir = ref<SortDir>('desc')
 const onlyStartList = ref<boolean>(false)
 const detailAthlete = ref<PkMarketAthlete | null>(null)
 
@@ -174,6 +179,85 @@ const handleRemoveFromModal = (fisCode: number) => {
   closeAthleteDetail()
 }
 
+const activeMetricLabel = computed(() => {
+  if (selectedMetric.value === 'coc_prev') {
+    return t('fantasyPk.colCocPrev', { season: prevSeasonLabel.value })
+  }
+  if (selectedMetric.value === 'coc_avg') {
+    return t('fantasyPk.colAvgCoc')
+  }
+  return t('fantasyPk.colCocCurr', { season: currSeasonLabel.value })
+})
+
+const getMetricSortVal = (ath: PkMarketAthlete): number => {
+  if (selectedMetric.value === 'coc_prev') return Number(ath.coc_pts_prev || 0)
+  if (selectedMetric.value === 'coc_avg') return Number(ath.last_coc_points_avg || 0)
+  return Number(ath.coc_pts_current || 0)
+}
+
+const formatMetricVal = (ath: PkMarketAthlete): string => {
+  if (selectedMetric.value === 'coc_prev') return String(ath.coc_pts_prev ?? 0)
+  if (selectedMetric.value === 'coc_avg') return Number(ath.last_coc_points_avg || 0).toFixed(1)
+  return String(ath.coc_pts_current ?? 0)
+}
+
+const toggleSort = (field: SortField) => {
+  if (sortField.value === field) {
+    sortDir.value = sortDir.value === 'desc' ? 'asc' : 'desc'
+    return
+  }
+  sortField.value = field
+  sortDir.value = field === 'name' ? 'asc' : 'desc'
+}
+
+const sortArrow = (field: SortField): string => {
+  if (sortField.value !== field) return ''
+  return sortDir.value === 'asc' ? '▲' : '▼'
+}
+
+const ariaSortValue = (field: SortField): 'ascending' | 'descending' | 'none' => {
+  if (sortField.value !== field) return 'none'
+  return sortDir.value === 'asc' ? 'ascending' : 'descending'
+}
+
+const detailFormRows = computed(() => {
+  const ath = detailAthlete.value
+  if (!ath) return []
+  const rows = [
+    {
+      key: 'COC',
+      label: t('fantasyPk.formTierCoc'),
+      items: buildFormStripItems(ath.recent_form, ath.recent_ranks, 5),
+    },
+    {
+      key: 'WC',
+      label: t('fantasyPk.formTierWc'),
+      items: buildFormStripItems(ath.recent_form_wc, ath.recent_ranks_wc, 5),
+    },
+    {
+      key: 'FC',
+      label: t('fantasyPk.formTierFc'),
+      items: buildFormStripItems(ath.recent_form_fc, ath.recent_ranks_fc, 5),
+    },
+  ]
+  return rows.filter((r) => r.items.length > 0)
+})
+
+const detailRecentPriceHistory = computed(() => {
+  const list = detailAthlete.value?.recent_price_history
+  if (!Array.isArray(list) || list.length === 0) return []
+  return [...list].reverse()
+})
+
+const formatShortHistDate = (iso?: string | null): string => {
+  if (!iso) return '—'
+  const text = String(iso).trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(text)) {
+    return `${text.slice(8, 10)}.${text.slice(5, 7)}.${text.slice(2, 4)}`
+  }
+  return text.slice(0, 10)
+}
+
 const filteredAthletes = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   const list = props.athletes.filter((a) => {
@@ -188,17 +272,26 @@ const filteredAthletes = computed(() => {
     return true
   })
 
+  const mult = sortDir.value === 'asc' ? 1 : -1
   return list.sort((a, b) => {
-    if (sortBy.value === 'price_asc') return a.price - b.price || a.full_name.localeCompare(b.full_name)
-    if (sortBy.value === 'delta_desc') return (b.price_delta || 0) - (a.price_delta || 0) || b.price - a.price
-    if (sortBy.value === 'avg_desc') return (b.last_coc_points_avg || 0) - (a.last_coc_points_avg || 0) || b.price - a.price
-    if (sortBy.value === 'coc_pts_curr_desc') {
-      return (b.coc_pts_current || 0) - (a.coc_pts_current || 0) || b.price - a.price || a.full_name.localeCompare(b.full_name)
+    if (sortField.value === 'name') {
+      const cmp = a.full_name.localeCompare(b.full_name)
+      if (cmp !== 0) return cmp * mult
+      return b.price - a.price
     }
-    if (sortBy.value === 'coc_pts_prev_desc') {
-      return (b.coc_pts_prev || 0) - (a.coc_pts_prev || 0) || b.price - a.price || a.full_name.localeCompare(b.full_name)
+    if (sortField.value === 'metric') {
+      const diff = getMetricSortVal(a) - getMetricSortVal(b)
+      if (diff !== 0) return diff * mult
+      return b.price - a.price || a.full_name.localeCompare(b.full_name)
     }
-    return b.price - a.price || a.full_name.localeCompare(b.full_name)
+    if (sortField.value === 'delta') {
+      const diff = (a.price_delta || 0) - (b.price_delta || 0)
+      if (diff !== 0) return diff * mult
+      return b.price - a.price || a.full_name.localeCompare(b.full_name)
+    }
+    const diff = a.price - b.price
+    if (diff !== 0) return diff * mult
+    return a.full_name.localeCompare(b.full_name)
   })
 })
 </script>
@@ -282,14 +375,47 @@ const filteredAthletes = computed(() => {
         <option v-for="c in availableCountries" :key="c" :value="c">{{ c }}</option>
       </select>
 
-      <select v-model="sortBy" class="mf-select" :aria-label="t('fantasyPk.sortLabel')">
-        <option value="price_desc">{{ t('fantasyPk.sortPriceDesc') }}</option>
-        <option value="price_asc">{{ t('fantasyPk.sortPriceAsc') }}</option>
-        <option value="coc_pts_curr_desc">{{ t('fantasyPk.sortCocCurrDesc', { season: currSeasonLabel }) }}</option>
-        <option value="coc_pts_prev_desc">{{ t('fantasyPk.sortCocPrevDesc', { season: prevSeasonLabel }) }}</option>
-        <option value="delta_desc">{{ t('fantasyPk.sortDeltaDesc') }}</option>
-        <option value="avg_desc">{{ t('fantasyPk.sortAvgDesc') }}</option>
+      <select v-model="selectedMetric" class="mf-select" :aria-label="t('fantasyPk.metricLabel')">
+        <option value="coc_curr">{{ t('fantasyPk.metricCocCurr', { season: currSeasonLabel }) }}</option>
+        <option value="coc_prev">{{ t('fantasyPk.metricCocPrev', { season: prevSeasonLabel }) }}</option>
+        <option value="coc_avg">{{ t('fantasyPk.metricCocAvg') }}</option>
       </select>
+    </div>
+
+    <!-- Mobile sort bar (desktop uses clickable table headers) -->
+    <div class="mobile-sort-bar" role="group" :aria-label="t('fantasyPk.sortLabel')">
+      <button
+        type="button"
+        class="ms-pill"
+        :class="{ active: sortField === 'name' }"
+        @click="toggleSort('name')"
+      >
+        {{ t('fantasyPk.colAthlete') }} <span v-if="sortArrow('name')">{{ sortArrow('name') }}</span>
+      </button>
+      <button
+        type="button"
+        class="ms-pill"
+        :class="{ active: sortField === 'metric' }"
+        @click="toggleSort('metric')"
+      >
+        {{ activeMetricLabel }} <span v-if="sortArrow('metric')">{{ sortArrow('metric') }}</span>
+      </button>
+      <button
+        type="button"
+        class="ms-pill"
+        :class="{ active: sortField === 'price' }"
+        @click="toggleSort('price')"
+      >
+        {{ t('fantasyPk.colPrice') }} <span v-if="sortArrow('price')">{{ sortArrow('price') }}</span>
+      </button>
+      <button
+        type="button"
+        class="ms-pill"
+        :class="{ active: sortField === 'delta' }"
+        @click="toggleSort('delta')"
+      >
+        {{ t('fantasyPk.colDelta') }} <span v-if="sortArrow('delta')">{{ sortArrow('delta') }}</span>
+      </button>
     </div>
 
     <!-- Official PDF start list toggle -->
@@ -316,10 +442,50 @@ const filteredAthletes = computed(() => {
       <table class="market-table sj-table">
         <thead>
           <tr>
-            <th>{{ t('fantasyPk.colAthlete') }}</th>
-            <th class="num-col">{{ t('fantasyPk.colCocPrev', { season: prevSeasonLabel }) }}</th>
-            <th class="num-col">{{ t('fantasyPk.colPrice') }}</th>
-            <th class="num-col">{{ t('fantasyPk.colDelta') }}</th>
+            <th
+              class="sortable"
+              :class="{ sorted: sortField === 'name' }"
+              :aria-sort="ariaSortValue('name')"
+              @click="toggleSort('name')"
+            >
+              <button type="button" class="th-sort-btn">
+                <span>{{ t('fantasyPk.colAthlete') }}</span>
+                <span class="sort-arrow">{{ sortArrow('name') || '⇅' }}</span>
+              </button>
+            </th>
+            <th
+              class="num-col sortable"
+              :class="{ sorted: sortField === 'metric' }"
+              :aria-sort="ariaSortValue('metric')"
+              @click="toggleSort('metric')"
+            >
+              <button type="button" class="th-sort-btn is-num">
+                <span>{{ activeMetricLabel }}</span>
+                <span class="sort-arrow">{{ sortArrow('metric') || '⇅' }}</span>
+              </button>
+            </th>
+            <th
+              class="num-col sortable"
+              :class="{ sorted: sortField === 'price' }"
+              :aria-sort="ariaSortValue('price')"
+              @click="toggleSort('price')"
+            >
+              <button type="button" class="th-sort-btn is-num">
+                <span>{{ t('fantasyPk.colPrice') }}</span>
+                <span class="sort-arrow">{{ sortArrow('price') || '⇅' }}</span>
+              </button>
+            </th>
+            <th
+              class="num-col sortable"
+              :class="{ sorted: sortField === 'delta' }"
+              :aria-sort="ariaSortValue('delta')"
+              @click="toggleSort('delta')"
+            >
+              <button type="button" class="th-sort-btn is-num">
+                <span>{{ t('fantasyPk.colDelta') }}</span>
+                <span class="sort-arrow">{{ sortArrow('delta') || '⇅' }}</span>
+              </button>
+            </th>
             <th class="act-col">{{ t('fantasyPk.colAction') }}</th>
           </tr>
         </thead>
@@ -372,8 +538,8 @@ const filteredAthletes = computed(() => {
               </div>
             </td>
             <td class="num-col cell-coc-pts tabular-nums">
-              <span class="mobile-coc-label">{{ t('fantasyPk.colCocPrev', { season: prevSeasonLabel }) }}: </span>
-              <span>{{ ath.coc_pts_prev ?? 0 }}</span>
+              <span class="mobile-coc-label">{{ activeMetricLabel }}: </span>
+              <span>{{ formatMetricVal(ath) }}</span>
             </td>
             <td class="num-col cell-price tabular-nums">
               {{ fmtPkPrice(ath.price) }}
@@ -497,12 +663,49 @@ const filteredAthletes = computed(() => {
           </div>
 
           <div class="pam-section">
-            <span class="pam-section-title">{{ t('fantasyPk.colFormCoc') }}</span>
-            <FormStrip
-              v-if="detailAthlete.recent_form?.length || detailAthlete.recent_ranks?.length"
-              :items="buildFormStripItems(detailAthlete.recent_form, detailAthlete.recent_ranks, 5)"
-              :max="5"
-            />
+            <span class="pam-section-title">{{ t('fantasyPk.modalFormTitle') }}</span>
+            <div v-if="detailFormRows.length > 0" class="pam-form-tiers">
+              <div v-for="row in detailFormRows" :key="row.key" class="pam-form-tier-row">
+                <span class="pam-tier-lbl">{{ row.label }}</span>
+                <FormStrip :items="row.items" :max="5" />
+              </div>
+            </div>
+            <span v-else class="pam-empty-note">—</span>
+          </div>
+
+          <div class="pam-section">
+            <span class="pam-section-title">{{ t('fantasyPk.modalPriceHistoryTitle') }}</span>
+            <div v-if="detailRecentPriceHistory.length > 0" class="pam-price-hist-list">
+              <div
+                v-for="(entry, hIdx) in detailRecentPriceHistory"
+                :key="`${entry.date || ''}-${hIdx}`"
+                class="pam-ph-row tabular-nums"
+              >
+                <span class="pam-ph-left">
+                  <span class="pam-ph-date">{{ formatShortHistDate(entry.date) }}</span>
+                  <span class="pam-ph-sep">·</span>
+                  <span class="pam-ph-place">
+                    {{ entry.event_place || (entry.source === 'seed' ? t('athleteDetail.pkPriceHistory.seedLabel') : 'PK') }}
+                  </span>
+                  <template v-if="entry.actual_pts != null">
+                    <span class="pam-ph-sep">·</span>
+                    <span class="pam-ph-pts">{{ entry.actual_pts }} {{ t('common.pts') }}</span>
+                  </template>
+                </span>
+                <span class="pam-ph-right">
+                  <strong>{{ fmtPkPrice(entry.price) }}</strong>
+                  <span
+                    class="pam-ph-delta"
+                    :class="{
+                      'dp-up': entry.delta > 0,
+                      'dp-down': entry.delta < 0,
+                    }"
+                  >
+                    ({{ fmtPkDelta(entry.delta) }})
+                  </span>
+                </span>
+              </div>
+            </div>
             <span v-else class="pam-empty-note">—</span>
           </div>
 
@@ -525,27 +728,37 @@ const filteredAthletes = computed(() => {
           </div>
 
           <div class="pam-footer">
-            <button type="button" class="pam-btn-secondary" @click="closeAthleteDetail">
-              {{ t('fantasyPk.closeBtn') }}
-            </button>
-            <button
-              v-if="squadSet.has(detailAthlete.fis_code) && !isLocked"
-              type="button"
-              class="pam-btn-danger"
-              @click="handleRemoveFromModal(detailAthlete.fis_code)"
+            <RouterLink
+              :to="{ path: `/athletes/${detailAthlete.fis_code}`, query: { tab: 'prices' } }"
+              class="pam-profile-link"
+              @click="closeAthleteDetail"
             >
-              {{ t('fantasyPk.removeFromSquadTooltip') }}
-            </button>
-            <button
-              v-else-if="!squadSet.has(detailAthlete.fis_code)"
-              type="button"
-              class="pick-btn"
-              :disabled="Boolean(getPickDisabledReason(detailAthlete))"
-              :title="getPickDisabledReason(detailAthlete) || undefined"
-              @click="handlePickFromModal(detailAthlete)"
-            >
-              {{ replacingTarget ? t('fantasyPk.replaceBtn') : t('fantasyPk.addBtn') }}
-            </button>
+              <AppIcon name="external-link" :size="14" />
+              <span>{{ t('fantasyPk.openPriceChartProfileBtn') }}</span>
+            </RouterLink>
+            <div class="pam-footer-actions">
+              <button type="button" class="pam-btn-secondary" @click="closeAthleteDetail">
+                {{ t('fantasyPk.closeBtn') }}
+              </button>
+              <button
+                v-if="squadSet.has(detailAthlete.fis_code) && !isLocked"
+                type="button"
+                class="pam-btn-danger"
+                @click="handleRemoveFromModal(detailAthlete.fis_code)"
+              >
+                {{ t('fantasyPk.removeFromSquadTooltip') }}
+              </button>
+              <button
+                v-else-if="!squadSet.has(detailAthlete.fis_code)"
+                type="button"
+                class="pick-btn"
+                :disabled="Boolean(getPickDisabledReason(detailAthlete))"
+                :title="getPickDisabledReason(detailAthlete) || undefined"
+                @click="handlePickFromModal(detailAthlete)"
+              >
+                {{ replacingTarget ? t('fantasyPk.replaceBtn') : t('fantasyPk.addBtn') }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -746,6 +959,61 @@ const filteredAthletes = computed(() => {
 .market-table {
   width: 100%;
   font-size: 0.84rem;
+}
+
+.th-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.th-sort-btn.is-num {
+  justify-content: flex-end;
+}
+
+.sort-arrow {
+  font-size: 0.66rem;
+  opacity: 0.45;
+  transition: opacity 0.12s ease;
+}
+
+.market-table thead th.sorted .sort-arrow,
+.market-table thead th.sortable:hover .sort-arrow {
+  opacity: 1;
+}
+
+.mobile-sort-bar {
+  display: none;
+}
+
+.ms-pill {
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ms-pill.active {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
 }
 
 .num-col {
@@ -964,7 +1232,9 @@ const filteredAthletes = computed(() => {
 
 .pk-ath-modal-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
+  max-height: 88vh;
+  overflow-y: auto;
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border-strong);
@@ -1084,6 +1354,89 @@ const filteredAthletes = computed(() => {
   color: var(--color-text-muted);
 }
 
+.pam-form-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pam-form-tier-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.pam-tier-lbl {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.pam-price-hist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pam-ph-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  font-size: 0.76rem;
+  color: var(--color-text);
+}
+
+.pam-ph-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.pam-ph-date,
+.pam-ph-sep,
+.pam-ph-pts {
+  color: var(--color-text-muted);
+}
+
+.pam-ph-place {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.pam-ph-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pam-ph-delta {
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.pam-ph-delta.dp-up {
+  color: var(--color-success-text);
+}
+
+.pam-ph-delta.dp-down {
+  color: var(--color-danger-text);
+}
+
 .pam-seasons-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1122,10 +1475,31 @@ const filteredAthletes = computed(() => {
 .pam-footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 4px;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
   border-top: 1px solid var(--color-border-subtle);
+}
+
+.pam-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.pam-profile-link:hover {
+  text-decoration: underline;
+}
+
+.pam-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .pam-btn-secondary {
@@ -1157,6 +1531,12 @@ const filteredAthletes = computed(() => {
 
   .mf-search {
     grid-column: 1 / -1;
+  }
+
+  .mobile-sort-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .market-table-scroll {
