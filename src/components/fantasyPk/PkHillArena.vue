@@ -674,9 +674,18 @@ const benchValue = computed(() =>
         <div class="pms-handle" aria-hidden="true"></div>
         <div class="pms-head">
           <div class="pms-id">
-            <CountryFlag v-if="selectedAthlete.country_code" :code="selectedAthlete.country_code" size="sm" />
+            <div class="pms-bib-preview" aria-hidden="true">
+              <JumperBibGraphic
+                :initials="getPlayerInitials(selectedAthlete.full_name)"
+                :country-code="selectedAthlete.country_code"
+                :is-captain="selectedSlot.zone === 'starter' && captainFisCode === selectedAthlete.fis_code"
+              />
+            </div>
             <div>
-              <h3>{{ selectedAthlete.full_name }}</h3>
+              <div class="pms-name-row">
+                <CountryFlag v-if="selectedAthlete.country_code" :code="selectedAthlete.country_code" size="sm" />
+                <h3>{{ selectedAthlete.full_name }}</h3>
+              </div>
               <span class="pms-sub">
                 {{
                   selectedSlot.zone === 'starter'
@@ -1304,8 +1313,27 @@ const benchValue = computed(() =>
 .pms-id {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
+}
+
+.pms-bib-preview {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pms-bib-preview :deep(.at-suit-svg) {
+  width: 60px;
+  height: 50px;
+}
+
+.pms-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
 }
 
 .pms-id h3 {

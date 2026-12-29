@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { getSleeveFlagSpec } from '@/utils/bibTheme'
+import { getSleeveFlagSpec, getUnderSuitColors } from '@/utils/bibTheme'
 
 const props = defineProps<{
   initials: string
@@ -9,11 +9,20 @@ const props = defineProps<{
 }>()
 
 const flag = computed(() => getSleeveFlagSpec(props.countryCode))
+const underSuit = computed(() => getUnderSuitColors(props.countryCode))
 const uid = Math.random().toString(36).slice(2, 9)
-const gradSuitId = `suit-dark-${uid}`
+const gradSuitId = `suit-under-${uid}`
 const gradBibId = `bib-fabric-${uid}`
 const clipLeftId = `sleeve-l-${uid}`
 const clipRightId = `sleeve-r-${uid}`
+
+const suitOutline = computed(() =>
+  underSuit.value.isLight ? 'rgba(15, 23, 42, 0.48)' : 'rgba(255, 255, 255, 0.34)',
+)
+
+const sleeveOutline = computed(() =>
+  underSuit.value.isLight ? 'rgba(15, 23, 42, 0.38)' : 'rgba(255, 255, 255, 0.28)',
+)
 
 const bandRects = computed(() => {
   const cols = flag.value.colors
@@ -33,8 +42,8 @@ const bandRects = computed(() => {
   <svg class="at-suit-svg" viewBox="0 0 64 52" aria-hidden="true">
     <defs>
       <linearGradient :id="gradSuitId" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#1e293b" />
-        <stop offset="100%" stop-color="#0b1220" />
+        <stop offset="0%" :stop-color="underSuit.suitTop" />
+        <stop offset="100%" :stop-color="underSuit.suitBottom" />
       </linearGradient>
       <linearGradient :id="gradBibId" x1="0%" y1="0%" x2="0%" y2="100%">
         <stop offset="0%" :stop-color="isCaptain ? '#fae588' : '#eef2f6'" />
@@ -48,25 +57,25 @@ const bandRects = computed(() => {
       </clipPath>
     </defs>
 
-    <!-- 1. Stójka / golf kombinezonu pod szyją -->
+    <!-- 1. Stójka / golf kombinezonu pod szyją w kolorze drużyny -->
     <path
       d="M25.6 4.0 Q32 5.2 38.4 4.0 L40.2 9.4 L23.8 9.4 Z"
       :fill="`url(#${gradSuitId})`"
-      stroke="rgba(255, 255, 255, 0.3)"
+      :stroke="suitOutline"
       stroke-width="0.8"
       stroke-linejoin="round"
     />
 
-    <!-- 2. Pełny ciemny kombinezon narciarski pod spodem (widoczny pod pachami, na szyi i w pasie u dołu) -->
+    <!-- 2. Jednokolorowy kombinezon narodowy pod plastronem (widoczny pod pachami, na szyi i w pasie u dołu) -->
     <path
       d="M24.0 7.0 Q32 10.0 40.0 7.0 L50.0 11.2 L58.0 32.5 L52.5 34.8 L45.6 19.8 L45.4 46.8 Q32 49.4 18.6 46.8 L18.4 19.8 L11.5 34.8 L6.0 32.5 L14.0 11.2 Z"
       :fill="`url(#${gradSuitId})`"
-      stroke="rgba(255, 255, 255, 0.32)"
+      :stroke="suitOutline"
       stroke-width="0.95"
       stroke-linejoin="round"
     />
 
-    <!-- 3. RĘKAWY Z FLAGAMI KRAJÓW (oddzielone od plastronu paskiem ciemnego kombinezonu pod pachą) -->
+    <!-- 3. RĘKAWY Z FLAGAMI KRAJÓW -->
     <g :clip-path="`url(#${clipLeftId})`">
       <template v-if="flag.kind === 'bands'">
         <rect
@@ -159,28 +168,28 @@ const bandRects = computed(() => {
     <path
       d="M22.2 8.0 L14.0 11.2 L6.0 32.5 L11.5 34.8 L18.4 19.8 L22.0 12.2 Z"
       fill="none"
-      stroke="rgba(255, 255, 255, 0.25)"
-      stroke-width="0.7"
+      :stroke="sleeveOutline"
+      stroke-width="0.75"
       stroke-linejoin="round"
     />
     <path
       d="M41.8 8.0 L50.0 11.2 L58.0 32.5 L52.5 34.8 L45.6 19.8 L42.0 12.2 Z"
       fill="none"
-      stroke="rgba(255, 255, 255, 0.25)"
-      stroke-width="0.7"
+      :stroke="sleeveOutline"
+      stroke-width="0.75"
       stroke-linejoin="round"
     />
 
-    <!-- 4. PLASTRON STARTOWY FIS (złamana "zakurzona" biel, wcięcia pod pachy i odcięcie w pasie) -->
+    <!-- 4. PLASTRON STARTOWY FIS (złamana biel, kapitan żółty) -->
     <path
       d="M23.2 7.5 L26.6 7.5 Q32 15.2 37.4 7.5 L40.8 7.5 Q40.0 16.5 44.0 21.8 L43.6 41.6 Q32 43.4 20.4 41.6 L20.0 21.8 Q24.0 16.5 23.2 7.5 Z"
       :fill="`url(#${gradBibId})`"
-      :stroke="isCaptain ? '#a16207' : 'rgba(15, 23, 42, 0.36)'"
-      stroke-width="0.9"
+      :stroke="isCaptain ? '#a16207' : 'rgba(15, 23, 42, 0.42)'"
+      stroke-width="0.95"
       stroke-linejoin="round"
     />
 
-    <!-- Dwie delikatne poziome kreski oddzielające strefę numeru/inicjałów na plastronie -->
+    <!-- Dwie delikatne poziome kreski oddzielające strefę inicjałów na plastronie -->
     <line
       x1="21.8"
       y1="21.2"

@@ -19,7 +19,7 @@ import FormStrip from '@/components/FormStrip.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import JumperBibGraphic from '@/components/JumperBibGraphic.vue'
-import { getSleeveFlagSpec } from '@/utils/bibTheme'
+import { getSleeveFlagSpec, getUnderSuitColors } from '@/utils/bibTheme'
 import SquadHistoryChart, { type SquadHistoryPoint } from '@/components/squad/SquadHistoryChart.vue'
 
 interface AthleteCatalogItem {
@@ -1846,8 +1846,11 @@ const exportArenaPng = async () => {
         ctx.textAlign = 'left'
       }
 
-      // Dark ski jumping suit underneath + flag sleeves + dusty off-white curved FIS bib with divider lines
+      // Country-colored ski jumping suit underneath + flag sleeves + dusty off-white curved FIS bib with divider lines
       const flagSpec = getSleeveFlagSpec(p.country)
+      const underSuit = getUnderSuitColors(p.country)
+      const suitOutline = underSuit.isLight ? 'rgba(15, 23, 42, 0.48)' : 'rgba(255, 255, 255, 0.34)'
+      const sleeveOutline = underSuit.isLight ? 'rgba(15, 23, 42, 0.38)' : 'rgba(255, 255, 255, 0.28)'
       const cx = x + w / 2
       const sy = y + 48
       const sc = 1.68
@@ -1856,8 +1859,8 @@ const exportArenaPng = async () => {
       ctx.scale(sc, sc)
 
       const suitGrad = ctx.createLinearGradient(0, 4.0, 0, 48.0)
-      suitGrad.addColorStop(0, '#1e293b')
-      suitGrad.addColorStop(1, '#0b1220')
+      suitGrad.addColorStop(0, underSuit.suitTop)
+      suitGrad.addColorStop(1, underSuit.suitBottom)
 
       // 1. Mock-neck collar peeking at top
       ctx.beginPath()
@@ -1868,11 +1871,11 @@ const exportArenaPng = async () => {
       ctx.closePath()
       ctx.fillStyle = suitGrad
       ctx.fill()
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'
+      ctx.strokeStyle = suitOutline
       ctx.lineWidth = 0.8
       ctx.stroke()
 
-      // 2. Full dark ski suit torso (shows at neck, underarms, and waist belt below bib)
+      // 2. Full country-colored ski suit torso (shows at neck, underarms, and waist belt below bib)
       ctx.beginPath()
       ctx.moveTo(24.0, 7.0)
       ctx.quadraticCurveTo(32, 10.0, 40.0, 7.0)
@@ -1889,7 +1892,7 @@ const exportArenaPng = async () => {
       ctx.closePath()
       ctx.fillStyle = suitGrad
       ctx.fill()
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)'
+      ctx.strokeStyle = suitOutline
       ctx.lineWidth = 0.95
       ctx.stroke()
 
@@ -1984,8 +1987,8 @@ const exportArenaPng = async () => {
         ctx.restore()
 
         traceSleeve()
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'
-        ctx.lineWidth = 0.7
+        ctx.strokeStyle = sleeveOutline
+        ctx.lineWidth = 0.75
         ctx.stroke()
       }
 
@@ -2009,8 +2012,8 @@ const exportArenaPng = async () => {
       bibGrad.addColorStop(1, p.isCaptain ? '#e5be46' : '#dce3ec')
       ctx.fillStyle = bibGrad
       ctx.fill()
-      ctx.strokeStyle = p.isCaptain ? '#a16207' : 'rgba(15, 23, 42, 0.36)'
-      ctx.lineWidth = 0.9
+      ctx.strokeStyle = p.isCaptain ? '#a16207' : 'rgba(15, 23, 42, 0.42)'
+      ctx.lineWidth = 0.95
       ctx.stroke()
 
       // Delicate top & bottom divider lines framing initials
@@ -3115,9 +3118,18 @@ onUnmounted(() => {
             <div class="ams-handle" aria-hidden="true"></div>
             <div class="ams-head">
               <div class="ams-identity">
-                <CountryFlag v-if="selectedArenaPlayer.country" :code="selectedArenaPlayer.country" size="md" />
+                <div class="ams-bib-preview" aria-hidden="true">
+                  <JumperBibGraphic
+                    :initials="getPlayerInitials(selectedArenaPlayer.name)"
+                    :country-code="selectedArenaPlayer.country"
+                    :is-captain="Boolean(selectedArenaPlayer.isCaptain)"
+                  />
+                </div>
                 <div>
-                  <h3 class="ams-name">{{ selectedArenaPlayer.name }}</h3>
+                  <div class="ams-name-row">
+                    <CountryFlag v-if="selectedArenaPlayer.country" :code="selectedArenaPlayer.country" size="sm" />
+                    <h3 class="ams-name">{{ selectedArenaPlayer.name }}</h3>
+                  </div>
                   <div class="ams-pills">
                     <span class="ams-role-pill" :class="selectedArenaPlayer.isStarter ? 'role-starter' : 'role-bench'">
                       {{ selectedArenaPlayer.isStarter ? t('mySquad.modalRoleStarter') : t('mySquad.modalRoleBench') }}
@@ -4551,9 +4563,28 @@ onUnmounted(() => {
 
 .ams-identity {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
+}
+
+.ams-bib-preview {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ams-bib-preview :deep(.at-suit-svg) {
+  width: 60px;
+  height: 50px;
+}
+
+.ams-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
 }
 
 .ams-name {
