@@ -1846,7 +1846,7 @@ const exportArenaPng = async () => {
         ctx.textAlign = 'left'
       }
 
-      // Aerodynamic Ski-Jumping Suit (dark carbon torso) + Flag Sleeves + pure white FIS chest bib
+      // Flag sleeves + full-torso white FIS bib from sleeves downward
       const flagSpec = getSleeveFlagSpec(p.country)
       const cx = x + w / 2
       const sy = y + 48
@@ -1855,49 +1855,56 @@ const exportArenaPng = async () => {
       ctx.translate(cx - 32 * sc, sy)
       ctx.scale(sc, sc)
 
-      const traceSuit = () => {
-        ctx.beginPath()
-        ctx.moveTo(25, 6.5)
-        ctx.quadraticCurveTo(32, 9.5, 39, 6.5)
-        ctx.lineTo(49.5, 11)
-        ctx.lineTo(57.5, 32)
-        ctx.lineTo(52.5, 34.5)
-        ctx.lineTo(45.8, 19.5)
-        ctx.lineTo(45.2, 46.5)
-        ctx.quadraticCurveTo(32, 49, 18.8, 46.5)
-        ctx.lineTo(18.2, 19.5)
-        ctx.lineTo(11.5, 34.5)
-        ctx.lineTo(6.5, 32)
-        ctx.lineTo(14.5, 11)
-        ctx.closePath()
-      }
-
-      traceSuit()
-      const torsoGrad = ctx.createLinearGradient(0, 6.5, 0, 48)
-      torsoGrad.addColorStop(0, '#273449')
-      torsoGrad.addColorStop(1, '#0f172a')
-      ctx.fillStyle = torsoGrad
+      // Dark mock-neck collar peeking at top
+      ctx.beginPath()
+      ctx.moveTo(25.2, 4.8)
+      ctx.quadraticCurveTo(32, 6.2, 38.8, 4.8)
+      ctx.lineTo(40, 9.5)
+      ctx.quadraticCurveTo(32, 13.5, 24, 9.5)
+      ctx.closePath()
+      ctx.fillStyle = '#1e293b'
       ctx.fill()
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
+      ctx.lineWidth = 0.8
+      ctx.stroke()
+
+      // Full white bib torso from raglan sleeves downward (yellow tint for captain)
+      ctx.beginPath()
+      ctx.moveTo(24.2, 7.2)
+      ctx.quadraticCurveTo(32, 13.2, 39.8, 7.2)
+      ctx.lineTo(45.5, 19.8)
+      ctx.lineTo(45.2, 46.2)
+      ctx.quadraticCurveTo(32, 48.8, 18.8, 46.2)
+      ctx.lineTo(18.5, 19.8)
+      ctx.closePath()
+      ctx.fillStyle = p.isCaptain ? '#fef08a' : '#ffffff'
+      ctx.fill()
+      ctx.strokeStyle = p.isCaptain ? '#ca8a04' : 'rgba(15, 23, 42, 0.28)'
+      ctx.lineWidth = 0.9
+      ctx.stroke()
 
       const drawSleeveFlag = (isRight: boolean) => {
         ctx.save()
-        ctx.beginPath()
-        if (!isRight) {
-          ctx.moveTo(24.2, 6.8)
-          ctx.lineTo(14.5, 11)
-          ctx.lineTo(6.5, 32)
-          ctx.lineTo(11.5, 34.5)
-          ctx.lineTo(18.2, 19.5)
-          ctx.lineTo(25, 9.5)
-        } else {
-          ctx.moveTo(39.8, 6.8)
-          ctx.lineTo(49.5, 11)
-          ctx.lineTo(57.5, 32)
-          ctx.lineTo(52.5, 34.5)
-          ctx.lineTo(45.8, 19.5)
-          ctx.lineTo(39, 9.5)
+        const traceSleeve = () => {
+          ctx.beginPath()
+          if (!isRight) {
+            ctx.moveTo(24.2, 6.8)
+            ctx.lineTo(14.5, 11)
+            ctx.lineTo(6.2, 32)
+            ctx.lineTo(11.8, 34.5)
+            ctx.lineTo(18.5, 19.8)
+            ctx.lineTo(24.8, 8.5)
+          } else {
+            ctx.moveTo(39.8, 6.8)
+            ctx.lineTo(49.5, 11)
+            ctx.lineTo(57.8, 32)
+            ctx.lineTo(52.2, 34.5)
+            ctx.lineTo(45.5, 19.8)
+            ctx.lineTo(39.2, 8.5)
+          }
+          ctx.closePath()
         }
-        ctx.closePath()
+        traceSleeve()
         ctx.clip()
 
         const rx = isRight ? 36 : 4
@@ -1964,52 +1971,21 @@ const exportArenaPng = async () => {
           ctx.fillRect(rx, 31.5, rw, 4.5)
         }
         ctx.restore()
+
+        traceSleeve()
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.36)'
+        ctx.lineWidth = 0.9
+        ctx.stroke()
       }
 
       drawSleeveFlag(false)
       drawSleeveFlag(true)
 
-      traceSuit()
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)'
-      ctx.lineWidth = 0.95
-      ctx.stroke()
-
-      // Strapped pure white FIS race bib (no colored top bar)
-      ctx.strokeStyle = '#e2e8f0'
-      ctx.lineWidth = 1.25
-      ctx.beginPath()
-      ctx.moveTo(18.2, 28.5)
-      ctx.lineTo(21.2, 28.5)
-      ctx.moveTo(42.8, 28.5)
-      ctx.lineTo(45.8, 28.5)
-      ctx.stroke()
-
-      const strapFill = p.isCaptain ? '#facc15' : '#ffffff'
-      const drawStrap = (pts: number[][]) => {
-        ctx.beginPath()
-        pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px!, py!) : ctx.lineTo(px!, py!)))
-        ctx.closePath()
-        ctx.fillStyle = strapFill
-        ctx.fill()
-        ctx.strokeStyle = 'rgba(15,23,42,0.35)'
-        ctx.lineWidth = 0.6
-        ctx.stroke()
-      }
-      drawStrap([[22.4, 9.5], [25.6, 8.2], [26, 17], [22.2, 17]])
-      drawStrap([[41.6, 9.5], [38.4, 8.2], [38, 17], [41.8, 17]])
-
-      rRect(20.5, 16.5, 23, 21.5, 3)
-      ctx.fillStyle = p.isCaptain ? '#fef08a' : '#ffffff'
-      ctx.fill()
-      ctx.strokeStyle = p.isCaptain ? '#ca8a04' : 'rgba(15, 23, 42, 0.45)'
-      ctx.lineWidth = 0.95
-      ctx.stroke()
-
       ctx.fillStyle = '#0f172a'
-      ctx.font = '900 11px Inter, Segoe UI, Arial, sans-serif'
+      ctx.font = '900 13px Inter, Segoe UI, Arial, sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText(getPlayerInitials(p.name), 32, 27.5)
+      ctx.fillText(getPlayerInitials(p.name), 32, 29.5)
       ctx.restore()
 
       // Nameplate
