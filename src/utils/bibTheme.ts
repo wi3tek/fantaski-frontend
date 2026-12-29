@@ -1,69 +1,53 @@
-export interface JumperSuitPalette {
-  torso: string
-  sleeves: string
-  trim: string
+export type SleeveFlagKind =
+  | 'bands'
+  | 'japan'
+  | 'nordic'
+  | 'swiss'
+  | 'czech'
+  | 'usa'
+
+export interface SleeveFlagSpec {
+  kind: SleeveFlagKind
+  /** Paski poziome od góry rękawa (2 lub 3 kolory) lub tło główne dla japan/nordic/swiss */
+  colors: string[]
+  /** Kolor dodatkowy (np. krzyż wewnętrzny dla nordic, trójkąt dla czech, koło dla japan) */
+  accent?: string
+  /** Zewnętrzna obwódka krzyża (np. biel w fladze Norwegii) */
+  crossBorder?: string
 }
 
-/**
- * Wyraziste, rozróżnialne palety kombinezonów reprezentacji narodowych (góra + rękawy raglanowe + lamówka),
- * tak aby Polska, Austria, Japonia i Norwegia nie zlewały się w jeden kolor.
- */
-const COUNTRY_SUIT_PALETTES: Record<string, JumperSuitPalette> = {
-  // POL: Biało-czerwoni (biały kombinezon + czerwone rękawy)
-  POL: { torso: '#f1f5f9', sleeves: '#dc2626', trim: '#ef4444' },
-  // AUT: Czerwony korpus + ciemnoszare/grafitowe rękawy
-  AUT: { torso: '#b91c1c', sleeves: '#1e293b', trim: '#f8fafc' },
-  // JPN: Ciemny antracyt/grafit + karmazynowo-złoty akcent
-  JPN: { torso: '#18181b', sleeves: '#e11d48', trim: '#facc15' },
-  // NOR: Królewski granat + czerwone mankiety/akcent
-  NOR: { torso: '#1e3a8a', sleeves: '#2563eb', trim: '#ef4444' },
-  // GER: Ciemna czerń + złote/żółte rękawy
-  GER: { torso: '#18181b', sleeves: '#eab308', trim: '#ef4444' },
-  // SLO: Szmaragdowa zieleń + ciemny granat/grafit rękawy
-  SLO: { torso: '#16a34a', sleeves: '#0f172a', trim: '#86efac' },
-  // SUI: Jasna szwajcarska czerwień + białe rękawy
-  SUI: { torso: '#dc2626', sleeves: '#f1f5f9', trim: '#ffffff' },
-  // FIN: Lodowy błękit + białe rękawy
-  FIN: { torso: '#0284c7', sleeves: '#e0f2fe', trim: '#38bdf8' },
-  // USA: Granat + białe rękawy z czerwonym akcentem
-  USA: { torso: '#1e40af', sleeves: '#f1f5f9', trim: '#ef4444' },
-  // CAN: Bordowo-czarny + czerwone rękawy
-  CAN: { torso: '#334155', sleeves: '#be123c', trim: '#f8fafc' },
-  // CZE: Kobalt + biało-czerwone akcenty
-  CZE: { torso: '#1d4ed8', sleeves: '#dc2626', trim: '#ffffff' },
-  // FRA: Francuski niebieski + białe rękawy
-  FRA: { torso: '#2563eb', sleeves: '#f8fafc', trim: '#ef4444' },
-  // ITA: Włoska zieleń + białe rękawy
-  ITA: { torso: '#15803d', sleeves: '#f1f5f9', trim: '#ef4444' },
-  // BUL: Ciemna zieleń + czerwone rękawy
-  BUL: { torso: '#166534', sleeves: '#dc2626', trim: '#ffffff' },
-  // KAZ: Turkus + złote rękawy
-  KAZ: { torso: '#0891b2', sleeves: '#eab308', trim: '#38bdf8' },
-  // UKR: Niebieski + żółte rękawy
-  UKR: { torso: '#1d4ed8', sleeves: '#facc15', trim: '#38bdf8' },
-  // EST: Kobalt + czarne rękawy
-  EST: { torso: '#1d4ed8', sleeves: '#0f172a', trim: '#ffffff' },
-  // ROU: Granat + żółte rękawy
-  ROU: { torso: '#1e3a8a', sleeves: '#facc15', trim: '#ef4444' },
-  // SVK: Błękit + czerwone rękawy
-  SVK: { torso: '#1e40af', sleeves: '#dc2626', trim: '#ffffff' },
-  // TUR: Czerwień + ciemny granat
-  TUR: { torso: '#b91c1c', sleeves: '#0f172a', trim: '#ffffff' },
-  // SWE: Niebieski + żółte rękawy
-  SWE: { torso: '#1d4ed8', sleeves: '#facc15', trim: '#38bdf8' },
-  // KOR: Biały + granatowe rękawy
-  KOR: { torso: '#f8fafc', sleeves: '#1e3a8a', trim: '#ef4444' },
-  // CHN: Czerwony + złote rękawy
-  CHN: { torso: '#b91c1c', sleeves: '#facc15', trim: '#ffffff' },
+const COUNTRY_SLEEVE_FLAGS: Record<string, SleeveFlagSpec> = {
+  POL: { kind: 'bands', colors: ['#ffffff', '#dc2626'] },
+  AUT: { kind: 'bands', colors: ['#dc2626', '#ffffff', '#dc2626'] },
+  GER: { kind: 'bands', colors: ['#111827', '#dc2626', '#eab308'] },
+  JPN: { kind: 'japan', colors: ['#ffffff'], accent: '#dc2626' },
+  NOR: { kind: 'nordic', colors: ['#dc2626'], crossBorder: '#ffffff', accent: '#1e3a8a' },
+  FIN: { kind: 'nordic', colors: ['#ffffff'], accent: '#1d4ed8' },
+  SWE: { kind: 'nordic', colors: ['#1d4ed8'], accent: '#facc15' },
+  SUI: { kind: 'swiss', colors: ['#dc2626'], accent: '#ffffff' },
+  SLO: { kind: 'bands', colors: ['#ffffff', '#2563eb', '#dc2626'] },
+  SVK: { kind: 'bands', colors: ['#ffffff', '#1d4ed8', '#dc2626'] },
+  CZE: { kind: 'czech', colors: ['#ffffff', '#dc2626'], accent: '#1d4ed8' },
+  FRA: { kind: 'bands', colors: ['#1d4ed8', '#ffffff', '#dc2626'] },
+  ITA: { kind: 'bands', colors: ['#16a34a', '#ffffff', '#dc2626'] },
+  BUL: { kind: 'bands', colors: ['#ffffff', '#16a34a', '#dc2626'] },
+  EST: { kind: 'bands', colors: ['#1d4ed8', '#111827', '#ffffff'] },
+  UKR: { kind: 'bands', colors: ['#2563eb', '#facc15'] },
+  KAZ: { kind: 'bands', colors: ['#06b6d4', '#facc15', '#06b6d4'] },
+  ROU: { kind: 'bands', colors: ['#1e3a8a', '#facc15', '#dc2626'] },
+  CAN: { kind: 'bands', colors: ['#dc2626', '#ffffff', '#dc2626'] },
+  USA: { kind: 'usa', colors: ['#1e3a8a', '#dc2626', '#ffffff'] },
+  TUR: { kind: 'japan', colors: ['#dc2626'], accent: '#ffffff' },
+  KOR: { kind: 'japan', colors: ['#ffffff'], accent: '#2563eb' },
+  CHN: { kind: 'bands', colors: ['#dc2626', '#facc15', '#dc2626'] },
 }
 
-const DEFAULT_SUIT_PALETTE: JumperSuitPalette = {
-  torso: '#0369a1',
-  sleeves: '#0f172a',
-  trim: '#38bdf8',
+const DEFAULT_SLEEVE_FLAG: SleeveFlagSpec = {
+  kind: 'bands',
+  colors: ['#38bdf8', '#e2e8f0'],
 }
 
-export function getJumperSuitPalette(countryCode?: string | null): JumperSuitPalette {
+export function getSleeveFlagSpec(countryCode?: string | null): SleeveFlagSpec {
   const code = String(countryCode || '').trim().toUpperCase()
-  return COUNTRY_SUIT_PALETTES[code] || DEFAULT_SUIT_PALETTE
+  return COUNTRY_SLEEVE_FLAGS[code] || DEFAULT_SLEEVE_FLAG
 }
