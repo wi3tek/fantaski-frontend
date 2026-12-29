@@ -107,10 +107,16 @@ interface LiveSessionSummary {
   category_code?: string | null
   title?: string | null
   session_type?: string | null
+  type?: string | null
+  hill_size?: number | null
+  hill_type?: string | null
+  season?: string | null
   date?: string | null
   time?: string | null
   codex?: string | number | null
   round_code?: string | null
+  tournament_tag?: string | null
+  tournament_season?: string | null
 }
 
 interface LiveStatusPayload {
@@ -124,7 +130,7 @@ interface LiveStatusPayload {
 const POLL_INTERVAL_MS = 4000
 
 const auth = useAuth()
-const { t, bcp47Locale, formatSessionType, formatJumpersCount, formatCategory } = useI18n()
+const { t, bcp47Locale, formatSessionType, formatJumpersCount, formatCompetitionTitle, formatTournamentLabel } = useI18n()
 
 const snapshot = ref<LiveSnapshot | null>(null)
 const liveStatus = ref<LiveStatusPayload | null>(null)
@@ -514,6 +520,34 @@ const isIdleView = computed(() => {
 const upcomingSession = computed<LiveSessionSummary | null>(
   () => liveStatus.value?.next_session || liveStatus.value?.active_session || null,
 )
+
+const upcomingTournamentLabel = computed<string>(() => {
+  if (!upcomingSession.value) return ''
+  return formatTournamentLabel(
+    upcomingSession.value.tournament_tag,
+    upcomingSession.value.tournament_season,
+    upcomingSession.value.category_code,
+  )
+})
+
+const upcomingLocalizedTitle = computed<string>(() => {
+  if (!upcomingSession.value) return ''
+  return formatCompetitionTitle({
+    sessionType: upcomingSession.value.session_type,
+    title: upcomingSession.value.title,
+    type: upcomingSession.value.type,
+    hillSize: upcomingSession.value.hill_size,
+    hillType: upcomingSession.value.hill_type,
+  })
+})
+
+const formatShortDate = (iso?: string | null): string => {
+  if (!iso) return ''
+  const clean = String(iso).slice(0, 10)
+  const parts = clean.split('-')
+  if (parts.length !== 3) return clean
+  return `${parts[2]}.${parts[1]}.${parts[0]}`
+}
 
 const upcomingSessionStartMs = computed<number | null>(() => {
   if (!upcomingSession.value) return null
@@ -912,6 +946,9 @@ onUnmounted(() => {
 
       <div v-if="upcomingSession" class="idle-next-event">
         <span class="idle-next-eyebrow">{{ t('live.nextEventLabel') }}</span>
+        <span v-if="upcomingTournamentLabel" class="idle-tour-label">
+          {{ upcomingTournamentLabel }}
+        </span>
         <div class="idle-next-main">
           <div class="idle-place-row">
             <CountryFlag
@@ -921,19 +958,20 @@ onUnmounted(() => {
             />
             <strong>{{ upcomingSession.event_place || t('common.noPlace') }}</strong>
             <span v-if="upcomingSession.category_code" class="idle-cat-chip">
-              {{ formatCategory(upcomingSession.category_code) }}
+              {{ upcomingSession.category_code }}
             </span>
           </div>
-          <span v-if="upcomingSession.title" class="idle-next-title">{{ upcomingSession.title }}</span>
+          <span v-if="upcomingLocalizedTitle" class="idle-next-title">{{ upcomingLocalizedTitle }}</span>
         </div>
-        <div class="idle-next-meta">
-          <span v-if="upcomingSession.session_type" class="idle-meta-chip">
-            {{ formatSessionType(upcomingSession.session_type) }}
+        <div
+          v-if="upcomingSession.date || upcomingSession.time"
+          class="idle-next-meta"
+          :class="{ 'is-pair': Boolean(upcomingSession.date && upcomingSession.time) }"
+        >
+          <span v-if="upcomingSession.date" class="idle-meta-chip tabular-nums">
+            📅 {{ formatShortDate(upcomingSession.date) }}
           </span>
-          <span v-if="upcomingSession.date" class="idle-meta-chip">
-            📅 {{ upcomingSession.date }}
-          </span>
-          <span v-if="upcomingSession.time" class="idle-meta-chip">
+          <span v-if="upcomingSession.time" class="idle-meta-chip tabular-nums">
             🕒 {{ upcomingSession.time }}
           </span>
         </div>
@@ -1907,6 +1945,13 @@ onUnmounted(() => {
   color: var(--color-primary);
 }
 
+.idle-tour-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  letter-spacing: 0.02em;
+}
+
 .idle-next-main {
   display: flex;
   flex-direction: column;
@@ -1935,16 +1980,27 @@ onUnmounted(() => {
 }
 
 .idle-next-title {
-  font-size: 0.86rem;
+  font-size: 0.88rem;
+  font-weight: 600;
   color: var(--color-text-secondary);
 }
 
 .idle-next-meta {
   display: flex;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.idle-next-meta.is-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  max-width: 280px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .idle-countdown-box {
@@ -1990,12 +2046,18 @@ onUnmounted(() => {
 }
 
 .idle-meta-chip {
-  background: var(--color-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   color: var(--color-text);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  padding: 3px 8px;
+  padding: 5px 10px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .idle-actions {

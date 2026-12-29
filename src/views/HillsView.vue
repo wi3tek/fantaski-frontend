@@ -103,7 +103,6 @@ const toggleMergeSelection = (version: HillVersion) => {
   } else {
     selectedMergeIds.value.push(version.hill_id)
   }
-  // Ustaw domyślny cel jeśli obecny nie jest już na liście
   if (!selectedMergeIds.value.includes(targetMergeId.value)) {
     const preferred =
       selectedMergeHills.value.find((h) => h.is_current) || selectedMergeHills.value[0]
@@ -139,20 +138,6 @@ const handleMergeHills = () => {
     },
   }
   showConfirmModal.value = true
-}
-
-const getTypeIcon = (type: string) => {
-  switch (type.toUpperCase()) {
-    case 'FLYING':
-      return '🦅'
-    case 'LARGE':
-      return '🏔️'
-    case 'NORMAL':
-    case 'MEDIUM':
-      return '⛷️'
-    default:
-      return '🎿'
-  }
 }
 
 const resolveDisplayHillType = (typeGroup: any) => {
@@ -192,23 +177,21 @@ const filteredComplexes = computed(() => {
 
   return complexes.value
     .map((complex) => {
-      // Filtr typu w ramach kompleksu
       let matchingTypes = complex.types
       if (filterType !== 'ALL') {
-        matchingTypes = matchingTypes.filter((t) => t.type === filterType)
+        matchingTypes = matchingTypes.filter((tg) => tg.type === filterType)
       }
       if (matchingTypes.length === 0) return null
 
-      // Filtr wyszukiwarki (miejscowość, kraj, lub id/nazwisko rekordzisty w wersjach)
       if (q) {
         const placeMatch = complex.place.toLowerCase().includes(q)
         const countryMatch = complex.country_code.toLowerCase().includes(q)
-        const versionMatch = matchingTypes.some((t) =>
-          t.versions.some(
+        const versionMatch = matchingTypes.some((tg) =>
+          tg.versions.some(
             (v) =>
               v.hill_id.toLowerCase().includes(q) ||
-              (v.record_holder && v.record_holder.toLowerCase().includes(q))
-          )
+              (v.record_holder && v.record_holder.toLowerCase().includes(q)),
+          ),
         )
         if (!placeMatch && !countryMatch && !versionMatch) return null
       }
@@ -221,16 +204,44 @@ const filteredComplexes = computed(() => {
     .filter((c): c is HillComplex => c !== null)
 })
 
+// Płaska lista wierszy do jednej lekkiej tabeli w stylu skijumping.pl
+const flatHillRows = computed(() => {
+  const rows: Array<{
+    key: string
+    complex: HillComplex
+    typeGroup: HillTypeGroup
+    displayType: string
+    current: HillVersion
+    olderVersionsCount: number
+    isExpanded: boolean
+  }> = []
+
+  for (const complex of filteredComplexes.value) {
+    for (const typeGroup of complex.types) {
+      rows.push({
+        key: `${complex.place}__${typeGroup.type}`,
+        complex,
+        typeGroup,
+        displayType: resolveDisplayHillType(typeGroup),
+        current: typeGroup.current_version,
+        olderVersionsCount: Math.max(0, typeGroup.versions.length - 1),
+        isExpanded: isHistoryExpanded(complex.place, typeGroup.type),
+      })
+    }
+  }
+  return rows
+})
+
 // Statystyki
 const stats = computed(() => {
-  let complexesCount = complexes.value.length
+  const complexesCount = complexes.value.length
   let totalTypes = 0
   let totalVersions = 0
 
   complexes.value.forEach((c) => {
     totalTypes += c.types.length
-    c.types.forEach((t) => {
-      totalVersions += t.versions.length
+    c.types.forEach((tg) => {
+      totalVersions += tg.versions.length
     })
   })
 
@@ -255,7 +266,6 @@ const showMessage = (type: 'success' | 'error', text: string) => {
 
 // --- ADMIN AKCJE ---
 
-// 1. Oznaczanie wersji jako aktualnej
 const handleSetCurrent = (version: HillVersion) => {
   confirmAction.value = {
     title: t('hills.setCurrentTitleConfirm'),
@@ -280,7 +290,6 @@ const handleSetCurrent = (version: HillVersion) => {
   showConfirmModal.value = true
 }
 
-// 2. Otwarcie modala dodawania nowej skoczni / nowej wersji
 const openAddModal = (targetComplex?: HillComplex, targetType?: string) => {
   hillForm.value = {
     place: targetComplex ? targetComplex.place : '',
@@ -299,7 +308,6 @@ const openAddModal = (targetComplex?: HillComplex, targetType?: string) => {
   showAddModal.value = true
 }
 
-// 3. Zapisanie nowej wersji
 const saveNewVersion = async () => {
   if (!auth.isAdmin.value) return
   if (!hillForm.value.place || !hillForm.value.size) {
@@ -335,7 +343,6 @@ const saveNewVersion = async () => {
   }
 }
 
-// 4. Otwarcie modala edycji
 const openEditModal = (version: HillVersion) => {
   editingVersionId.value = version.hill_id
   hillForm.value = {
@@ -354,7 +361,6 @@ const openEditModal = (version: HillVersion) => {
   showEditModal.value = true
 }
 
-// 5. Zapisanie edycji
 const saveEditVersion = async () => {
   if (!auth.isAdmin.value) return
   if (!editingVersionId.value) return
@@ -387,7 +393,6 @@ const saveEditVersion = async () => {
   }
 }
 
-// 6. Usuwanie wersji
 const handleDeleteVersion = (version: HillVersion) => {
   confirmAction.value = {
     title: t('hills.delConfirmTitle'),
@@ -424,37 +429,37 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page">
+  <div class="page hills-page">
     <!-- Nagłówek widoku -->
     <div class="header-row">
       <div>
         <div class="title-with-badge">
           <h2>{{ t('nav.hills') }}</h2>
-          <span class="hierarchy-pill">{{ t('hills.hierarchyBadge') }}</span>
+          <span class="hierarchy-pill">{{ stats.complexesCount }} · {{ stats.totalTypes }} · {{ stats.totalVersions }}</span>
         </div>
         <p class="subtitle">
           {{ t('hills.desc') }}
         </p>
       </div>
 
-      <button v-if="auth.isAdmin.value" @click="openAddModal()" class="btn-primary">
+      <button v-if="auth.isAdmin.value" type="button" @click="openAddModal()" class="btn-primary">
         {{ t('hills.addBtn') }}
       </button>
     </div>
 
-    <!-- Pasek statystyk -->
-    <div class="stats-overview">
-      <div class="stat-box">
-        <span class="stat-number">{{ stats.complexesCount }}</span>
-        <span class="stat-label">{{ t('hills.statComplexes') }}</span>
+    <!-- Zwarte statystyki zbiorcze -->
+    <div class="stats-strip">
+      <div class="stat-pill">
+        <strong class="stat-num">{{ stats.complexesCount }}</strong>
+        <span class="stat-lbl">{{ t('hills.statComplexes') }}</span>
       </div>
-      <div class="stat-box">
-        <span class="stat-number">{{ stats.totalTypes }}</span>
-        <span class="stat-label">{{ t('hills.statTypes') }}</span>
+      <div class="stat-pill">
+        <strong class="stat-num">{{ stats.totalTypes }}</strong>
+        <span class="stat-lbl">{{ t('hills.statTypes') }}</span>
       </div>
-      <div class="stat-box">
-        <span class="stat-number">{{ stats.totalVersions }}</span>
-        <span class="stat-label">{{ t('hills.statVersions') }}</span>
+      <div class="stat-pill">
+        <strong class="stat-num">{{ stats.totalVersions }}</strong>
+        <span class="stat-lbl">{{ t('hills.statVersions') }}</span>
       </div>
     </div>
 
@@ -462,7 +467,7 @@ onMounted(() => {
     <transition name="fade">
       <div v-if="message" :class="['alert', message.type]">
         <span>{{ message.text }}</span>
-        <button class="alert-close" @click="message = null">✕</button>
+        <button type="button" class="alert-close" @click="message = null">✕</button>
       </div>
     </transition>
 
@@ -476,31 +481,34 @@ onMounted(() => {
           :placeholder="t('hills.searchPh')"
           class="search-input"
         />
-        <button v-if="searchQuery" @click="searchQuery = ''" class="clear-search">✕</button>
+        <button v-if="searchQuery" type="button" @click="searchQuery = ''" class="clear-search">✕</button>
       </div>
 
-      <!-- Filtry rodzajów skoczni -->
       <div class="type-filter-group">
         <button
+          type="button"
           :class="['filter-btn', { active: selectedTypeFilter === 'ALL' }]"
           @click="selectedTypeFilter = 'ALL'"
         >
           {{ t('hills.filterAll') }}
         </button>
         <button
-          :class="['filter-btn flying', { active: selectedTypeFilter === 'FLYING' }]"
+          type="button"
+          :class="['filter-btn', { active: selectedTypeFilter === 'FLYING' }]"
           @click="selectedTypeFilter = 'FLYING'"
         >
           {{ t('hills.filterFlying') }}
         </button>
         <button
-          :class="['filter-btn large', { active: selectedTypeFilter === 'LARGE' }]"
+          type="button"
+          :class="['filter-btn', { active: selectedTypeFilter === 'LARGE' }]"
           @click="selectedTypeFilter = 'LARGE'"
         >
           {{ t('hills.filterLarge') }}
         </button>
         <button
-          :class="['filter-btn normal', { active: selectedTypeFilter === 'NORMAL' }]"
+          type="button"
+          :class="['filter-btn', { active: selectedTypeFilter === 'NORMAL' }]"
           @click="selectedTypeFilter = 'NORMAL'"
         >
           {{ t('hills.filterNormal') }}
@@ -552,230 +560,206 @@ onMounted(() => {
     <!-- Stan ładowania -->
     <SkiLoader v-if="loading">{{ t('hills.loading') }}</SkiLoader>
 
-    <!-- Lista Kompleksów (Poziom 1) -->
-    <div v-else-if="filteredComplexes.length > 0" class="complexes-grid">
-      <div
-        v-for="complex in filteredComplexes"
-        :key="complex.place"
-        class="complex-card"
-      >
-        <!-- Nagłówek kompleksu (Poziom 1) -->
-        <div class="complex-header">
-          <div class="complex-title-group">
-            <CountryFlag :code="complex.country_code" size="lg" />
-            <div>
-              <h3 class="complex-place">{{ complex.place }}</h3>
-              <span class="complex-country-pill">{{ complex.country_code }}</span>
-            </div>
-          </div>
-
-          <div class="complex-meta">
-            <span class="types-count-tag">
-              {{ complex.types.length }}
-              {{ complex.types.length === 1 ? t('hills.objects1') : t('hills.objectsMany') }}
-            </span>
-            <button
-              v-if="auth.isAdmin.value"
-              @click="openAddModal(complex)"
-              class="btn-subtle-add"
-              :title="t('hills.addVersionTitle')"
-            >
-              {{ t('hills.addVersionBtn') }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Lista rodzajów skoczni w kompleksie (Poziom 2) -->
-        <div class="types-container">
-          <div
-            v-for="typeGroup in complex.types"
-            :key="typeGroup.type"
-            :class="['type-group-card', typeGroup.type.toLowerCase()]"
-          >
-            <!-- Nagłówek rodzaju skoczni -->
-            <div class="type-header">
-              <div class="type-label-box">
-                <span class="type-icon">{{ getTypeIcon(resolveDisplayHillType(typeGroup)) }}</span>
-                <div>
-                  <h4 class="type-title">{{ formatHillTypeName(resolveDisplayHillType(typeGroup)) }}</h4>
-                  <span class="type-tech-tag">{{ resolveDisplayHillType(typeGroup) }}</span>
+    <!-- Jedna czysta tabela w stylu skijumping.pl -->
+    <div v-else-if="flatHillRows.length > 0" class="sj-table-wrap hills-table-wrap">
+      <table class="sj-table sj-sticky-first hills-table">
+        <thead>
+          <tr>
+            <th>{{ t('common.place') }}</th>
+            <th class="sj-center col-country">{{ t('common.country') }}</th>
+            <th>{{ t('hills.colProfileHs') }}</th>
+            <th class="sj-num">{{ t('hills.kPointSpec') }}</th>
+            <th>{{ t('hills.thRecord') }}</th>
+            <th class="sj-num">{{ t('hills.colSessions') }}</th>
+            <th class="sj-num">{{ t('common.actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template v-for="row in flatHillRows" :key="row.key">
+            <tr :class="{ 'row-expanded': row.isExpanded }">
+              <td class="td-place">
+                <div class="place-cell">
+                  <CountryFlag :code="row.complex.country_code" size="sm" />
+                  <span class="place-name">{{ row.complex.place }}</span>
                 </div>
-              </div>
-
-              <!-- Flaga aktualnej wersji -->
-              <div class="current-badge-pill">
-                <span class="pulse-dot"></span>
-                <span>{{ t('hills.currentBadge') }} {{ typeGroup.current_version.unit || 'HS' }} {{ typeGroup.current_version.size }}</span>
-              </div>
-            </div>
-
-            <!-- Prezentacja AKTUALNEJ wersji skoczni (Poziom 3) -->
-            <div class="current-version-panel">
-              <div class="specs-grid">
-                <div class="spec-cell highlight">
-                  <span class="spec-title">{{ t('hills.hillSizeSpec') }}</span>
-                  <span class="spec-value">{{ typeGroup.current_version.unit || 'HS' }} {{ typeGroup.current_version.size }}</span>
+              </td>
+              <td class="sj-center col-country">
+                <span class="sj-micro-tag">{{ row.complex.country_code }}</span>
+              </td>
+              <td class="td-profile">
+                <div class="profile-cell">
+                  <span :class="['hill-type-pill', row.displayType.toLowerCase()]">
+                    {{ formatHillTypeName(row.displayType) }}
+                  </span>
+                  <strong class="hs-val">{{ row.current.unit || 'HS' }} {{ row.current.size }}</strong>
                 </div>
-
-                <div class="spec-cell">
-                  <span class="spec-title">{{ t('hills.kPointSpec') }}</span>
-                  <span class="spec-value">
-                    {{ typeGroup.current_version.k_point ? `K-${typeGroup.current_version.k_point}` : '-' }}
+              </td>
+              <td class="sj-num">
+                <span v-if="row.current.k_point" class="k-val">K-{{ row.current.k_point }}</span>
+                <span v-else class="text-dim">—</span>
+              </td>
+              <td class="td-record">
+                <div v-if="row.current.record" class="record-cell">
+                  <strong class="record-dist">{{ row.current.record }} m</strong>
+                  <span v-if="row.current.record_holder" class="record-holder">
+                    {{ row.current.record_holder }}
                   </span>
                 </div>
-
-                <div class="spec-cell">
-                  <span class="spec-title">{{ t('hills.recordSpec') }}</span>
-                  <span class="spec-value record-val" v-if="typeGroup.current_version.record">
-                    {{ typeGroup.current_version.record }} m
-                    <small v-if="typeGroup.current_version.record_holder" class="holder-name">
-                      ({{ typeGroup.current_version.record_holder }})
-                    </small>
-                  </span>
-                  <span v-else class="spec-value text-dim">-</span>
-                </div>
-
-                <div class="spec-cell">
-                  <span class="spec-title">{{ t('hills.activitySpec') }}</span>
-                  <span class="spec-value" v-if="typeGroup.current_version.total_sessions">
-                    {{ formatSessionsCount(typeGroup.current_version.total_sessions) }}
-                    <small v-if="typeGroup.current_version.last_session_date" class="date-dim">
-                      ({{ t('hills.lastDate') }} {{ typeGroup.current_version.last_session_date }})
-                    </small>
-                  </span>
-                  <span v-else class="spec-value text-dim">{{ t('hills.noSessionsPlayed') }}</span>
-                </div>
-              </div>
-
-              <!-- Narzędzia edycji i łączenia aktualnej dla Admina -->
-              <div v-if="auth.isAdmin.value" class="admin-quick-actions">
-                <label class="merge-checkbox-label" :title="t('hills.mergeCheckboxTitle')">
-                  <input
-                    type="checkbox"
-                    :checked="selectedMergeIds.includes(typeGroup.current_version.hill_id)"
-                    @change="toggleMergeSelection(typeGroup.current_version)"
-                  />
-                  <span>{{ t('hills.mergeCheckbox') }}</span>
-                </label>
-                <button
-                  @click="openEditModal(typeGroup.current_version)"
-                  class="btn-icon edit"
-                  :title="t('hills.editCurrentTitle')"
+                <span v-else class="text-dim">—</span>
+              </td>
+              <td class="sj-num">
+                <span
+                  v-if="row.current.total_sessions"
+                  class="sessions-count"
+                  :title="row.current.last_session_date ? `${t('hills.lastDate')} ${row.current.last_session_date}` : ''"
                 >
-                  ✏️ {{ t('hills.editVerTitle') }}
-                </button>
-              </div>
-            </div>
-
-            <!-- Historia wersji (Rozwijana sekcja dla Poziomu 3) -->
-            <div class="history-section">
-              <button
-                class="history-toggle-btn"
-                @click="toggleHistory(complex.place, typeGroup.type)"
-              >
-                <span>
-                  {{ t('hills.historyLabel', { count: typeGroup.versions.length }) }}
+                  <strong>{{ row.current.total_sessions }}</strong>
+                  <small v-if="row.current.last_season" class="season-dim">({{ row.current.last_season }})</small>
                 </span>
-                <span class="toggle-arrow">
-                  {{ isHistoryExpanded(complex.place, typeGroup.type) ? `▲ ${t('common.collapse')}` : `▼ ${t('common.expand')}` }}
-                </span>
-              </button>
-
-              <div
-                v-if="isHistoryExpanded(complex.place, typeGroup.type)"
-                class="history-table-wrapper sj-table-wrap"
-              >
-                <table class="history-table sj-table">
-                  <thead>
-                    <tr>
-                      <th>{{ t('common.status') }}</th>
-                      <th>{{ t('hills.thVersionId') }}</th>
-                      <th>{{ t('hills.thParams') }}</th>
-                      <th>{{ t('hills.thRecord') }}</th>
-                      <th>{{ t('hills.thSessionsLast') }}</th>
-                      <th v-if="auth.isAdmin.value" class="sj-num">{{ t('hills.thManage') }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="ver in typeGroup.versions"
-                      :key="ver.hill_id"
-                      :class="{ 'current-row': ver.is_current }"
+                <span v-else class="text-dim">0</span>
+              </td>
+              <td class="sj-num td-actions">
+                <div class="row-actions">
+                  <template v-if="auth.isAdmin.value">
+                    <label class="merge-checkbox-label compact" :title="t('hills.mergeCheckboxTitle')">
+                      <input
+                        type="checkbox"
+                        :checked="selectedMergeIds.includes(row.current.hill_id)"
+                        @change="toggleMergeSelection(row.current)"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      @click="openEditModal(row.current)"
+                      class="btn-mini edit"
+                      :title="t('hills.editCurrentTitle')"
                     >
-                      <td>
-                        <span v-if="ver.is_current" class="status-badge current">
-                          {{ t('hills.statusCurrent') }}
-                        </span>
-                        <span v-else class="status-badge historical">
-                          {{ t('hills.statusHistorical') }}
-                        </span>
-                      </td>
-                      <td>
-                        <code class="hill-code">{{ ver.hill_id }}</code>
-                      </td>
-                      <td>
-                        <strong>{{ ver.unit || 'HS' }} {{ ver.size }}</strong>
-                        <span v-if="ver.k_point" class="k-dim"> (K-{{ ver.k_point }})</span>
-                      </td>
-                      <td>
-                        <span v-if="ver.record">
-                          <strong>{{ ver.record }} m</strong>
-                          <small v-if="ver.record_holder" class="holder-dim">
-                            - {{ ver.record_holder }}
-                          </small>
-                        </span>
-                        <span v-else class="text-dim">-</span>
-                      </td>
-                      <td>
-                        <span v-if="ver.total_sessions">
-                          {{ formatSessionsCount(ver.total_sessions) }}
-                          <small v-if="ver.last_season" class="season-dim">
-                            ({{ t('hills.lastSeason', { season: ver.last_season }) }})
-                          </small>
-                        </span>
-                        <span v-else class="text-dim">-</span>
-                      </td>
-                      <td v-if="auth.isAdmin.value" style="text-align: right">
-                        <div class="actions-flex">
-                          <label class="merge-checkbox-label compact" :title="t('hills.mergeCompactTitle')">
-                            <input
-                              type="checkbox"
-                              :checked="selectedMergeIds.includes(ver.hill_id)"
-                              @change="toggleMergeSelection(ver)"
-                            />
-                          </label>
-                          <button
-                            v-if="!ver.is_current"
-                            @click="handleSetCurrent(ver)"
-                            class="btn-set-current"
-                            :title="t('hills.setCurrentTitle')"
-                          >
-                            {{ t('hills.setCurrentBtn') }}
-                          </button>
-                          <button
-                            @click="openEditModal(ver)"
-                            class="btn-mini edit"
-                            :title="t('hills.editVerTitle')"
-                          >
-                            ✏️
-                          </button>
-                          <button
-                            @click="handleDeleteVersion(ver)"
-                            class="btn-mini delete"
-                            :title="t('hills.delVerTitle')"
-                          >
-                            🗑️
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+                      ✏️
+                    </button>
+                    <button
+                      type="button"
+                      @click="openAddModal(row.complex, row.typeGroup.type)"
+                      class="btn-mini add"
+                      :title="t('hills.addVersionTitle')"
+                    >
+                      +
+                    </button>
+                  </template>
+                  <button
+                    v-if="row.olderVersionsCount > 0 || auth.isAdmin.value"
+                    type="button"
+                    class="btn-versions-toggle"
+                    :class="{ expanded: row.isExpanded }"
+                    @click="toggleHistory(row.complex.place, row.typeGroup.type)"
+                    :title="t('hills.historyLabel', { count: row.typeGroup.versions.length })"
+                  >
+                    <span>{{ t('hills.versionsBtn', { count: row.typeGroup.versions.length }) }}</span>
+                    <span class="chevron">{{ row.isExpanded ? '▴' : '▾' }}</span>
+                  </button>
+                  <span v-else class="text-dim">—</span>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Pod-wiersz z historią wersji obiektu -->
+            <tr v-if="row.isExpanded" class="versions-subrow">
+              <td colspan="7" class="versions-subcell">
+                <div class="sj-table-wrap subtable-wrap">
+                  <table class="sj-table density-compact sj-table--no-zebra sub-versions-table">
+                    <thead>
+                      <tr>
+                        <th>{{ t('common.status') }}</th>
+                        <th>{{ t('hills.thVersionId') }}</th>
+                        <th>{{ t('hills.thParams') }}</th>
+                        <th>{{ t('hills.thRecord') }}</th>
+                        <th>{{ t('hills.thSessionsLast') }}</th>
+                        <th v-if="auth.isAdmin.value" class="sj-num">{{ t('hills.thManage') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="ver in row.typeGroup.versions"
+                        :key="ver.hill_id"
+                        :class="{ 'current-row': ver.is_current }"
+                      >
+                        <td>
+                          <span v-if="ver.is_current" class="status-badge current">
+                            {{ t('hills.statusCurrent') }}
+                          </span>
+                          <span v-else class="status-badge historical">
+                            {{ t('hills.statusHistorical') }}
+                          </span>
+                        </td>
+                        <td>
+                          <code class="hill-code">{{ ver.hill_id }}</code>
+                        </td>
+                        <td>
+                          <strong>{{ ver.unit || 'HS' }} {{ ver.size }}</strong>
+                          <span v-if="ver.k_point" class="k-dim"> (K-{{ ver.k_point }})</span>
+                        </td>
+                        <td>
+                          <span v-if="ver.record">
+                            <strong>{{ ver.record }} m</strong>
+                            <small v-if="ver.record_holder" class="holder-dim">
+                              · {{ ver.record_holder }}
+                            </small>
+                          </span>
+                          <span v-else class="text-dim">—</span>
+                        </td>
+                        <td>
+                          <span v-if="ver.total_sessions">
+                            {{ formatSessionsCount(ver.total_sessions) }}
+                            <small v-if="ver.last_season" class="season-dim">
+                              ({{ t('hills.lastSeason', { season: ver.last_season }) }})
+                            </small>
+                          </span>
+                          <span v-else class="text-dim">—</span>
+                        </td>
+                        <td v-if="auth.isAdmin.value" class="sj-num">
+                          <div class="actions-flex">
+                            <label class="merge-checkbox-label compact" :title="t('hills.mergeCompactTitle')">
+                              <input
+                                type="checkbox"
+                                :checked="selectedMergeIds.includes(ver.hill_id)"
+                                @change="toggleMergeSelection(ver)"
+                              />
+                            </label>
+                            <button
+                              v-if="!ver.is_current"
+                              type="button"
+                              @click="handleSetCurrent(ver)"
+                              class="btn-set-current"
+                              :title="t('hills.setCurrentTitle')"
+                            >
+                              {{ t('hills.setCurrentBtn') }}
+                            </button>
+                            <button
+                              type="button"
+                              @click="openEditModal(ver)"
+                              class="btn-mini edit"
+                              :title="t('hills.editVerTitle')"
+                            >
+                              ✏️
+                            </button>
+                            <button
+                              type="button"
+                              @click="handleDeleteVersion(ver)"
+                              class="btn-mini delete"
+                              :title="t('hills.delVerTitle')"
+                            >
+                              🗑️
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
     </div>
 
     <!-- Pusty wynik filtrowania -->
@@ -783,7 +767,7 @@ onMounted(() => {
       <span class="no-results-icon">🏔️</span>
       <h3>{{ t('hills.emptyTitle') }}</h3>
       <p>{{ t('hills.emptyDesc') }}</p>
-      <button @click="searchQuery = ''; selectedTypeFilter = 'ALL'" class="btn-primary">
+      <button type="button" @click="searchQuery = ''; selectedTypeFilter = 'ALL'" class="btn-primary">
         {{ t('common.clearFilters') }}
       </button>
     </div>
@@ -793,7 +777,7 @@ onMounted(() => {
       <div class="modal-card">
         <div class="modal-header">
           <h3>{{ t('hills.modalAddTitle') }}</h3>
-          <button class="modal-close-btn" @click="showAddModal = false">✕</button>
+          <button type="button" class="modal-close-btn" @click="showAddModal = false">✕</button>
         </div>
         <p class="modal-subtitle">
           {{ t('hills.modalAddSub') }}
@@ -898,10 +882,10 @@ onMounted(() => {
         </div>
 
         <div class="modal-actions">
-          <button @click="showAddModal = false" class="btn-cancel" :disabled="isSaving">
+          <button type="button" @click="showAddModal = false" class="btn-cancel" :disabled="isSaving">
             {{ t('common.cancel') }}
           </button>
-          <button @click="saveNewVersion" class="btn-primary" :disabled="isSaving">
+          <button type="button" @click="saveNewVersion" class="btn-primary" :disabled="isSaving">
             {{ isSaving ? t('hills.saving') : t('hills.saveNewBtn') }}
           </button>
         </div>
@@ -913,7 +897,7 @@ onMounted(() => {
       <div class="modal-card">
         <div class="modal-header">
           <h3>{{ t('hills.modalEditTitleId', { id: editingVersionId || '' }) }}</h3>
-          <button class="modal-close-btn" @click="showEditModal = false">✕</button>
+          <button type="button" class="modal-close-btn" @click="showEditModal = false">✕</button>
         </div>
         <p class="modal-subtitle">
           {{ t('hills.modalEditSub') }}
@@ -982,17 +966,17 @@ onMounted(() => {
         </div>
 
         <div class="modal-actions">
-          <button @click="showEditModal = false" class="btn-cancel" :disabled="isSaving">
+          <button type="button" @click="showEditModal = false" class="btn-cancel" :disabled="isSaving">
             {{ t('common.cancel') }}
           </button>
-          <button @click="saveEditVersion" class="btn-primary" :disabled="isSaving">
+          <button type="button" @click="saveEditVersion" class="btn-primary" :disabled="isSaving">
             {{ isSaving ? t('hills.saving') : t('hills.saveEditBtn') }}
           </button>
         </div>
       </div>
     </div>
 
-    <!-- Niestandardowy modal potwierdzenia akcji (zamiast window.confirm) -->
+    <!-- Modal potwierdzenia akcji -->
     <div v-if="showConfirmModal && confirmAction && auth.isAdmin.value" class="modal-overlay" @click.self="showConfirmModal = false">
       <div class="modal-card confirm-dialog">
         <div class="confirm-icon">⚠️</div>
@@ -1000,10 +984,10 @@ onMounted(() => {
         <p class="confirm-text">{{ confirmAction.text }}</p>
 
         <div class="modal-actions">
-          <button @click="showConfirmModal = false" class="btn-cancel" :disabled="isSaving">
+          <button type="button" @click="showConfirmModal = false" class="btn-cancel" :disabled="isSaving">
             {{ t('common.cancel') }}
           </button>
-          <button @click="executeConfirmAction" class="btn-primary" :disabled="isSaving">
+          <button type="button" @click="executeConfirmAction" class="btn-primary" :disabled="isSaving">
             {{ isSaving ? t('common.processing') : t('common.confirm') }}
           </button>
         </div>
@@ -1013,10 +997,10 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.page {
+.hills-page {
   background: var(--color-surface);
-  padding: 24px 28px;
-  border-radius: 12px;
+  padding: 20px 24px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
 }
 
@@ -1024,83 +1008,83 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
   border-bottom: 1px solid var(--color-border-subtle);
-  padding-bottom: 16px;
-  gap: 16px;
+  padding-bottom: 12px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 
 .title-with-badge {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .header-row h2 {
   margin: 0;
   color: var(--color-text);
-  font-size: 1.55em;
+  font-size: 1.45rem;
   font-weight: 800;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.02em;
 }
 
 .hierarchy-pill {
   background: var(--color-primary-soft);
   color: var(--color-primary);
-  font-size: 0.76em;
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 4px 10px;
+  padding: 2px 9px;
   border-radius: 999px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .subtitle {
-  margin: 6px 0 0 0;
+  margin: 4px 0 0 0;
   color: var(--color-text-muted);
-  font-size: 0.9em;
+  font-size: 0.86rem;
   line-height: 1.4;
 }
 
-/* Pasek statystyk */
-.stats-overview {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.stat-box {
-  background: var(--color-surface-subtle);
-  border-bottom: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 12px 16px;
+/* Zwarty pasek statystyk */
+.stats-strip {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
-.stat-number {
-  font-size: 1.6em;
+.stat-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.stat-num {
+  font-size: 0.98rem;
   font-weight: 800;
   color: var(--color-primary);
   font-variant-numeric: tabular-nums;
 }
 
-.stat-label {
-  font-size: 0.82em;
+.stat-lbl {
+  font-size: 0.78rem;
   color: var(--color-text-muted);
   font-weight: 500;
 }
 
 /* Alert */
 .alert {
-  padding: 12px 16px;
-  border-radius: 8px;
-  margin-bottom: 20px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  margin-bottom: 14px;
   font-weight: 500;
-  font-size: 0.9em;
+  font-size: 0.86rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1119,7 +1103,7 @@ onMounted(() => {
   background: none;
   border: none;
   color: inherit;
-  font-size: 1.1em;
+  font-size: 1rem;
   cursor: pointer;
   padding: 0 4px;
 }
@@ -1129,75 +1113,77 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
-  gap: 14px;
+  margin-bottom: 14px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .search-box {
   position: relative;
   flex: 1;
-  min-width: 280px;
+  min-width: 240px;
 }
 
 .search-icon {
   position: absolute;
-  left: 12px;
+  left: 11px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--color-text-muted);
-  font-size: 0.9em;
+  font-size: 0.86rem;
+  pointer-events: none;
 }
 
 .search-input {
   width: 100%;
-  padding: 9px 36px 9px 34px;
+  padding: 8px 34px 8px 32px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  font-size: 0.9em;
+  border-radius: var(--radius-md);
+  font-size: 0.86rem;
   box-sizing: border-box;
   background: var(--color-surface-subtle);
   color: var(--color-text);
-  transition: all 0.2s;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .search-input:focus {
   outline: none;
   border-color: var(--color-primary);
   background: var(--color-surface);
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
 }
 
 .clear-search {
   position: absolute;
-  right: 10px;
+  right: 8px;
   top: 50%;
   transform: translateY(-50%);
   background: none;
   border: none;
   color: var(--color-text-muted);
   cursor: pointer;
-  font-size: 0.9em;
+  font-size: 0.86rem;
 }
 
 .type-filter-group {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   background: var(--color-surface-subtle);
-  padding: 4px;
-  border-radius: 8px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+  flex-wrap: wrap;
 }
 
 .filter-btn {
-  background: none;
+  background: transparent;
   border: none;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 0.84em;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .filter-btn:hover {
@@ -1207,318 +1193,185 @@ onMounted(() => {
 .filter-btn.active {
   background: var(--color-surface);
   color: var(--color-primary);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 
 .count-badge {
   background: var(--color-surface-subtle);
-  padding: 6px 12px;
-  border-radius: 20px;
-  color: var(--color-text-secondary);
-  font-size: 0.82em;
-  font-weight: 600;
-}
-
-/* Siatka kompleksów (Poziom 1) */
-.complexes-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.complex-card {
   border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-  transition: border-color 0.2s;
-}
-
-.complex-card:hover {
-  border-color: var(--color-border);
-}
-
-.complex-header {
-  background: var(--color-surface-subtle);
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.complex-title-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.complex-flag {
-  font-size: 1.35em;
-  line-height: 1;
-}
-
-.complex-place {
-  margin: 0;
-  font-size: 1.1em;
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.complex-country-pill {
-  font-family: monospace;
-  font-weight: 700;
-  color: var(--color-text-muted);
-  font-size: 0.78em;
-  letter-spacing: 0.5px;
-}
-
-.complex-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.types-count-tag {
-  background: var(--color-border);
-  color: var(--color-text-secondary);
-  font-size: 0.74em;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.btn-subtle-add {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  color: var(--color-primary);
-  font-size: 0.78em;
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 5px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.btn-subtle-add:hover {
-  background: var(--color-primary-soft);
-  border-color: var(--color-primary);
-}
-
-/* Kontener rodzajów skoczni (Poziom 2) */
-.types-container {
-  padding: 8px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.type-group-card {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 6px;
-  background: var(--color-surface);
-  padding: 8px 10px;
-}
-
-.type-group-card.large {
-  border-left: 4px solid #f59e0b;
-}
-
-.type-group-card.normal {
-  border-left: 4px solid #3b82f6;
-}
-
-.type-group-card.flying {
-  border-left: 4px solid #ef4444;
-}
-
-.type-group-card.small {
-  border-left: 4px solid #10b981;
-}
-
-.type-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.type-label-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.type-icon {
-  font-size: 1.15em;
-}
-
-.type-title {
-  margin: 0;
-  font-size: 0.95em;
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.type-tech-tag {
-  font-size: 0.7em;
-  font-family: monospace;
-  color: var(--color-text-muted);
-  font-weight: 600;
-}
-
-.current-badge-pill {
-  background: var(--color-success-soft);
-  border: 1px solid var(--color-success-border);
-  color: var(--color-success-text);
-  font-size: 0.74em;
-  font-weight: 700;
-  padding: 2px 8px;
+  padding: 5px 10px;
   border-radius: 999px;
-  display: flex;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabela skoczni w stylu skijumping.pl */
+.hills-table-wrap {
+  margin-top: 2px;
+}
+
+.place-cell {
+  display: inline-flex;
   align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.place-name {
+  font-weight: 700;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.profile-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.hill-type-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.hill-type-pill.flying {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+}
+
+.hill-type-pill.large {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-border);
+}
+
+.hill-type-pill.normal,
+.hill-type-pill.medium {
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  border-color: var(--color-info-border);
+}
+
+.hill-type-pill.small {
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border-color: var(--color-success-border);
+}
+
+.hs-val {
+  color: var(--color-primary);
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+
+.k-val {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.record-cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.record-dist {
+  color: var(--color-warning-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.record-holder {
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+}
+
+.sessions-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--color-text);
+}
+
+.season-dim,
+.holder-dim,
+.k-dim {
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+}
+
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 5px;
 }
 
-.pulse-dot {
-  width: 6px;
-  height: 6px;
-  background: #22c55e;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
-}
-
-/* Panel aktualnej wersji (Poziom 3) */
-.current-version-panel {
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 5px;
-  padding: 6px 10px;
-  display: flex;
-  justify-content: space-between;
+.btn-versions-toggle {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.specs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 8px;
-  flex: 1;
-}
-
-.spec-cell {
-  display: flex;
-  flex-direction: column;
-}
-
-.spec-title {
-  font-size: 0.68em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  font-weight: 600;
-  letter-spacing: 0.5px;
-}
-
-.spec-value {
-  font-size: 0.92em;
-  font-weight: 700;
-  color: var(--color-text);
-  margin-top: 1px;
-}
-
-.spec-cell.highlight .spec-value {
-  color: var(--color-primary);
-  font-size: 1.0em;
-}
-
-.record-val {
-  color: var(--color-warning);
-}
-
-.holder-name {
-  color: var(--color-text-muted);
-  font-weight: 500;
-  font-size: 0.8em;
-}
-
-.date-dim {
-  color: var(--color-text-muted);
-  font-weight: normal;
-  font-size: 0.78em;
-}
-
-.admin-quick-actions {
-  display: flex;
   gap: 4px;
-}
-
-.btn-icon {
-  background: white;
-  border: 1px solid #cbd5e1;
-  padding: 4px 8px;
-  border-radius: 5px;
-  font-size: 0.78em;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
-  color: #334155;
-}
-.btn-icon:hover {
-  background: #e0f2fe;
-  border-color: #38bdf8;
-  color: #0369a1;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
 }
 
-/* Sekcja historii wersji */
-.history-section {
-  margin-top: 4px;
+.btn-versions-toggle:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
-.history-toggle-btn {
-  background: none;
-  border: none;
-  color: #64748b;
-  font-size: 0.78em;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 3px 0;
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  transition: color 0.2s;
+.btn-versions-toggle.expanded {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
-.history-toggle-btn:hover {
-  color: #0284c7;
+.btn-versions-toggle .chevron {
+  font-size: 0.72rem;
 }
 
-.toggle-arrow {
-  color: #0284c7;
+.hills-table tr.row-expanded > td {
+  background-color: var(--table-hover-bg);
 }
 
-.history-table-wrapper {
-  margin-top: 4px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+/* Pod-wiersz z wersjami */
+.versions-subrow > td.versions-subcell {
+  padding: 8px 12px 10px;
+  background: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--color-border);
 }
 
-.history-table {
-  font-size: 0.81em;
+.subtable-wrap {
+  border-color: var(--color-border-subtle);
 }
 
-.history-table tr.current-row {
+.sub-versions-table tr.current-row {
   background: var(--color-success-soft) !important;
 }
 
 .status-badge {
-  font-size: 0.74em;
+  font-size: 0.72rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 .status-badge.current {
   color: var(--color-success-text);
@@ -1529,42 +1382,27 @@ onMounted(() => {
 
 .hill-code {
   font-family: var(--font-mono);
-  font-size: 0.88em;
+  font-size: 0.78rem;
   color: var(--color-text-secondary);
 }
 
-.k-dim {
-  color: var(--color-text-muted);
-  font-size: 0.9em;
-}
-
-.holder-dim {
-  color: var(--color-text-muted);
-  font-size: 0.85em;
-}
-
-.season-dim {
-  color: var(--color-text-muted);
-  font-size: 0.85em;
-}
-
 .actions-flex {
-  display: flex;
+  display: inline-flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .btn-set-current {
   background: var(--color-info-soft);
   border: 1px solid var(--color-info-border);
   color: var(--color-info-text);
-  font-size: 0.78em;
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 4px 8px;
+  padding: 3px 8px;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: filter 0.15s ease;
   white-space: nowrap;
 }
 .btn-set-current:hover {
@@ -1574,33 +1412,40 @@ onMounted(() => {
 .btn-mini {
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
+  color: var(--color-text-secondary);
   padding: 3px 6px;
   border-radius: 4px;
   cursor: pointer;
-  font-size: 0.85em;
+  font-size: 0.8rem;
+  line-height: 1.1;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
-.btn-mini.edit:hover {
-  background: #e0f2fe;
+.btn-mini.edit:hover,
+.btn-mini.add:hover {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 .btn-mini.delete:hover {
-  background: #fee2e2;
-  border-color: #f87171;
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger-text);
 }
 
 /* Brak wyników */
 .no-results-card {
   text-align: center;
-  padding: 60px 20px;
+  padding: 48px 20px;
   background: var(--color-surface-subtle);
-  border: 2px dashed var(--color-border);
-  border-radius: 12px;
-  margin-top: 20px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  margin-top: 16px;
 }
 
 .no-results-icon {
-  font-size: 3em;
+  font-size: 2.5em;
   display: block;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .no-results-card h3 {
@@ -1615,41 +1460,50 @@ onMounted(() => {
 
 /* Przyciski standardowe */
 .btn-primary {
-  background: #0284c7;
-  color: white;
-  padding: 8px 16px;
+  background: var(--color-primary);
+  color: #ffffff;
+  padding: 8px 15px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-weight: 600;
+  font-size: 0.86rem;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  transition: background 0.2s;
+  transition: background-color 0.15s ease;
 }
-.btn-primary:hover {
-  background: #0369a1;
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .btn-cancel {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #475569;
-  padding: 8px 16px;
-  border-radius: 6px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-secondary);
+  padding: 8px 15px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 0.86rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
-.btn-cancel:hover {
-  background: #e2e8f0;
+.btn-cancel:hover:not(:disabled) {
+  background: var(--color-border);
+  color: var(--color-text);
 }
 
-/* Modal */
+/* Modal (pełne wsparcie Light & Dark Mode) */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.65);
+  background: rgba(2, 6, 23, 0.7);
+  backdrop-filter: blur(3px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -1658,12 +1512,16 @@ onMounted(() => {
 }
 
 .modal-card {
-  background: white;
-  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   max-width: 620px;
   width: 100%;
-  padding: 24px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 22px 24px;
+  box-shadow: var(--shadow-elevated);
 }
 
 .modal-header {
@@ -1671,34 +1529,39 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 4px;
+  gap: 10px;
 }
 
 .modal-header h3 {
   margin: 0;
-  color: #0f172a;
-  font-size: 1.25em;
-  font-weight: 800;
+  color: var(--color-text);
+  font-size: 1.15rem;
+  font-weight: 700;
 }
 
 .modal-close-btn {
   background: none;
   border: none;
-  font-size: 1.2em;
-  color: #94a3b8;
+  font-size: 1.2rem;
+  color: var(--color-text-muted);
   cursor: pointer;
+  padding: 2px 6px;
+}
+.modal-close-btn:hover {
+  color: var(--color-text);
 }
 
 .modal-subtitle {
-  margin: 0 0 18px 0;
-  color: #64748b;
-  font-size: 0.88em;
+  margin: 0 0 16px 0;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-bottom: 20px;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
 .form-group {
@@ -1708,26 +1571,30 @@ onMounted(() => {
 }
 
 .form-group label {
-  font-size: 0.78em;
+  font-size: 0.76rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--color-text-secondary);
 }
 
 .form-input {
-  padding: 8px 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 0.9em;
+  padding: 8px 11px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  box-sizing: border-box;
 }
 
 .form-input:focus {
   outline: none;
-  border-color: #0284c7;
+  border-color: var(--color-primary);
+  background: var(--color-surface);
 }
 
 .checkbox-group {
   grid-column: span 2;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .checkbox-label {
@@ -1735,16 +1602,16 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  font-size: 0.86em;
+  font-size: 0.85rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--color-text);
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 /* Potwierdzenie dialog */
@@ -1754,22 +1621,27 @@ onMounted(() => {
 }
 
 .confirm-icon {
-  font-size: 2.5em;
-  margin-bottom: 10px;
+  font-size: 2.2rem;
+  margin-bottom: 8px;
+}
+
+.confirm-dialog h3 {
+  color: var(--color-text);
+  margin: 0;
 }
 
 .confirm-text {
-  color: #475569;
-  font-size: 0.92em;
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
   line-height: 1.5;
-  margin: 10px 0 20px 0;
+  margin: 10px 0 18px 0;
 }
 
 .uppercase {
   text-transform: uppercase;
 }
 .text-dim {
-  color: #94a3b8;
+  color: var(--color-text-muted);
 }
 
 /* Admin Merge Bar & Checkboxes */
@@ -1781,10 +1653,10 @@ onMounted(() => {
   color: #f8fafc;
   border: 1px solid #334155;
   border-left: 4px solid #10b981;
-  border-radius: 12px;
-  padding: 14px 18px;
-  margin-bottom: 20px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+  border-radius: var(--radius-lg);
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-elevated);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1872,7 +1744,7 @@ onMounted(() => {
 }
 .merge-select {
   background: #0f172a;
-  color: white;
+  color: #f8fafc;
   border-color: #475569;
   flex: 1;
 }
@@ -1898,27 +1770,22 @@ onMounted(() => {
 .merge-checkbox-label {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.78em;
+  gap: 4px;
+  font-size: 0.76rem;
   font-weight: 600;
-  color: #0369a1;
-  background: #e0f2fe;
-  border: 1px solid #bae6fd;
-  padding: 3px 8px;
-  border-radius: 6px;
+  color: var(--color-info-text);
+  background: var(--color-info-soft);
+  border: 1px solid var(--color-info-border);
+  padding: 3px 6px;
+  border-radius: 4px;
   cursor: pointer;
 }
 .merge-checkbox-label.compact {
-  padding: 3px 6px;
-}
-
-.history-table-wrapper {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+  padding: 3px 5px;
 }
 
 @media (max-width: 768px), (max-width: 960px) and (max-height: 520px) {
-  .page {
+  .hills-page {
     padding: 12px 10px;
     width: 100%;
     max-width: 100%;
@@ -1926,68 +1793,28 @@ onMounted(() => {
     overflow-x: clip;
     box-sizing: border-box;
   }
-  .filter-bar,
-  .search-box,
-  .complexes-grid,
-  .complex-card,
-  .type-group-card,
-  .current-version-panel {
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    min-width: 0;
-  }
-  .search-input {
-    min-width: 0;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
   .header-row {
     flex-direction: column;
     align-items: stretch;
   }
-  .stats-overview {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-  }
-  .stat-box {
-    padding: 8px 10px;
-  }
-  .stat-number {
-    font-size: 1.25em;
-  }
   .filter-bar {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 8px;
   }
   .search-box {
     min-width: 0;
     flex: none;
   }
   .type-filter-group {
-    display: flex;
-    flex-wrap: wrap;
     width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    gap: 6px;
-    padding-bottom: 2px;
   }
   .filter-btn {
-    flex-shrink: 0;
+    flex: 1 1 auto;
+    text-align: center;
   }
-  .complexes-grid {
-    grid-template-columns: 1fr !important;
-  }
-  .specs-grid {
-    grid-template-columns: 1fr 1fr !important;
-  }
-  .type-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+  .col-country {
+    display: none;
   }
   .form-grid {
     grid-template-columns: 1fr;
@@ -2002,15 +1829,6 @@ onMounted(() => {
   .merge-target-picker {
     flex-direction: column;
     align-items: stretch;
-  }
-}
-
-@media (max-width: 480px) {
-  .stats-overview {
-    grid-template-columns: 1fr;
-  }
-  .specs-grid {
-    grid-template-columns: 1fr !important;
   }
 }
 </style>

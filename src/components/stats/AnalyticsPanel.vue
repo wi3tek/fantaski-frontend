@@ -1518,9 +1518,9 @@ const emptyRowColspan = computed(() => {
   border-radius: 10px;
   padding: 13px 14px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border-subtle);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1529,27 +1529,44 @@ const emptyRowColspan = computed(() => {
 
 .insight-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 12px -2px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-md);
 }
 
 .card-steal {
-  border-top: 4px solid #10b981;
-  background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 40%);
+  border-top: 3px solid var(--color-success);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.08) 0%, transparent 55%), var(--color-surface);
 }
 
 .card-anchor {
-  border-top: 4px solid #3b82f6;
-  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 40%);
+  border-top: 3px solid var(--color-primary);
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.08) 0%, transparent 55%), var(--color-surface);
 }
 
 .card-joker {
-  border-top: 4px solid #f59e0b;
-  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 40%);
+  border-top: 3px solid var(--color-warning);
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.09) 0%, transparent 55%), var(--color-surface);
 }
 
 .card-trap {
-  border-top: 4px solid #6366f1;
-  background: linear-gradient(180deg, #eef2ff 0%, #ffffff 40%);
+  border-top: 3px solid #6366f1;
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.08) 0%, transparent 55%), var(--color-surface);
+}
+
+:global(:root[data-theme="dark"]) .card-steal {
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.12) 0%, transparent 58%), var(--color-surface);
+}
+
+:global(:root[data-theme="dark"]) .card-anchor {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.12) 0%, transparent 58%), var(--color-surface);
+}
+
+:global(:root[data-theme="dark"]) .card-joker {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.13) 0%, transparent 58%), var(--color-surface);
+}
+
+:global(:root[data-theme="dark"]) .card-trap {
+  border-top-color: #818cf8;
+  background: linear-gradient(180deg, rgba(129, 140, 248, 0.14) 0%, transparent 58%), var(--color-surface);
 }
 
 .insight-header {
@@ -1565,11 +1582,42 @@ const emptyRowColspan = computed(() => {
   font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.04em;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
   white-space: nowrap;
+}
+
+.card-steal .insight-badge {
+  background: var(--color-success-soft);
+  border-color: var(--color-success-border);
+  color: var(--color-success-text);
+}
+
+.card-anchor .insight-badge {
+  background: var(--color-info-soft);
+  border-color: var(--color-info-border);
+  color: var(--color-info-text);
+}
+
+.card-joker .insight-badge {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
+.card-trap .insight-badge {
+  background: rgba(99, 102, 241, 0.12);
+  border-color: rgba(99, 102, 241, 0.28);
+  color: #4338ca;
+}
+
+:global(:root[data-theme="dark"]) .card-trap .insight-badge {
+  background: rgba(129, 140, 248, 0.18);
+  border-color: rgba(129, 140, 248, 0.34);
+  color: #c7d2fe;
 }
 
 .insight-val {
@@ -1596,11 +1644,11 @@ const emptyRowColspan = computed(() => {
 
 .insight-tag {
   background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-border);
   font-size: 0.72rem;
   padding: 1px 6px;
   border-radius: 4px;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-weight: 600;
 }
 
@@ -2050,7 +2098,7 @@ const emptyRowColspan = computed(() => {
 
 .axis-text {
   font-size: 11px;
-  fill: #64748b;
+  fill: var(--color-text-muted);
 }
 
 .axis-x {
@@ -2062,30 +2110,30 @@ const emptyRowColspan = computed(() => {
 }
 
 .date-label {
-  fill: #475569;
+  fill: var(--color-text-secondary);
   font-weight: 700;
 }
 
 .place-label {
-  fill: #94a3b8;
+  fill: var(--color-text-muted);
   font-size: 9.5px;
 }
 
 .axis-tick {
-  stroke: #cbd5e1;
+  stroke: var(--color-border-strong);
   stroke-width: 1;
 }
 
 .trend-path {
   fill: none;
-  stroke: #2563eb;
+  stroke: var(--color-primary);
   stroke-width: 2.5;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
 .trend-dot {
-  stroke: #ffffff;
+  stroke: var(--color-surface);
   stroke-width: 1.5;
 }
 
@@ -2108,13 +2156,13 @@ const emptyRowColspan = computed(() => {
 .trend-point-label {
   font-size: 10.5px;
   font-weight: 800;
-  fill: #0f172a;
+  fill: var(--color-text);
 }
 
 .trend-point-label-mobile {
   font-size: 11px;
   font-weight: 800;
-  fill: #0f172a;
+  fill: var(--color-text);
 }
 
 /* SCATTER CARD */
@@ -2279,8 +2327,8 @@ const emptyRowColspan = computed(() => {
     box-shadow: 0 2px 4px rgba(15, 23, 42, 0.04);
   }
   .analytics-m-card.is-expanded {
-    border-color: #93c5fd;
-    background: #f8fbff;
+    border-color: var(--color-info-border);
+    background: var(--color-primary-soft);
   }
   .amc-head {
     display: flex;

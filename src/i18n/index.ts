@@ -137,6 +137,73 @@ export function useI18n() {
     return code || ''
   }
 
+  const formatCompetitionTitle = (opts: {
+    sessionType?: string | null
+    title?: string | null
+    type?: string | null
+    hillSize?: number | string | null
+    hillType?: string | null
+  }): string => {
+    const st = String(opts.sessionType || '').trim().toUpperCase()
+    const rawTitle = String(opts.title || '').trim()
+    const titleLow = rawTitle.toLowerCase()
+    const compMode = String(opts.type || '').trim().toUpperCase()
+
+    let kindLabel = ''
+    if (st === 'QUA' || st === 'QUALIFICATION') {
+      kindLabel = translate('session.QUA')
+    } else if (st === 'TRIAL') {
+      kindLabel = translate('session.TRIAL')
+    } else if (st === 'TRAINING') {
+      const m =
+        titleLow.match(/(?:training|trening)\s*(\d+)/) ||
+        titleLow.match(/(\d+)(?:st|nd|rd|th)?\s*(?:official\s+)?(?:training|trening)/)
+      kindLabel = m ? `${translate('session.TRAINING')} ${m[1]}` : translate('session.TRAINING')
+    } else if (titleLow.includes('super team') || titleLow.includes('duet')) {
+      kindLabel = translate('comp.superTeam')
+    } else if (titleLow.includes('mixed')) {
+      kindLabel = translate('comp.mixedTeam')
+    } else if (compMode === 'TEAM' || /\bteam\b/.test(titleLow) || titleLow.includes('drużyn')) {
+      kindLabel = translate('comp.team')
+    } else {
+      kindLabel = translate('comp.individual')
+    }
+
+    let hs = Number(opts.hillSize || 0)
+    if (!Number.isFinite(hs) || hs <= 0) {
+      const hsMatch = rawTitle.match(/\bHS\s*(\d{2,3})\b/i)
+      if (hsMatch && hsMatch[1]) {
+        hs = Number(hsMatch[1])
+      }
+    }
+
+    if (Number.isFinite(hs) && hs > 0) {
+      return `${kindLabel} · HS ${Math.round(hs)}`
+    }
+    if (opts.hillType) {
+      return `${kindLabel} · ${formatHillType(opts.hillType)}`
+    }
+    return kindLabel
+  }
+
+  const formatTournamentLabel = (
+    tournamentTag?: string | null,
+    tournamentSeason?: string | number | null,
+    categoryCode?: string | null,
+  ): string => {
+    const tag = String(tournamentTag || '').trim().toUpperCase()
+    const yr = tournamentSeason != null ? String(tournamentSeason).trim() : ''
+    if (tag === 'TCS' || tag === 'RAW_AIR' || tag === 'PLANICA_7') {
+      const base = translate(`tournament.${tag}` as I18nKey)
+      return yr ? `${base} ${yr}` : base
+    }
+    const cat = String(categoryCode || '').trim().toUpperCase()
+    if (cat) {
+      return `${formatCategory(cat)} (${cat})`
+    }
+    return ''
+  }
+
   const formatStarts = (n: number): string =>
     `${n} ${pluralLookup(n, 'common.start1', 'common.start2', 'common.start5')}`
 
@@ -167,6 +234,8 @@ export function useI18n() {
     formatSessionType,
     formatHillType,
     formatCategory,
+    formatCompetitionTitle,
+    formatTournamentLabel,
     formatStarts,
     formatSessionsCount,
     formatJumpersCount,

@@ -577,7 +577,7 @@
 /* Responsywność wspólna */
 @media (max-width: 768px) {
   .admin-page {
-    padding: 12px 10px;
+    padding: 12px 10px calc(var(--bottom-tab-height, 60px) + env(safe-area-inset-bottom, 0px) + 20px);
   }
 
   .admin-card {
@@ -596,7 +596,15 @@
     gap: 12px;
   }
 
-  .filter-section {
+  .filter-section,
+  .filter-section.flex-1,
+  .filter-section.flex-3,
+  .flex-1,
+  .flex-3,
+  .control-group {
+    flex: none;
+    flex-basis: auto;
+    min-width: 0;
     width: 100%;
   }
 

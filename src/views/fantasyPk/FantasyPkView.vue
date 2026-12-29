@@ -47,6 +47,7 @@ const clubResp = ref<PkMyClubResponse | null>(null)
 const marketAthletes = ref<PkMarketAthlete[]>([])
 const marketSeasonCurrent = ref<string>('')
 const marketSeasonPrev = ref<string>('')
+const marketSeasonPrev2 = ref<string>('')
 const startListMeta = ref<PkStartListMeta>({ found: false, source_label: '', count: 0 })
 const standingsData = ref<PkStandingsResponse | null>(null)
 const leaguesData = ref<PkLeaguesResponse | null>(null)
@@ -333,6 +334,7 @@ const loadMarket = async () => {
     marketAthletes.value = res?.athletes || []
     marketSeasonCurrent.value = res?.season_current || ''
     marketSeasonPrev.value = res?.season_prev || ''
+    marketSeasonPrev2.value = res?.season_prev2 || ''
     startListMeta.value = res?.start_list || { found: false, source_label: '', count: 0 }
   } catch (e: any) {
     globalError.value = e?.message || t('fantasyPk.errorLoad')
@@ -1056,6 +1058,7 @@ onUnmounted(() => {
             :athletes="marketAthletes"
             :season-current="marketSeasonCurrent"
             :season-prev="marketSeasonPrev"
+            :season-prev2="marketSeasonPrev2"
             :start-list="startListMeta"
             :current-squad-codes="draftAllCodes"
             :country-counts="countryCounts"

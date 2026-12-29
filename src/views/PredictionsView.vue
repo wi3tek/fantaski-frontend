@@ -337,7 +337,7 @@ const showLegendModal = ref(false)
 const expandedPredRow = ref<string | null>(null)
 const isTableFullScreen = ref(false)
 
-// --- Stan Oficjalnej Listy Startowej FIS (PDF) ---
+// --- Stan Listy Zakwalifikowanych z QUA ---
 const officialStartList = ref<OfficialStartListResponse>({
   found: false,
   source_label: '',
@@ -586,6 +586,7 @@ const fetchOfficialStartList = async () => {
   const place = (currentHill.value.place || '').trim()
   const dateStr = (selectedDate.value || '').trim()
   const compType = (selectedCompetitionType.value || 'WC').trim()
+  const hillType = (currentHill.value.type || 'LARGE').trim()
   if (!place || !dateStr) {
     officialStartList.value = { found: false, source_label: '', count: 0, athletes: [] }
     useOfficialStartList.value = false
@@ -596,14 +597,14 @@ const fetchOfficialStartList = async () => {
   isFetchingStartList.value = true
   try {
     const data = await api.get<OfficialStartListResponse>(
-      `/prediction/start-list?hill_place=${encodeURIComponent(place)}&date=${encodeURIComponent(dateStr)}&competition_type=${encodeURIComponent(compType)}`
+      `/prediction/start-list?hill_place=${encodeURIComponent(place)}&date=${encodeURIComponent(dateStr)}&competition_type=${encodeURIComponent(compType)}&hill_type=${encodeURIComponent(hillType)}`
     )
     if (reqId !== startListRequestSeq) return
 
     if (data && data.found && Array.isArray(data.athletes) && data.athletes.length > 0) {
       officialStartList.value = {
         found: true,
-        source_label: data.source_label || 'Start List PDF',
+        source_label: data.source_label || 'QUA',
         count: data.count || data.athletes.length,
         athletes: data.athletes,
       }
@@ -622,7 +623,7 @@ const fetchOfficialStartList = async () => {
     }
   } catch (e) {
     if (reqId !== startListRequestSeq) return
-    console.warn('Nie udało się sprawdzić oficjalnej listy startowej PDF:', e)
+    console.warn('Nie udało się sprawdzić wyników kwalifikacji (QUA):', e)
     officialStartList.value = { found: false, source_label: '', count: 0, athletes: [] }
     useOfficialStartList.value = false
   } finally {
@@ -1064,11 +1065,14 @@ watch([selectedHillId, isCustomHill], () => {
   }
 })
 
-watch([selectedHillId, isCustomHill, customPlace, selectedDate, selectedCompetitionType], () => {
-  if (!isInitializing.value && !isSwitchingMode) {
-    scheduleFetchOfficialStartList()
-  }
-})
+watch(
+  [selectedHillId, isCustomHill, customPlace, customHillSize, customHillType, selectedDate, selectedCompetitionType],
+  () => {
+    if (!isInitializing.value && !isSwitchingMode) {
+      scheduleFetchOfficialStartList()
+    }
+  },
+)
 
 const onPredictionsKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Escape') {

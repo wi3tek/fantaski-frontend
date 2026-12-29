@@ -20,6 +20,11 @@ interface NextCompetition {
   date?: string
   time?: string
   competition_type?: string
+  session_type?: string
+  type?: string
+  season?: string
+  tournament_tag?: string | null
+  tournament_season?: string | null
   session_title?: string
   qualification?: {
     date?: string | null
@@ -57,6 +62,7 @@ interface RecentSessionItem {
   event_country: string
   category_code: string
   session_type: string
+  type?: string
   hillSize?: number | null
   hillType?: string
   season?: string
@@ -137,7 +143,7 @@ interface EsmStatusPayload {
 }
 
 const auth = useAuth()
-const { t, bcp47Locale, formatSessionType, formatHillType, formatStarts } = useI18n()
+const { t, bcp47Locale, formatSessionType, formatHillType, formatCompetitionTitle, formatTournamentLabel, formatStarts } = useI18n()
 
 const isLoading = ref(true)
 const dashboardData = ref<DashboardStatsPayload | null>(null)
@@ -170,6 +176,26 @@ const todayLabel = computed(() => {
 })
 
 const nextComp = computed(() => dashboardData.value?.next_competition || { found: false })
+const nextCompTournamentLabel = computed(() =>
+  nextComp.value.found
+    ? formatTournamentLabel(
+        nextComp.value.tournament_tag,
+        nextComp.value.tournament_season,
+        nextComp.value.competition_type,
+      )
+    : '',
+)
+const nextCompLocalizedTitle = computed(() =>
+  nextComp.value.found
+    ? formatCompetitionTitle({
+        sessionType: nextComp.value.session_type || 'COMPETITION',
+        title: nextComp.value.session_title,
+        type: nextComp.value.type,
+        hillSize: nextComp.value.hill_size,
+        hillType: nextComp.value.hill_type,
+      })
+    : '',
+)
 const latestSessions = computed(() => dashboardData.value?.latest_sessions || [])
 const topStandings = computed(() => dashboardData.value?.standings?.top5 || [])
 const standingsSeason = computed(() => dashboardData.value?.standings?.season || getCurrentFisSeason())
@@ -497,13 +523,15 @@ onUnmounted(() => {
 
         <div v-if="nextComp.found" class="hero-grid">
           <div class="hero-main">
+            <div v-if="nextCompTournamentLabel" class="hero-tour-row">
+              <span class="hero-tour-label">{{ nextCompTournamentLabel }}</span>
+            </div>
             <div class="hero-place-row">
               <CountryFlag :code="nextComp.country_code || nextComp.country" size="lg" />
               <div class="hero-place-copy">
                 <h2 class="hero-title">{{ nextComp.place }}</h2>
                 <p class="hero-sub">
-                  {{ nextComp.session_title || t('dash.mainComp') }}
-                  <span v-if="nextComp.competition_type"> · {{ nextComp.competition_type }}</span>
+                  {{ nextCompLocalizedTitle || t('dash.mainComp') }}
                 </p>
               </div>
             </div>
@@ -606,8 +634,16 @@ onUnmounted(() => {
                   {{ sessionTypeLabel(s.session_type) }}
                 </span>
                 <span v-if="s.category_code" class="cat-label">{{ s.category_code }}</span>
-                <span v-if="s.title && s.event_place && s.title !== s.event_place" class="sub-title">
-                  {{ s.title }}
+                <span class="sub-title">
+                  {{
+                    formatCompetitionTitle({
+                      sessionType: s.session_type,
+                      title: s.title,
+                      type: s.type,
+                      hillSize: s.hillSize,
+                      hillType: s.hillType,
+                    })
+                  }}
                 </span>
               </div>
 
@@ -1030,6 +1066,22 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 0.85rem;
+}
+
+.hero-tour-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hero-tour-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-cyan);
 }
 
 .hero-place-copy {
@@ -1817,15 +1869,36 @@ a.esm-player-chip:hover {
   .hero-main {
     flex: 0 0 auto;
     width: 100%;
+    gap: 0.55rem;
+  }
+
+  .hero-top-row {
+    align-items: center;
+    margin-bottom: 0.85rem;
+  }
+
+  .hero-datetime,
+  .hero-qual-row {
+    width: 100%;
   }
 
   .hero-side {
-    align-items: flex-start;
+    align-items: stretch;
     width: 100%;
   }
 
   .hero-countdown {
     align-items: flex-start;
+  }
+
+  .countdown-units {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .cd-unit {
+    flex: 1 1 0;
+    justify-content: center;
   }
 
   .hero-cta-wrap,

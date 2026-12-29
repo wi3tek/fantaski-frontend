@@ -17,7 +17,7 @@ import {
 const auth = useAuth()
 const route = useRoute()
 const router = useRouter()
-const { t, bcp47Locale, formatCategory, formatSessionsCount } = useI18n()
+const { t, bcp47Locale, formatCategory, formatSessionsCount, formatCompetitionTitle } = useI18n()
 
 const resultsStatusLabel = (status: NormalizedResultsStatus): string => {
   if (status === 'OFFICIAL') return t('sessions.resultsStatusOfficial')
@@ -55,6 +55,7 @@ interface SessionLight {
   event_country?: string
   category_code?: string
   session_type?: string
+  type?: string
   hillType?: string
   hillSize?: number
   season?: string
@@ -85,9 +86,39 @@ const filters = ref({
   date_to: '',
   session_type: '',
   category: '',
-  limit: 20,
+  limit: 30,
   skip: 0,
 })
+const hasMoreSessions = ref(false)
+
+const hasActiveFilters = computed(() =>
+  Boolean(
+    filters.value.date_from ||
+      filters.value.date_to ||
+      filters.value.session_type ||
+      filters.value.category,
+  ),
+)
+
+const getWarsawOffsetIso = (deltaDays: number): string => {
+  try {
+    const now = new Date()
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Warsaw',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now)
+    const y = Number(parts.find((p) => p.type === 'year')?.value)
+    const m = Number(parts.find((p) => p.type === 'month')?.value)
+    const d = Number(parts.find((p) => p.type === 'day')?.value)
+    const dt = new Date(Date.UTC(y, m - 1, d + deltaDays))
+    return dt.toISOString().slice(0, 10)
+  } catch {
+    const dt = new Date(Date.now() + deltaDays * 86400000)
+    return dt.toISOString().slice(0, 10)
+  }
+}
 
 const sessionTypeMap: Record<string, string> = {
   COMPETITION: 'Konkurs Główny',
@@ -130,7 +161,11 @@ const fetchSessions = async (append = false) => {
   }
 
   try {
-    const data: SessionLight[] = await api.post('/stats/sessions', filters.value)
+    const payload = hasActiveFilters.value
+      ? { ...filters.value }
+      : { ...filters.value, date_to: getWarsawOffsetIso(7) }
+    const data: SessionLight[] = await api.post('/stats/sessions', payload)
+    hasMoreSessions.value = Array.isArray(data) && data.length >= filters.value.limit
     if (append) {
       sessions.value = [...sessions.value, ...data]
     } else {
@@ -155,7 +190,7 @@ const applyFilters = () => {
 }
 
 const clearFilters = () => {
-  filters.value = { date_from: '', date_to: '', session_type: '', category: '', limit: 20, skip: 0 }
+  filters.value = { date_from: '', date_to: '', session_type: '', category: '', limit: 30, skip: 0 }
   fetchSessions(false)
 }
 
@@ -181,18 +216,19 @@ const isWithinOneMonth = (dateStr?: string | null): boolean => {
   return diffDays <= 31
 }
 
-const groupedSessionWeekends = computed(() => {
-  interface WeekendBucket {
-    key: string
-    eventId: string
-    place: string
-    country: string
-    category_code: string
-    season: string
-    minDate: string
-    maxDate: string
-    sessions: SessionLight[]
-  }
+interface WeekendBucket {
+  key: string
+  eventId: string
+  place: string
+  country: string
+  category_code: string
+  season: string
+  minDate: string
+  maxDate: string
+  sessions: SessionLight[]
+}
+
+const groupedSessionWeekends = computed<WeekendBucket[]>(() => {
   const buckets: WeekendBucket[] = []
   const byEventId = new Map<string, WeekendBucket>()
 
@@ -254,25 +290,108 @@ const groupedSessionWeekends = computed(() => {
     })
   }
 
-  buckets.sort((a, b) => {
-    const aLatestRes = a.sessions
-      .filter((s) => s.has_results)
-      .reduce((max, s) => ((s.date || '') > max ? s.date || '' : max), '')
-    const bLatestRes = b.sessions
-      .filter((s) => s.has_results)
-      .reduce((max, s) => ((s.date || '') > max ? s.date || '' : max), '')
-    const aHas = aLatestRes ? 1 : 0
-    const bHas = bLatestRes ? 1 : 0
-    if (aHas !== bHas) return bHas - aHas
-    if (aHas === 1 && aLatestRes !== bLatestRes) return bLatestRes.localeCompare(aLatestRes)
-    return (b.maxDate || '').localeCompare(a.maxDate || '')
+  const todayIso = getWarsawOffsetIso(0)
+  const todayMinus2Iso = getWarsawOffsetIso(-2)
+  const todayPlus7Iso = getWarsawOffsetIso(7)
+
+  const isImminentBucket = (b: WeekendBucket): boolean => {
+    const minD = b.minDate || ''
+    const maxD = b.maxDate || minD
+    if (!minD || !maxD) return false
+    if (minD > todayPlus7Iso || maxD < todayMinus2Iso) return false
+    // Jeśli weekend zakończył się przed dzisiejszym dniem i ma już wyniki konkursu, trafia do Rozegranych
+    if (maxD < todayIso && hasGroupCompetitionResults(b)) return false
+    return true
+  }
+
+  const currentGroups: WeekendBucket[] = []
+  const playedGroups: WeekendBucket[] = []
+
+  for (const b of buckets) {
+    if (!hasActiveFilters.value && isImminentBucket(b)) {
+      currentGroups.push(b)
+    } else {
+      playedGroups.push(b)
+    }
+  }
+
+  // Bieżący / najbliższy weekend: trwający dzisiaj lub najbliższy chronologicznie
+  currentGroups.sort((a, b) => {
+    const aActive = a.minDate <= todayIso && a.maxDate >= todayIso ? 0 : 1
+    const bActive = b.minDate <= todayIso && b.maxDate >= todayIso ? 0 : 1
+    if (aActive !== bActive) return aActive - bActive
+    return (a.minDate || '').localeCompare(b.minDate || '')
   })
-  return buckets
+
+  // Rozegrane: od najnowszych
+  playedGroups.sort((a, b) => {
+    const maxCmp = (b.maxDate || '').localeCompare(a.maxDate || '')
+    if (maxCmp !== 0) return maxCmp
+    return (b.minDate || '').localeCompare(a.minDate || '')
+  })
+
+  return [...currentGroups, ...playedGroups]
 })
 
-const isWeekendExpanded = (key: string, idx: number): boolean => {
+const sessionSections = computed(() => {
+  if (hasActiveFilters.value) {
+    return [
+      {
+        id: 'filtered',
+        title: '',
+        groups: groupedSessionWeekends.value,
+        defaultExpandFirst: true,
+      },
+    ]
+  }
+  const todayIso = getWarsawOffsetIso(0)
+  const todayMinus2Iso = getWarsawOffsetIso(-2)
+  const todayPlus7Iso = getWarsawOffsetIso(7)
+
+  const currentGroups: WeekendBucket[] = []
+  const playedGroups: WeekendBucket[] = []
+
+  for (const grp of groupedSessionWeekends.value) {
+    const minD = grp.minDate || ''
+    const maxD = grp.maxDate || minD
+    const inWindow = Boolean(minD && maxD && minD <= todayPlus7Iso && maxD >= todayMinus2Iso)
+    const finishedInPast = Boolean(maxD && maxD < todayIso && hasGroupCompetitionResults(grp))
+    if (inWindow && !finishedInPast) {
+      currentGroups.push(grp)
+    } else {
+      playedGroups.push(grp)
+    }
+  }
+
+  const out: Array<{
+    id: 'current' | 'played'
+    title: string
+    groups: WeekendBucket[]
+    defaultExpandFirst: boolean
+  }> = []
+
+  if (currentGroups.length > 0) {
+    out.push({
+      id: 'current',
+      title: t('sessions.sectionCurrentUpcoming'),
+      groups: currentGroups,
+      defaultExpandFirst: true,
+    })
+  }
+  if (playedGroups.length > 0) {
+    out.push({
+      id: 'played',
+      title: t('sessions.sectionPlayed'),
+      groups: playedGroups,
+      defaultExpandFirst: false,
+    })
+  }
+  return out
+})
+
+const isWeekendExpanded = (key: string, idx: number, defaultExpandFirst = false): boolean => {
   if (key in expandedWeekendKeys.value) return Boolean(expandedWeekendKeys.value[key])
-  return idx === 0
+  return defaultExpandFirst && idx === 0
 }
 
 const isTrainingOrTrialType = (raw?: string | null): boolean => {
@@ -288,8 +407,8 @@ const hasGroupCompetitionResults = (group: { sessions: SessionLight[] }): boolea
     (s) => String(s.session_type || '').trim().toUpperCase() === 'COMPETITION' && Boolean(s.has_results),
   )
 
-const toggleWeekendGroup = (key: string, idx: number) => {
-  const curr = isWeekendExpanded(key, idx)
+const toggleWeekendGroup = (key: string, idx: number, defaultExpandFirst = false) => {
+  const curr = isWeekendExpanded(key, idx, defaultExpandFirst)
   expandedWeekendKeys.value[key] = !curr
 }
 
@@ -455,95 +574,116 @@ onMounted(() => {
       </div>
 
       <div v-else-if="sessions.length > 0">
-        <!-- WIDOK GRUPOWANY WEEKENDAMI -->
-        <div v-if="sessionListMode === 'grouped'" class="weekend-groups-list">
+        <!-- WIDOK GRUPOWANY WEEKENDAMI (Flashscore / skijumping) -->
+        <div v-if="sessionListMode === 'grouped'" class="weekend-sections-wrap">
           <div
-            v-for="(grp, gIdx) in groupedSessionWeekends"
-            :key="grp.key"
-            class="weekend-group-card"
+            v-for="sec in sessionSections"
+            :key="sec.id"
+            class="weekend-section-block"
           >
-            <div class="wg-header" @click="toggleWeekendGroup(grp.key, gIdx)">
-              <div class="wg-left">
-                <span class="cal-chevron" :class="{ open: isWeekendExpanded(grp.key, gIdx) }">▸</span>
-                <CountryFlag
-                  v-if="grp.country"
-                  :code="grp.country"
-                  size="sm"
-                  :title="countries[grp.country] || grp.country"
-                />
-                <div class="wg-title-col">
-                  <div class="wg-title-line">
-                    <strong class="place-name">{{ grp.place }}</strong>
-                    <span v-if="grp.category_code" class="cat-chip">{{ grp.category_code }}</span>
-                    <span
-                      v-if="hasGroupTrainingResults(grp) && !hasGroupCompetitionResults(grp)"
-                      class="wg-training-note"
-                    >
-                      {{ t('sessions.trainingAvailable') }}
-                    </span>
-                  </div>
-                  <small class="wg-date-range">
-                    {{ grp.minDate }}<template v-if="grp.maxDate && grp.maxDate !== grp.minDate"> – {{ grp.maxDate }}</template>
-                    · {{ formatSessionsCount(grp.sessions.length) }}
-                  </small>
-                </div>
-              </div>
-              <div class="wg-actions" :class="{ 'is-single': !canRefreshWeekend(grp) }" @click.stop>
-                <button
-                  v-if="canRefreshWeekend(grp)"
-                  type="button"
-                  class="btn-weekend-refresh"
-                  :disabled="refreshingWeekendKey === grp.key"
-                  :title="t('sessions.refreshWeekend')"
-                  @click="refreshWeekendGroup(grp)"
-                >
-                  <AppIcon :name="refreshingWeekendKey === grp.key ? 'clock' : 'refresh'" :size="13" />
-                  <span>{{ refreshingWeekendKey === grp.key ? t('sessions.refreshingWeekend') : t('sessions.refreshWeekend') }}</span>
-                </button>
-                <RouterLink
-                  :to="getWeekendSummaryLink(grp)"
-                  class="btn-weekend-summary"
-                >
-                  <AppIcon name="table" :size="14" />
-                  <span>{{ t('sessions.weekendTableBtn') }}</span>
-                </RouterLink>
-              </div>
+            <div v-if="sec.title" class="weekend-section-head">
+              <span class="ws-eyebrow" :class="{ 'is-current': sec.id === 'current' }">
+                {{ sec.title }}
+              </span>
+              <span class="ws-count tabular-nums">{{ sec.groups.length }}</span>
             </div>
 
-            <div v-if="isWeekendExpanded(grp.key, gIdx)" class="wg-sessions-body">
+            <div class="weekend-groups-list">
               <div
-                v-for="s in grp.sessions"
-                :key="s._id"
-                class="cal-session-item"
+                v-for="(grp, gIdx) in sec.groups"
+                :key="grp.key"
+                class="weekend-group-card"
+                :class="{ 'is-current-card': sec.id === 'current' && gIdx === 0 }"
               >
-                <div class="cal-session-main">
-                  <span class="cal-session-date">
-                    {{ s.date || t('common.noDate') }}<template v-if="s.time"> · {{ s.time }}</template>
-                  </span>
-                  <span
-                    class="session-type-text"
-                    :class="(s.session_type || '').toLowerCase()"
-                  >
-                    {{ formatSessionType(s.session_type) }}
-                  </span>
-                  <span class="cal-session-title">
-                    {{ s.title || grp.place }}
-                  </span>
-                  <span v-if="s.hillSize" class="cal-session-hill">
-                    HS {{ s.hillSize }}
-                  </span>
-                  <span
-                    class="sess-status-text"
-                    :class="resultsStatusClass(resolveResultsStatus(s))"
-                    :title="resultsStatusTooltip(s) || undefined"
-                  >
-                    {{ resultsStatusLabel(resolveResultsStatus(s)) }}
-                  </span>
+                <div class="wg-header" @click="toggleWeekendGroup(grp.key, gIdx, sec.defaultExpandFirst)">
+                  <div class="wg-left">
+                    <span
+                      class="cal-chevron"
+                      :class="{ open: isWeekendExpanded(grp.key, gIdx, sec.defaultExpandFirst) }"
+                    >▸</span>
+                    <CountryFlag
+                      v-if="grp.country"
+                      :code="grp.country"
+                      size="sm"
+                      :title="countries[grp.country] || grp.country"
+                    />
+                    <div class="wg-title-col">
+                      <div class="wg-title-line">
+                        <strong class="place-name">{{ grp.place }}</strong>
+                        <span v-if="grp.category_code" class="cat-chip">{{ grp.category_code }}</span>
+                        <span
+                          v-if="hasGroupTrainingResults(grp) && !hasGroupCompetitionResults(grp)"
+                          class="wg-training-note"
+                        >
+                          {{ t('sessions.trainingAvailable') }}
+                        </span>
+                      </div>
+                      <small class="wg-date-range">
+                        {{ grp.minDate }}<template v-if="grp.maxDate && grp.maxDate !== grp.minDate"> – {{ grp.maxDate }}</template>
+                        · {{ formatSessionsCount(grp.sessions.length) }}
+                      </small>
+                    </div>
+                  </div>
+                  <div class="wg-actions" :class="{ 'is-single': !canRefreshWeekend(grp) }" @click.stop>
+                    <button
+                      v-if="canRefreshWeekend(grp)"
+                      type="button"
+                      class="btn-weekend-refresh"
+                      :disabled="refreshingWeekendKey === grp.key"
+                      :title="t('sessions.refreshWeekend')"
+                      @click="refreshWeekendGroup(grp)"
+                    >
+                      <AppIcon :name="refreshingWeekendKey === grp.key ? 'clock' : 'refresh'" :size="13" />
+                      <span>{{ refreshingWeekendKey === grp.key ? t('sessions.refreshingWeekend') : t('sessions.refreshWeekend') }}</span>
+                    </button>
+                    <RouterLink
+                      :to="getWeekendSummaryLink(grp)"
+                      class="btn-weekend-summary"
+                    >
+                      <AppIcon name="table" :size="13" />
+                      <span>{{ t('sessions.weekendTableBtn') }}</span>
+                    </RouterLink>
+                  </div>
                 </div>
-                <RouterLink :to="`/sessions/${s._id}`" class="row-action-link wg-details-btn">
-                  <span>{{ stripArrow(t('common.details')) }}</span>
-                  <AppIcon name="chevron-right" :size="14" />
-                </RouterLink>
+
+                <div v-if="isWeekendExpanded(grp.key, gIdx, sec.defaultExpandFirst)" class="wg-sessions-body">
+                  <div
+                    v-for="s in grp.sessions"
+                    :key="s._id"
+                    class="cal-session-item"
+                  >
+                    <div class="cal-session-main">
+                      <span class="cal-session-date">
+                        {{ s.date || t('common.noDate') }}<template v-if="s.time"> · {{ s.time }}</template>
+                      </span>
+                      <span
+                        class="cal-session-title session-type-text"
+                        :class="(s.session_type || '').toLowerCase()"
+                      >
+                        {{
+                          formatCompetitionTitle({
+                            sessionType: s.session_type,
+                            title: s.title,
+                            type: s.type,
+                            hillSize: s.hillSize,
+                            hillType: s.hillType,
+                          })
+                        }}
+                      </span>
+                      <span
+                        class="sess-status-text"
+                        :class="resultsStatusClass(resolveResultsStatus(s))"
+                        :title="resultsStatusTooltip(s) || undefined"
+                      >
+                        {{ resultsStatusLabel(resolveResultsStatus(s)) }}
+                      </span>
+                    </div>
+                    <RouterLink :to="`/sessions/${s._id}`" class="row-action-link wg-details-btn">
+                      <span>{{ stripArrow(t('common.details')) }}</span>
+                      <AppIcon name="chevron-right" :size="14" />
+                    </RouterLink>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -584,7 +724,17 @@ onMounted(() => {
                         {{ s.event_place || t('common.noPlace') }}
                       </RouterLink>
                     </div>
-                    <small v-if="s.title" class="session-sub-title">{{ s.title }}</small>
+                    <small class="session-sub-title">
+                      {{
+                        formatCompetitionTitle({
+                          sessionType: s.session_type,
+                          title: s.title,
+                          type: s.type,
+                          hillSize: s.hillSize,
+                          hillType: s.hillType,
+                        })
+                      }}
+                    </small>
                   </td>
                   <td>
                     <div class="type-status-inline">
@@ -642,7 +792,17 @@ onMounted(() => {
                 />
                 <span class="place-name">{{ s.event_place || t('common.noPlace') }}</span>
               </div>
-              <small v-if="s.title" class="session-sub-title smc-subtitle">{{ s.title }}</small>
+              <small class="session-sub-title smc-subtitle">
+                {{
+                  formatCompetitionTitle({
+                    sessionType: s.session_type,
+                    title: s.title,
+                    type: s.type,
+                    hillSize: s.hillSize,
+                    hillType: s.hillType,
+                  })
+                }}
+              </small>
               <div class="smc-bottom-row">
                 <span
                   class="sess-status-text"
@@ -661,7 +821,7 @@ onMounted(() => {
         </template>
       </div>
 
-      <div v-if="!errorMessage && sessions.length >= filters.limit" class="load-more-container">
+      <div v-if="!errorMessage && hasMoreSessions" class="load-more-container">
         <button @click="loadMore" :disabled="loadingMore" class="btn-load-more">
           {{ loadingMore ? t('common.loading') : t('sessions.loadOlder') }}
         </button>
@@ -988,18 +1148,63 @@ select.filter-input-sm {
   color: #ffffff;
 }
 
-/* Grupy weekendowe */
+/* Grupy weekendowe (Flashscore / skijumping) */
+.weekend-sections-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.weekend-section-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.weekend-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.ws-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.ws-eyebrow.is-current {
+  color: var(--color-primary);
+}
+
+.ws-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+}
+
 .weekend-groups-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .weekend-group-card {
-  border: none;
+  border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   background: var(--color-surface-subtle);
   overflow: hidden;
+}
+
+.weekend-group-card.is-current-card {
+  border-color: var(--color-info-border);
 }
 
 .wg-header {
@@ -1101,21 +1306,15 @@ select.filter-input-sm {
 
 .cal-session-title {
   font-size: 0.85em;
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.cal-session-hill {
-  font-size: 0.75em;
-  color: var(--color-text-muted);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .wg-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-weekend-summary {
@@ -1127,8 +1326,8 @@ select.filter-input-sm {
   color: #ffffff;
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
-  padding: 5px 11px;
-  font-size: 0.78em;
+  padding: 5px 10px;
+  font-size: 0.76em;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
@@ -1142,23 +1341,25 @@ select.filter-input-sm {
 }
 
 .btn-weekend-refresh {
-  background: transparent;
+  background: var(--color-surface);
   color: var(--color-text-secondary);
-  border: none;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  padding: 5px 8px;
-  font-size: 0.78em;
+  padding: 5px 9px;
+  font-size: 0.76em;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 30px;
-  transition: color 0.15s, background-color 0.15s;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
 }
 
 .btn-weekend-refresh:hover:not(:disabled) {
   color: var(--color-primary);
+  border-color: var(--color-primary);
   background: var(--color-primary-soft);
 }
 
@@ -1313,12 +1514,24 @@ select.filter-input-sm {
   .wg-header {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
-    padding: 12px;
+    gap: 8px;
+    padding: 11px 12px;
   }
   .wg-actions {
-    justify-content: space-between;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
     width: 100%;
+  }
+  .wg-actions .btn-weekend-refresh,
+  .wg-actions .btn-weekend-summary {
+    white-space: nowrap;
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    font-size: 0.76rem;
+    min-height: 30px;
   }
   .wg-actions.is-single {
     justify-content: stretch;

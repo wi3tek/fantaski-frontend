@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/i18n'
 import CountryFlag from '@/components/CountryFlag.vue'
 import FormStrip from '@/components/FormStrip.vue'
@@ -17,6 +17,7 @@ const props = defineProps<{
   athletes: PkMarketAthlete[]
   seasonCurrent?: string
   seasonPrev?: string
+  seasonPrev2?: string
   startList: PkStartListMeta
   currentSquadCodes: number[]
   countryCounts: Record<string, number>
@@ -50,8 +51,11 @@ defineExpose({ focusSearch })
 
 const searchQuery = ref('')
 const selectedCountry = ref('ALL')
-const sortBy = ref<'price_desc' | 'price_asc' | 'delta_desc' | 'avg_desc' | 'coc_pts_curr_desc' | 'coc_pts_prev_desc'>('price_desc')
+const sortBy = ref<
+  'price_desc' | 'price_asc' | 'delta_desc' | 'avg_desc' | 'coc_pts_curr_desc' | 'coc_pts_prev_desc'
+>('price_desc')
 const onlyStartList = ref<boolean>(false)
+const detailAthlete = ref<PkMarketAthlete | null>(null)
 
 const formatSeasonShort = (s?: string): string => {
   const yr = Number(s)
@@ -59,8 +63,19 @@ const formatSeasonShort = (s?: string): string => {
   return `${String(yr - 1).slice(-2)}/${String(yr).slice(-2)}`
 }
 
+const deriveOffsetSeason = (base?: string, delta = 0): string => {
+  const yr = Number(base)
+  if (!base || Number.isNaN(yr) || base.length !== 4) return ''
+  return formatSeasonShort(String(yr + delta))
+}
+
 const currSeasonLabel = computed(() => formatSeasonShort(props.seasonCurrent) || 'akt.')
-const prevSeasonLabel = computed(() => formatSeasonShort(props.seasonPrev) || 'poprz.')
+const prevSeasonLabel = computed(
+  () => formatSeasonShort(props.seasonPrev) || deriveOffsetSeason(props.seasonCurrent, -1) || 'poprz.',
+)
+const prev2SeasonLabel = computed(
+  () => formatSeasonShort(props.seasonPrev2) || deriveOffsetSeason(props.seasonCurrent, -2) || '-2',
+)
 
 watch(
   () => props.startList.found,
@@ -71,6 +86,32 @@ watch(
   },
   { immediate: true },
 )
+
+const openAthleteDetail = (ath: PkMarketAthlete) => {
+  detailAthlete.value = ath
+}
+
+const closeAthleteDetail = () => {
+  detailAthlete.value = null
+}
+
+const onKeydown = (ev: KeyboardEvent) => {
+  if (ev.key === 'Escape' && detailAthlete.value) {
+    closeAthleteDetail()
+  }
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', onKeydown)
+  }
+})
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', onKeydown)
+  }
+})
 
 const squadSet = computed(() => new Set(props.currentSquadCodes))
 
@@ -119,6 +160,18 @@ const getPickDisabledReason = (athlete: PkMarketAthlete): string | null => {
     })
   }
   return null
+}
+
+const handlePickFromModal = (athlete: PkMarketAthlete) => {
+  if (getPickDisabledReason(athlete)) return
+  emit('pick-athlete', athlete)
+  closeAthleteDetail()
+}
+
+const handleRemoveFromModal = (fisCode: number) => {
+  if (props.isLocked) return
+  emit('remove-athlete', fisCode)
+  closeAthleteDetail()
 }
 
 const filteredAthletes = computed(() => {
@@ -258,14 +311,12 @@ const filteredAthletes = computed(() => {
       {{ t('fantasyPk.marketEmpty') }}
     </div>
 
-    <!-- Market table / cards -->
+    <!-- Compact Market table (5 columns, zero horizontal scroll) / mobile cards -->
     <div v-else class="market-table-scroll sj-table-wrap">
       <table class="market-table sj-table">
         <thead>
           <tr>
             <th>{{ t('fantasyPk.colAthlete') }}</th>
-            <th>{{ t('fantasyPk.colFormCoc') }}</th>
-            <th class="num-col">{{ t('fantasyPk.colCocCurr', { season: currSeasonLabel }) }}</th>
             <th class="num-col">{{ t('fantasyPk.colCocPrev', { season: prevSeasonLabel }) }}</th>
             <th class="num-col">{{ t('fantasyPk.colPrice') }}</th>
             <th class="num-col">{{ t('fantasyPk.colDelta') }}</th>
@@ -276,19 +327,26 @@ const filteredAthletes = computed(() => {
           <tr
             v-for="ath in filteredAthletes"
             :key="ath.fis_code"
+            class="market-row-clickable"
             :class="{
               'row-in-squad': squadSet.has(ath.fis_code),
               'row-country-full':
                 !squadSet.has(ath.fis_code) &&
                 getCountryCountAfterPick(ath.country_code) > maxPerCountry,
             }"
+            @click="openAthleteDetail(ath)"
           >
             <td class="cell-athlete">
               <div class="ath-cell-inner">
                 <CountryFlag v-if="ath.country_code" :code="ath.country_code" size="xs" />
                 <div class="ath-meta">
-                  <span class="ath-name">
-                    {{ ath.full_name }}
+                  <button
+                    type="button"
+                    class="ath-name-btn"
+                    :title="t('fantasyPk.athleteModalOpenHint')"
+                    @click.stop="openAthleteDetail(ath)"
+                  >
+                    <span class="ath-name-txt">{{ ath.full_name }}</span>
                     <span
                       v-if="ath.wc_bonus_flag"
                       class="wc-tag"
@@ -303,7 +361,7 @@ const filteredAthletes = computed(() => {
                     >
                       PDF
                     </span>
-                  </span>
+                  </button>
                   <span class="ath-sub tabular-nums">
                     {{ ath.country_code }}
                     <template v-if="countryCounts[ath.country_code.toUpperCase()]">
@@ -313,19 +371,9 @@ const filteredAthletes = computed(() => {
                 </div>
               </div>
             </td>
-            <td class="cell-form">
-              <FormStrip
-                v-if="ath.recent_form?.length || ath.recent_ranks?.length"
-                :items="buildFormStripItems(ath.recent_form, ath.recent_ranks, 5)"
-                :max="5"
-              />
-              <span v-else class="text-muted">—</span>
-            </td>
             <td class="num-col cell-coc-pts tabular-nums">
-              <strong>{{ ath.coc_pts_current ?? 0 }}</strong>
-            </td>
-            <td class="num-col cell-coc-pts muted tabular-nums">
-              {{ ath.coc_pts_prev ?? 0 }}
+              <span class="mobile-coc-label">{{ t('fantasyPk.colCocPrev', { season: prevSeasonLabel }) }}: </span>
+              <span>{{ ath.coc_pts_prev ?? 0 }}</span>
             </td>
             <td class="num-col cell-price tabular-nums">
               {{ fmtPkPrice(ath.price) }}
@@ -341,7 +389,7 @@ const filteredAthletes = computed(() => {
                 {{ fmtPkDelta(ath.price_delta) }}
               </span>
             </td>
-            <td class="act-col">
+            <td class="act-col" @click.stop>
               <div v-if="squadSet.has(ath.fis_code)" class="in-squad-actions">
                 <span class="in-squad-pill">
                   {{ t('fantasyPk.inSquadBadge') }}
@@ -372,6 +420,136 @@ const filteredAthletes = computed(() => {
         </tbody>
       </table>
     </div>
+
+    <!-- Lightweight Jumper Details Modal (COC Form & Last 3 Seasons Points) -->
+    <Teleport to="body">
+      <div
+        v-if="detailAthlete"
+        class="pk-ath-modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="detailAthlete.full_name"
+        @click.self="closeAthleteDetail"
+      >
+        <div class="pk-ath-modal-card">
+          <div class="pam-header">
+            <div class="pam-title-wrap">
+              <CountryFlag v-if="detailAthlete.country_code" :code="detailAthlete.country_code" size="sm" />
+              <div class="pam-title-col">
+                <strong class="pam-name">{{ detailAthlete.full_name }}</strong>
+                <div class="pam-sub-tags">
+                  <span class="pam-country">{{ detailAthlete.country_code }}</span>
+                  <span
+                    v-if="detailAthlete.wc_bonus_flag"
+                    class="wc-tag"
+                    :title="t('fantasyPk.wcBonusHint')"
+                  >
+                    WC
+                  </span>
+                  <span
+                    v-if="startList.found && detailAthlete.on_start_list"
+                    class="pdf-tag"
+                    :title="t('fantasyPk.onStartListYes')"
+                  >
+                    PDF
+                  </span>
+                  <span v-if="squadSet.has(detailAthlete.fis_code)" class="in-squad-pill">
+                    {{ t('fantasyPk.inSquadBadge') }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="pam-close-btn"
+              :aria-label="t('fantasyPk.closeBtn')"
+              @click="closeAthleteDetail"
+            >
+              ×
+            </button>
+          </div>
+
+          <div class="pam-kpis">
+            <div class="pam-kpi">
+              <span class="pam-kpi-label">{{ t('fantasyPk.colPrice') }}</span>
+              <strong class="pam-kpi-val tabular-nums">
+                {{ fmtPkPrice(detailAthlete.price) }} {{ t('fantasyPk.mlnUnit') }}
+              </strong>
+            </div>
+            <div class="pam-kpi">
+              <span class="pam-kpi-label">{{ t('fantasyPk.colDelta') }}</span>
+              <strong
+                class="pam-kpi-val tabular-nums"
+                :class="{
+                  'dp-up': (detailAthlete.price_delta || 0) > 0,
+                  'dp-down': (detailAthlete.price_delta || 0) < 0,
+                }"
+              >
+                {{ fmtPkDelta(detailAthlete.price_delta) }}
+              </strong>
+            </div>
+            <div v-if="(detailAthlete.last_coc_points_avg || 0) > 0" class="pam-kpi">
+              <span class="pam-kpi-label">{{ t('fantasyPk.modalAvgCocLabel') }}</span>
+              <strong class="pam-kpi-val tabular-nums">
+                {{ Number(detailAthlete.last_coc_points_avg || 0).toFixed(1) }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="pam-section">
+            <span class="pam-section-title">{{ t('fantasyPk.colFormCoc') }}</span>
+            <FormStrip
+              v-if="detailAthlete.recent_form?.length || detailAthlete.recent_ranks?.length"
+              :items="buildFormStripItems(detailAthlete.recent_form, detailAthlete.recent_ranks, 5)"
+              :max="5"
+            />
+            <span v-else class="pam-empty-note">—</span>
+          </div>
+
+          <div class="pam-section">
+            <span class="pam-section-title">{{ t('fantasyPk.modalSeasonsPtsTitle') }}</span>
+            <div class="pam-seasons-grid">
+              <div class="pam-season-box is-curr">
+                <span class="pam-season-lbl">{{ t('fantasyPk.colCocCurr', { season: currSeasonLabel }) }}</span>
+                <strong class="pam-season-val tabular-nums">{{ detailAthlete.coc_pts_current ?? 0 }}</strong>
+              </div>
+              <div class="pam-season-box">
+                <span class="pam-season-lbl">{{ t('fantasyPk.colCocPrev', { season: prevSeasonLabel }) }}</span>
+                <strong class="pam-season-val tabular-nums">{{ detailAthlete.coc_pts_prev ?? 0 }}</strong>
+              </div>
+              <div class="pam-season-box">
+                <span class="pam-season-lbl">{{ t('fantasyPk.colCocPrev2', { season: prev2SeasonLabel }) }}</span>
+                <strong class="pam-season-val tabular-nums">{{ detailAthlete.coc_pts_prev2 ?? 0 }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="pam-footer">
+            <button type="button" class="pam-btn-secondary" @click="closeAthleteDetail">
+              {{ t('fantasyPk.closeBtn') }}
+            </button>
+            <button
+              v-if="squadSet.has(detailAthlete.fis_code) && !isLocked"
+              type="button"
+              class="pam-btn-danger"
+              @click="handleRemoveFromModal(detailAthlete.fis_code)"
+            >
+              {{ t('fantasyPk.removeFromSquadTooltip') }}
+            </button>
+            <button
+              v-else-if="!squadSet.has(detailAthlete.fis_code)"
+              type="button"
+              class="pick-btn"
+              :disabled="Boolean(getPickDisabledReason(detailAthlete))"
+              :title="getPickDisabledReason(detailAthlete) || undefined"
+              @click="handlePickFromModal(detailAthlete)"
+            >
+              {{ replacingTarget ? t('fantasyPk.replaceBtn') : t('fantasyPk.addBtn') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -549,11 +727,7 @@ const filteredAthletes = computed(() => {
 .sl-meta-badge {
   font-size: 0.72rem;
   font-weight: 700;
-  color: #15803d;
-}
-
-:global(:root[data-theme="dark"]) .sl-meta-badge {
-  color: #86efac;
+  color: var(--color-success-text);
 }
 
 .market-state-box {
@@ -566,10 +740,11 @@ const filteredAthletes = computed(() => {
 }
 
 .market-table-scroll {
-  overflow-x: auto;
+  overflow-x: hidden;
 }
 
 .market-table {
+  width: 100%;
   font-size: 0.84rem;
 }
 
@@ -583,6 +758,10 @@ const filteredAthletes = computed(() => {
   white-space: nowrap;
 }
 
+.market-row-clickable {
+  cursor: pointer;
+}
+
 .market-table tbody tr.row-in-squad {
   background: var(--color-primary-soft) !important;
 }
@@ -594,8 +773,8 @@ const filteredAthletes = computed(() => {
 .ath-cell-inner {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 150px;
+  gap: 7px;
+  min-width: 0;
 }
 
 .ath-meta {
@@ -605,18 +784,37 @@ const filteredAthletes = computed(() => {
   min-width: 0;
 }
 
-.ath-name {
+.ath-name-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font: inherit;
   font-weight: 700;
   color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
+  white-space: normal;
+  justify-content: flex-start;
+  line-height: 1.25;
+}
+
+.ath-name-btn:hover .ath-name-txt {
+  color: var(--color-primary);
+  text-decoration: underline;
 }
 
 .ath-sub {
   font-size: 0.72rem;
   color: var(--color-text-muted);
+}
+
+.mobile-coc-label {
+  display: none;
 }
 
 .wc-tag,
@@ -629,21 +827,18 @@ const filteredAthletes = computed(() => {
 }
 
 .wc-tag {
-  background: rgba(14, 165, 233, 0.16);
-  color: #0369a1;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
 }
 
 .pdf-tag {
-  background: rgba(34, 197, 94, 0.16);
-  color: #15803d;
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
 }
 
-:global(:root[data-theme="dark"]) .wc-tag {
-  color: #7dd3fc;
-}
-
-:global(:root[data-theme="dark"]) .pdf-tag {
-  color: #86efac;
+.cell-coc-pts {
+  color: var(--color-text-secondary);
+  font-weight: 600;
 }
 
 .cell-price {
@@ -659,11 +854,13 @@ const filteredAthletes = computed(() => {
   font-variant-numeric: tabular-nums;
 }
 
-.delta-pill.dp-up {
+.delta-pill.dp-up,
+.pam-kpi-val.dp-up {
   color: var(--color-success-text);
 }
 
-.delta-pill.dp-down {
+.delta-pill.dp-down,
+.pam-kpi-val.dp-down {
   color: var(--color-danger-text);
 }
 
@@ -705,14 +902,15 @@ const filteredAthletes = computed(() => {
 
 .remove-from-squad-btn:hover {
   color: var(--color-danger);
-  border-color: rgba(220, 38, 38, 0.35);
-  background: rgba(220, 38, 38, 0.08);
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-soft);
 }
 
 @media (min-width: 1024px) {
   .market-table-scroll {
     max-height: 620px;
     overflow-y: auto;
+    overflow-x: hidden;
   }
 
   .market-table thead th {
@@ -725,11 +923,6 @@ const filteredAthletes = computed(() => {
   .market-table td {
     padding: 7px 6px;
     font-size: 0.78rem;
-  }
-
-  .ath-cell-inner {
-    min-width: 118px;
-    gap: 6px;
   }
 }
 
@@ -756,8 +949,205 @@ const filteredAthletes = computed(() => {
   cursor: not-allowed;
 }
 
-.text-muted {
+/* Modal szczegółów skoczka */
+.pk-ath-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(2, 6, 23, 0.62);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.pk-ath-modal-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pam-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pam-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pam-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pam-name {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+.pam-sub-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pam-country {
+  font-size: 0.74rem;
+  font-weight: 700;
   color: var(--color-text-muted);
+}
+
+.pam-close-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pam-close-btn:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.pam-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+}
+
+.pam-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.pam-kpi-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.pam-kpi-val {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.pam-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pam-section-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pam-empty-note {
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.pam-seasons-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pam-season-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  text-align: center;
+}
+
+.pam-season-box.is-curr {
+  background: var(--color-primary-soft);
+  border-color: var(--color-info-border);
+}
+
+.pam-season-lbl {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.pam-season-val {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.pam-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.pam-btn-secondary {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pam-btn-danger {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-danger-border);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 @media (max-width: 640px) {
@@ -793,7 +1183,7 @@ const filteredAthletes = computed(() => {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
       'athlete price delta'
-      'form action action';
+      'coc action action';
     align-items: center;
     gap: 8px 8px;
     padding: 10px 10px;
@@ -821,9 +1211,19 @@ const filteredAthletes = computed(() => {
     gap: 7px;
   }
 
-  .ath-name {
+  .ath-name-btn {
     font-size: 0.86rem;
-    line-height: 1.25;
+  }
+
+  .market-table td.cell-coc-pts {
+    grid-area: coc;
+    text-align: left;
+    font-size: 0.76rem;
+    color: var(--color-text-muted);
+  }
+
+  .mobile-coc-label {
+    display: inline;
   }
 
   .market-table td.cell-price {
@@ -836,11 +1236,6 @@ const filteredAthletes = computed(() => {
   .market-table td.cell-delta {
     grid-area: delta;
     text-align: right;
-  }
-
-  .market-table td.cell-form {
-    grid-area: form;
-    min-width: 0;
   }
 
   .market-table td.act-col {
