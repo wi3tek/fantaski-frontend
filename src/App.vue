@@ -245,6 +245,27 @@ const closeNavigation = () => {
   isLangDropdownOpen.value = false
 }
 
+const openLoginModal = () => {
+  auth.isAuthModalOpen.value = true
+  closeNavigation()
+}
+
+const toggleNotifDropdown = () => {
+  isNotifDropdownOpen.value = !isNotifDropdownOpen.value
+  if (isNotifDropdownOpen.value) fetchNotifications()
+}
+
+const openLoginFromNotice = () => {
+  notice.closeNotice()
+  auth.isAuthModalOpen.value = true
+}
+
+const goToSupportMessages = () => {
+  showSupportModal.value = false
+  router.push('/profile?tab=messages')
+}
+
+
 const selectLanguage = (code: LocaleCode) => {
   setLocale(code)
   isLangDropdownOpen.value = false
@@ -580,14 +601,8 @@ onUnmounted(() => {
             </div>
           </div>
           <div v-else class="drawer-guest-card-mobile">
-            <button
-              class="drawer-login-btn"
-              @click="
-                auth.isAuthModalOpen.value = true
-                closeNavigation()
-              "
-            >
-              {{ t('nav.loginMobile') }}
+            <button class="drawer-login-btn" @click="openLoginModal">
+            {{ t('nav.loginMobile') }}
             </button>
           </div>
 
@@ -856,12 +871,9 @@ onUnmounted(() => {
           <button
             v-else-if="route.path !== '/' && route.path !== '/login'"
             class="login-btn desktop-only"
-            @click="
-              auth.isAuthModalOpen.value = true
-              closeNavigation()
-            "
+            @click="openLoginModal"
           >
-            {{ t('nav.login') }}
+          {{ t('nav.login') }}
           </button>
 
           <!-- PRZEŁĄCZNIK MOTYWU (JASNY / CIEMNY) -->
@@ -905,13 +917,10 @@ onUnmounted(() => {
             <button
               type="button"
               class="notif-bell-btn"
-              @click.stop="
-                isNotifDropdownOpen = !isNotifDropdownOpen
-                if (isNotifDropdownOpen) fetchNotifications()
-              "
+              @click.stop="toggleNotifDropdown"
               :title="t('nav.notificationsTooltip')"
             >
-              🔔
+            🔔
               <span v-if="unreadCount > 0" class="notif-badge">{{ unreadCount }}</span>
             </button>
             <div v-if="isNotifDropdownOpen" class="notif-popover">
@@ -1146,10 +1155,7 @@ onUnmounted(() => {
           <button
             v-if="notice.noticeData.value.requiresLogin"
             class="btn-notice-action"
-            @click="
-              notice.closeNotice()
-              auth.isAuthModalOpen.value = true
-            "
+            @click="openLoginFromNotice"
           >
             {{ t('notice.loginCta') }}
           </button>
@@ -1190,10 +1196,7 @@ onUnmounted(() => {
             <button
               type="button"
               class="btn-notice-action"
-              @click="
-                showSupportModal = false
-                router.push('/profile?tab=messages')
-              "
+              @click="goToSupportMessages"
             >
               {{ t('support.goMessages') }}
             </button>
