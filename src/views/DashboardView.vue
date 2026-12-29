@@ -415,7 +415,7 @@ const loadDashboard = async () => {
   const [statsRes, draftRes, esmRes, liveRes] = await Promise.allSettled([
     api.get<DashboardStatsPayload>('/stats/dashboard'),
     api.get<{ leagues?: DraftLeagueSummary[] }>('/draft/leagues'),
-    api.get<EsmStatusPayload>('/esm/status'),
+    auth.hasEsm.value ? api.get<EsmStatusPayload>('/esm/status') : Promise.resolve(null),
     api.get<LiveStatusPayload>('/stats/live-status'),
   ])
 
@@ -822,7 +822,7 @@ onUnmounted(() => {
       </section>
 
       <!-- 4. MÓJ SKŁAD ESM (JEŚLI PODŁĄCZONY) -->
-      <section v-if="hasEsmTeam && esmTeam" class="dash-surface" :aria-label="t('dash.ariaEsmLineup')">
+      <section v-if="auth.hasEsm.value && hasEsmTeam && esmTeam" class="dash-surface" :aria-label="t('dash.ariaEsmLineup')">
         <div class="panel-header">
           <div>
             <h2>{{ t('dash.esmPanelTitle') }} {{ esmTeam.team_name || t('dash.esmTeamFallback') }}</h2>

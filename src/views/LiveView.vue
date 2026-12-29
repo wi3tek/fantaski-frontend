@@ -1607,7 +1607,7 @@ onUnmounted(() => {
               <span class="arrow-icon">{{ showPackageDrawer ? '▴' : '▾' }}</span>
             </button>
             <RouterLink
-              v-else-if="auth.isAuthenticated.value && !esmStatus?.connected"
+              v-else-if="auth.hasEsm.value && !esmStatus?.connected"
               to="/profile"
               class="btn-esm-connect-link"
             >
@@ -1663,7 +1663,9 @@ onUnmounted(() => {
               <span class="drawer-title">
                 {{ t('live.drawerTitle', { place: displayEventPlace || '' }) }}
               </span>
-              <small class="drawer-subtitle">{{ t('live.drawerSub') }}</small>
+              <small class="drawer-subtitle">
+                {{ auth.hasEsm.value ? t('live.drawerSub') : t('live.drawerSubNoEsm') }}
+              </small>
             </div>
             <div v-if="hasEsmTeams" class="drawer-esm-controls">
               <div class="esm-scope-switch" :title="t('sessionDetail.scopeTitle')">

@@ -2,6 +2,16 @@ import { ref, computed } from 'vue'
 import { api, clearApiCache } from '@/api/client'
 import { clearSquadCache } from '@/composables/useSquadCache'
 
+export interface EsmSummary {
+  connected?: boolean
+  team_id?: string | null
+  league_id?: string | null
+  team_name?: string | null
+  value?: number | null
+  total_points?: number | null
+  last_synced_at?: string | null
+}
+
 export interface User {
   id: string
   email: string
@@ -11,6 +21,7 @@ export interface User {
   is_active?: boolean
   created_at?: string
   last_login?: string
+  esm_summary?: EsmSummary
 }
 
 // Reactive singleton state
@@ -134,6 +145,7 @@ export function useAuth() {
   const isAuthenticated = computed(() => !!token.value && !!user.value)
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
   const isPro = computed(() => user.value?.role === 'USER_PRO' || user.value?.role === 'ADMIN')
+  const hasEsm = computed(() => Boolean(user.value?.esm_summary?.connected && user.value?.esm_summary?.team_id))
 
   const clearExpiredReason = () => {
     sessionExpiredReason.value = null
@@ -231,6 +243,7 @@ export function useAuth() {
     isAuthenticated,
     isAdmin,
     isPro,
+    hasEsm,
     isTokenExpired,
     expireSession,
     clearExpiredReason,

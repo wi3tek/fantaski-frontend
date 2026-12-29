@@ -302,7 +302,7 @@ const calculateAge = (birthdate: string | null): string | number => {
 }
 
 const fetchPrices = async () => {
-  if (!auth.isPro.value) return
+  if (!auth.hasEsm.value) return
   try {
     const data: { name: string; fis_code: number; price: number }[] = await api.get(
       '/stats/athletes/with-prices',
@@ -319,8 +319,9 @@ const fetchPrices = async () => {
   }
 }
 
-watch(() => auth.isPro.value, (isPro) => {
-  if (isPro) fetchPrices()
+watch(() => auth.hasEsm.value, (hasEsm) => {
+  if (hasEsm) fetchPrices()
+  else pricesMap.value = {}
 })
 
 const getAthletePrice = (athlete: Athlete): number | null => {
@@ -578,7 +579,7 @@ onUnmounted(() => {
             <th @click="toggleSort('full_name')" class="sortable col-name">
               {{ t('athletes.thFullName') }} <span class="sort-icon">{{ sortIcon('full_name') }}</span>
             </th>
-            <th v-if="auth.isPro.value" class="col-price">{{ t('athletes.thPrice') }}</th>
+            <th v-if="auth.hasEsm.value" class="col-price">{{ t('athletes.thPrice') }}</th>
             <th class="col-form" :title="t('athletes.thFormTitle')">{{ t('athletes.thForm') }}</th>
             <th @click="toggleSort('birthdate')" class="sortable col-age" :title="t('athletes.thAgeTitle')">
               {{ t('athletes.thAge') }} <span class="sort-icon">{{ sortIconAge() }}</span>
@@ -625,7 +626,7 @@ onUnmounted(() => {
                 </span>
               </div>
             </td>
-            <td v-if="auth.isPro.value" class="col-price sj-num">
+            <td v-if="auth.hasEsm.value" class="col-price sj-num">
               <span v-if="getAthletePrice(athlete) != null" class="price-chip-wrap">
                 <span class="price-val-text">
                   {{ getAthletePrice(athlete)!.toFixed(1) }}
@@ -699,7 +700,7 @@ onUnmounted(() => {
                 {{ t('form.badgeHot') }}
               </span>
             </div>
-            <span v-if="auth.isPro.value && getAthletePrice(athlete) != null" class="price-chip-wrap amc-price-wrap">
+            <span v-if="auth.hasEsm.value && getAthletePrice(athlete) != null" class="price-chip-wrap amc-price-wrap">
               <span class="price-chip">
                 {{ t('common.price') }}: {{ getAthletePrice(athlete)!.toFixed(1) }} {{ t('common.mln') }}
               </span>

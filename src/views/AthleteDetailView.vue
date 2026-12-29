@@ -6,7 +6,6 @@ import CountryFlag from '@/components/CountryFlag.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import StatCard from '@/components/StatCard.vue'
 import FormStrip, { type FormStripItem } from '@/components/FormStrip.vue'
-import AthletePriceHistoryChart from '@/components/AthletePriceHistoryChart.vue'
 import AthletePkPriceHistoryChart from '@/components/AthletePkPriceHistoryChart.vue'
 import { API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/stores/auth'
@@ -177,7 +176,7 @@ const initials = computed(() => {
 
 const isActive = computed(() => athlete.value?.status === 'Active')
 
-const showPrice = computed(() => auth.isPro.value && athlete.value?.price != null)
+const showPrice = computed(() => auth.hasEsm.value && athlete.value?.price != null)
 
 const priceDelta = computed<number | null>(() => {
   if (!athlete.value) return null
@@ -574,10 +573,9 @@ const formatPoints = (val: number | string | null | undefined): string => {
 
           <!-- Tab: Price History -->
           <div v-else-if="activeTab === 'prices' && auth.isAuthenticated.value">
-            <AthletePriceHistoryChart v-if="auth.isPro.value" :fis-code="athlete.fis_code" />
             <AthletePkPriceHistoryChart
               :fis-code="athlete.fis_code"
-              :show-empty-note="!auth.isPro.value"
+              :show-empty-note="true"
             />
           </div>
         </div>

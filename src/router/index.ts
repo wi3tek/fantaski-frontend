@@ -80,7 +80,7 @@ const router = createRouter({
       path: '/my-squad',
       name: 'my-squad',
       component: () => import('@/views/MySquadView.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresEsm: true },
     },
     {
       path: '/draft',
@@ -156,6 +156,11 @@ router.beforeEach(async (to, from, next) => {
     if (!pkCfg.enabled) {
       return next('/')
     }
+  }
+
+  // ESM-only route protection (/my-squad)
+  if (to.meta.requiresEsm && !auth.hasEsm.value) {
+    return next(auth.isAuthenticated.value ? '/dashboard' : '/athletes')
   }
 
   const handleBlockedRoute = (title: string, message: string, badge?: string, requiresLogin = false) => {

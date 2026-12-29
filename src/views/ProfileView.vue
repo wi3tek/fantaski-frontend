@@ -25,6 +25,7 @@ type ProfileTab = 'edit' | 'esm' | 'plan' | 'notifications' | 'messages'
 const validTabs: ProfileTab[] = ['edit', 'esm', 'plan', 'notifications', 'messages']
 const normalizeProfileTab = (raw: unknown): ProfileTab => {
   if (raw === 'package') return 'plan'
+  if (raw === 'esm' && !auth.hasEsm.value) return 'edit'
   if (typeof raw === 'string' && validTabs.includes(raw as ProfileTab)) return raw as ProfileTab
   return 'edit'
 }
@@ -126,8 +127,10 @@ onMounted(() => {
     const emailPrefix = auth.user.value?.email ? auth.user.value.email.split('@')[0] : ''
     randomSeed.value = emailPrefix || 'skijump'
   }
-  loadEsmStatus()
-  searchDirectory()
+  if (auth.hasEsm.value) {
+    loadEsmStatus()
+    searchDirectory()
+  }
   fetchNotifications(100)
   loadSupportThread(activeProfileTab.value === 'messages')
 })
@@ -434,6 +437,7 @@ const formatDate = (isoString?: string) => {
           <span>{{ t('profile.tabEdit') }}</span>
         </button>
         <button
+          v-if="auth.hasEsm.value"
           type="button"
           role="tab"
           :aria-selected="activeProfileTab === 'esm'"
@@ -686,7 +690,7 @@ const formatDate = (isoString?: string) => {
       </div>
 
       <!-- ZAKŁADKA 2: KARTA INTEGRACJI Z ESM MANAGER I ZNAJOMYCH FANTASKI -->
-      <div v-if="activeProfileTab === 'esm'" class="card esm-card">
+      <div v-if="auth.hasEsm.value && activeProfileTab === 'esm'" class="card esm-card">
         <div class="card-header esm-header-row">
           <div>
             <h3>{{ t('profile.esmTitle') }}</h3>

@@ -78,10 +78,7 @@ const switchToCompareMode = () => {
 }
 
 const switchToPriceMode = () => {
-  if (!auth.isPro.value) {
-    openPriceLockedNotice()
-    return
-  }
+  if (!auth.hasEsm.value) return
   localPriceMode.value = true
 }
 
@@ -520,8 +517,8 @@ const submitSearch = () => {
     </header>
 
     <form @submit.prevent="submitSearch" class="search-form">
-      <!-- PRZEŁĄCZNIK 2 TRYBÓW (50/50) -->
-      <div class="sf-section sf-mode-section">
+      <!-- PRZEŁĄCZNIK 2 TRYBÓW (gdy konto ma ESM; w przeciwnym razie sam tryb porównania) -->
+      <div v-if="auth.hasEsm.value" class="sf-section sf-mode-section">
         <div class="mode-switch" role="tablist" :aria-label="t('searchForm.title')">
           <button
             type="button"
@@ -539,10 +536,8 @@ const submitSearch = () => {
             role="tab"
             :aria-selected="localPriceMode"
             class="mode-tab-btn"
-            :class="{ active: localPriceMode, 'is-locked': !auth.isPro.value }"
-            :title="
-              auth.isPro.value ? t('searchForm.priceModeTitle') : t('searchForm.priceModeLockedTitle')
-            "
+            :class="{ active: localPriceMode }"
+            :title="t('searchForm.priceModeTitle')"
             @click="switchToPriceMode"
           >
             <AppIcon name="trending-up" :size="14" />

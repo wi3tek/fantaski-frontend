@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { API_BASE_URL } from '@/api/client'
+import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 
+type PriceSeriesTab = 'WC' | 'COC' | 'FC' | 'ESM'
 type EngineTier = 'WC' | 'COC' | 'FC'
 
-interface PkPricePoint {
+interface UnifiedPricePoint {
   date: string
   event_date: string | null
   event_place: string | null
@@ -17,9 +19,12 @@ interface PkPricePoint {
   delta: number | null
   actual_pts: number | null
   expected_pts: number | null
+  rank?: number | string | null
+  is_injured?: boolean
+  is_disabled?: boolean
 }
 
-interface PkPriceSummary {
+interface UnifiedPriceSummary {
   start_price: number
   current_price: number
   min_price: number
@@ -31,17 +36,38 @@ interface PkPriceSummary {
 
 interface EngineTierSeries {
   seasons: string[]
-  summary: PkPriceSummary | null
-  points: PkPricePoint[]
+  summary: UnifiedPriceSummary | null
+  points: UnifiedPricePoint[]
 }
 
 interface EnginePriceHistoryResponse {
   fis_code: number
   has_history: boolean
+  default_tier?: EngineTier | null
   available_tiers: EngineTier[]
   season: string | null
   seasons: string[]
   series: Partial<Record<EngineTier, EngineTierSeries>>
+}
+
+interface EsmPriceHistoryResponse {
+  fis_code: number
+  season: string | null
+  seasons: string[]
+  summary: UnifiedPriceSummary | null
+  points: Array<{
+    date: string
+    price: number
+    previous_price: number | null
+    delta: number | null
+    season: string
+    source: string
+    is_injured?: boolean
+    is_disabled?: boolean
+    event_place: string | null
+    event_date: string | null
+    rank: number | string | null
+  }>
 }
 
 const TIER_PRIORITY: EngineTier[] = ['WC', 'COC', 'FC']
@@ -52,24 +78,33 @@ const props = withDefaults(
     showEmptyNote?: boolean
   }>(),
   {
-    showEmptyNote: false,
+    showEmptyNote: true,
   },
 )
 
+const auth = useAuth()
 const { t, formatLocaleDate } = useI18n()
 
 const loading = ref(false)
-const data = ref<EnginePriceHistoryResponse | null>(null)
-const selectedTier = ref<EngineTier>('WC')
+const engineData = ref<EnginePriceHistoryResponse | null>(null)
+const esmData = ref<EsmPriceHistoryResponse | null>(null)
+const selectedTab = ref<PriceSeriesTab>('WC')
 const selectedSeason = ref<string>('')
 const activeIndex = ref<number | null>(null)
 const tableOpen = ref(false)
 
-const availableTiers = computed<EngineTier[]>(() => {
-  const raw = data.value?.available_tiers ?? []
-  return TIER_PRIORITY.filter(
-    (tier) => raw.includes(tier) && (data.value?.series?.[tier]?.points?.length || 0) > 0,
-  )
+const availableTabs = computed<PriceSeriesTab[]>(() => {
+  const tabs: PriceSeriesTab[] = []
+  const raw = engineData.value?.available_tiers ?? []
+  for (const tier of TIER_PRIORITY) {
+    if (raw.includes(tier) && (engineData.value?.series?.[tier]?.points?.length || 0) > 0) {
+      tabs.push(tier)
+    }
+  }
+  if (auth.hasEsm.value && (esmData.value?.points?.length || 0) > 0) {
+    tabs.push('ESM')
+  }
+  return tabs
 })
 
 const fetchHistory = async () => {
@@ -77,33 +112,57 @@ const fetchHistory = async () => {
   activeIndex.value = null
   try {
     const token = localStorage.getItem('token')
-    const res = await fetch(`${API_BASE_URL}/athletes/${props.fisCode}/engine-price-history`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {}
+    const engineReq = fetch(`${API_BASE_URL}/athletes/${props.fisCode}/engine-price-history`, {
+      headers,
     })
-    if (!res.ok) {
-      data.value = null
-      return
+    const esmReq = auth.hasEsm.value
+      ? fetch(`${API_BASE_URL}/athletes/${props.fisCode}/price-history`, { headers })
+      : Promise.resolve(null)
+
+    const [engineRes, esmRes] = await Promise.allSettled([engineReq, esmReq])
+
+    if (engineRes.status === 'fulfilled' && engineRes.value && engineRes.value.ok) {
+      engineData.value = await engineRes.value.json()
+    } else {
+      engineData.value = null
     }
-    const payload: EnginePriceHistoryResponse = await res.json()
-    data.value = payload
-    const firstTier = TIER_PRIORITY.find(
-      (tier) =>
-        (payload.available_tiers || []).includes(tier) &&
-        (payload.series?.[tier]?.points?.length || 0) > 0,
-    )
-    if (firstTier) {
-      selectedTier.value = firstTier
+
+    if (
+      auth.hasEsm.value &&
+      esmRes.status === 'fulfilled' &&
+      esmRes.value &&
+      esmRes.value.ok
+    ) {
+      esmData.value = await esmRes.value.json()
+    } else {
+      esmData.value = null
+    }
+
+    const defaultEngineTier = engineData.value?.default_tier
+    if (
+      defaultEngineTier &&
+      TIER_PRIORITY.includes(defaultEngineTier) &&
+      (engineData.value?.series?.[defaultEngineTier]?.points?.length || 0) > 0
+    ) {
+      selectedTab.value = defaultEngineTier
+    } else {
+      const firstAvailable = availableTabs.value[0]
+      if (firstAvailable) {
+        selectedTab.value = firstAvailable
+      }
     }
     selectedSeason.value = ''
   } catch {
-    data.value = null
+    engineData.value = null
+    esmData.value = null
   } finally {
     loading.value = false
   }
 }
 
 watch(
-  () => props.fisCode,
+  () => [props.fisCode, auth.hasEsm.value],
   () => {
     selectedSeason.value = ''
     fetchHistory()
@@ -114,34 +173,58 @@ onMounted(() => {
   fetchHistory()
 })
 
-const selectTier = (tier: EngineTier) => {
-  if (selectedTier.value === tier) return
-  selectedTier.value = tier
+const selectTab = (tab: PriceSeriesTab) => {
+  if (selectedTab.value === tab) return
+  selectedTab.value = tab
   activeIndex.value = null
-  const tierSeasons = data.value?.series?.[tier]?.seasons ?? []
-  if (selectedSeason.value && !tierSeasons.includes(selectedSeason.value)) {
+  const tabSeasons =
+    tab === 'ESM'
+      ? esmData.value?.seasons ?? []
+      : engineData.value?.series?.[tab]?.seasons ?? []
+  if (selectedSeason.value && !tabSeasons.includes(selectedSeason.value)) {
     selectedSeason.value = ''
   }
 }
 
 const activeSeries = computed<EngineTierSeries | null>(() => {
-  if (!data.value) return null
-  return data.value.series?.[selectedTier.value] ?? null
+  if (selectedTab.value === 'ESM') {
+    if (!auth.hasEsm.value || !esmData.value) return null
+    return {
+      seasons: esmData.value.seasons ?? [],
+      summary: esmData.value.summary ?? null,
+      points: (esmData.value.points ?? []).map((p) => ({
+        date: p.date,
+        event_date: p.event_date,
+        event_place: p.event_place,
+        source: p.source,
+        session_id: null,
+        season: p.season,
+        price: p.price,
+        previous_price: p.previous_price,
+        delta: p.delta,
+        actual_pts: null,
+        expected_pts: null,
+        rank: p.rank,
+        is_injured: p.is_injured,
+        is_disabled: p.is_disabled,
+      })),
+    }
+  }
+  if (!engineData.value) return null
+  return engineData.value.series?.[selectedTab.value] ?? null
 })
 
-const hasHistory = computed(
-  () => Boolean(data.value?.has_history && availableTiers.value.length > 0),
-)
+const hasHistory = computed(() => availableTabs.value.length > 0)
 
 const availableSeasons = computed<string[]>(() => activeSeries.value?.seasons ?? [])
 
-const points = computed<PkPricePoint[]>(() => {
+const points = computed<UnifiedPricePoint[]>(() => {
   const all = activeSeries.value?.points ?? []
   if (!selectedSeason.value) return all
   return all.filter((p) => p.season === selectedSeason.value)
 })
 
-const summary = computed<PkPriceSummary | null>(() => {
+const summary = computed<UnifiedPriceSummary | null>(() => {
   const list = points.value
   if (!list.length) return null
   if (!selectedSeason.value && activeSeries.value?.summary) {
@@ -161,15 +244,19 @@ const summary = computed<PkPriceSummary | null>(() => {
   }
 })
 
-const reversedPoints = computed<PkPricePoint[]>(() => [...points.value].reverse())
+const reversedPoints = computed<UnifiedPricePoint[]>(() => [...points.value].reverse())
 
-const tierLabel = (tier: EngineTier): string => {
-  if (tier === 'WC') return t('athleteDetail.enginePriceHistory.tierWc')
-  if (tier === 'FC') return t('athleteDetail.enginePriceHistory.tierFc')
+const tabLabel = (tab: PriceSeriesTab): string => {
+  if (tab === 'ESM') return 'ESM'
+  if (tab === 'WC') return t('athleteDetail.enginePriceHistory.tierWc')
+  if (tab === 'FC') return t('athleteDetail.enginePriceHistory.tierFc')
   return t('athleteDetail.enginePriceHistory.tierCoc')
 }
 
-const activeTierShort = computed(() => (selectedTier.value === 'COC' ? 'PK' : selectedTier.value))
+const activeTabShort = computed(() => {
+  if (selectedTab.value === 'COC') return 'PK'
+  return selectedTab.value
+})
 
 const formatPrice = (val: number | null | undefined): string => {
   if (val == null || Number.isNaN(Number(val))) return '—'
@@ -198,7 +285,7 @@ const shortDate = (iso: string | null): string => {
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
-const fullDate = (p: PkPricePoint): string => {
+const fullDate = (p: UnifiedPricePoint): string => {
   const raw = p.event_date || p.date
   if (!raw) return '—'
   return formatLocaleDate(raw)
@@ -212,12 +299,15 @@ const formatSeasonLabel = (s: string): string => {
   return s
 }
 
-const pointEventTitle = (p: PkPricePoint): string => {
+const pointEventTitle = (p: UnifiedPricePoint): string => {
   if (p.event_place) return p.event_place
   if (p.source === 'seed') {
-    return t('athleteDetail.enginePriceHistory.seedLabel', { tier: activeTierShort.value })
+    return t('athleteDetail.enginePriceHistory.seedLabel', { tier: activeTabShort.value })
   }
-  return activeTierShort.value
+  if (p.source === 'snapshot' || p.source === 'legacy') {
+    return t('athleteDetail.priceHistory.snapshotFallback')
+  }
+  return activeTabShort.value
 }
 
 // Geometria SVG
@@ -296,30 +386,42 @@ const activePoint = computed(() => {
   <section
     v-else-if="!loading && hasHistory"
     class="pk-ph-card"
-    :class="`tier-${selectedTier.toLowerCase()}`"
+    :class="`tier-${selectedTab.toLowerCase()}`"
   >
     <div class="pk-ph-head">
       <div>
         <div class="pk-ph-title-row">
-          <span class="pk-badge">{{ tierLabel(selectedTier) }}</span>
-          <h3>{{ t('athleteDetail.enginePriceHistory.title') }}</h3>
+          <span class="pk-badge">{{ tabLabel(selectedTab) }}</span>
+          <h3>
+            {{
+              selectedTab === 'ESM'
+                ? t('athleteDetail.priceHistory.title')
+                : t('athleteDetail.enginePriceHistory.title')
+            }}
+          </h3>
         </div>
-        <p class="pk-ph-sub">{{ t('athleteDetail.enginePriceHistory.subtitle') }}</p>
+        <p class="pk-ph-sub">
+          {{
+            selectedTab === 'ESM'
+              ? t('athleteDetail.priceHistory.subtitle')
+              : t('athleteDetail.enginePriceHistory.subtitle')
+          }}
+        </p>
       </div>
 
       <div class="pk-ph-controls">
-        <div v-if="availableTiers.length > 0" class="pk-tier-pills" role="tablist">
+        <div v-if="availableTabs.length > 0" class="pk-tier-pills" role="tablist">
           <button
-            v-for="tier in availableTiers"
-            :key="tier"
+            v-for="tab in availableTabs"
+            :key="tab"
             type="button"
             role="tab"
             class="pk-tier-pill"
-            :class="[`is-${tier.toLowerCase()}`, { active: selectedTier === tier }]"
-            :aria-selected="selectedTier === tier"
-            @click="selectTier(tier)"
+            :class="[`is-${tab.toLowerCase()}`, { active: selectedTab === tab }]"
+            :aria-selected="selectedTab === tab"
+            @click="selectTab(tab)"
           >
-            {{ tierLabel(tier) }}
+            {{ tabLabel(tab) }}
           </button>
         </div>
 
@@ -428,6 +530,9 @@ const activePoint = computed(() => {
         <span v-if="activePoint.point.actual_pts != null" class="tabular-nums">
           {{ activePoint.point.actual_pts }} {{ t('common.pts') }}
         </span>
+        <span v-else-if="activePoint.point.rank != null" class="tabular-nums">
+          {{ t('athleteDetail.priceHistory.rankShort', { rank: activePoint.point.rank }) }}
+        </span>
       </div>
     </div>
 
@@ -445,7 +550,13 @@ const activePoint = computed(() => {
             <th>{{ t('athleteDetail.priceHistory.colEvent') }}</th>
             <th class="num">{{ t('athleteDetail.priceHistory.colPrice') }}</th>
             <th class="num">{{ t('athleteDetail.priceHistory.colDelta') }}</th>
-            <th class="num">{{ t('athleteDetail.enginePriceHistory.colPts', { tier: activeTierShort }) }}</th>
+            <th class="num">
+              {{
+                selectedTab === 'ESM'
+                  ? t('athleteDetail.priceHistory.colRank')
+                  : t('athleteDetail.enginePriceHistory.colPts', { tier: activeTabShort })
+              }}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -454,7 +565,13 @@ const activePoint = computed(() => {
             <td>{{ pointEventTitle(p) }}</td>
             <td class="num tabular-nums"><strong>{{ formatPrice(p.price) }}</strong></td>
             <td class="num tabular-nums" :class="deltaClass(p.delta)">{{ formatDelta(p.delta) }}</td>
-            <td class="num tabular-nums">{{ p.actual_pts != null ? p.actual_pts : '—' }}</td>
+            <td class="num tabular-nums">
+              {{
+                selectedTab === 'ESM'
+                  ? (p.rank != null ? p.rank : '—')
+                  : (p.actual_pts != null ? p.actual_pts : '—')
+              }}
+            </td>
           </tr>
         </tbody>
       </table>
@@ -478,7 +595,7 @@ const activePoint = computed(() => {
   --tier-border: rgba(16, 185, 129, 0.35);
   --tier-badge-text: #047857;
 
-  margin-top: 18px;
+  margin-top: 8px;
   padding: 18px;
   border-radius: 14px;
   border: 1px solid var(--color-border-subtle);
@@ -504,6 +621,14 @@ const activePoint = computed(() => {
   --tier-badge-text: #6d28d9;
 }
 
+.pk-ph-card.tier-esm {
+  --tier-accent: #d97706;
+  --tier-area: rgba(217, 119, 6, 0.14);
+  --tier-soft: var(--color-warning-soft);
+  --tier-border: var(--color-warning-border);
+  --tier-badge-text: var(--color-warning-text);
+}
+
 :global(:root[data-theme="dark"]) .pk-ph-card {
   --tier-badge-text: #34d399;
 }
@@ -518,6 +643,12 @@ const activePoint = computed(() => {
   --tier-accent: #a78bfa;
   --tier-area: rgba(167, 139, 250, 0.16);
   --tier-badge-text: #c4b5fd;
+}
+
+:global(:root[data-theme="dark"]) .pk-ph-card.tier-esm {
+  --tier-accent: #fbbf24;
+  --tier-area: rgba(251, 191, 36, 0.16);
+  --tier-badge-text: var(--color-warning-text);
 }
 
 .pk-ph-head {

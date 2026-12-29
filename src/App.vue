@@ -724,16 +724,13 @@ onUnmounted(() => {
             </button>
             <div class="dropdown-menu" :class="{ 'is-open': openNavDropdown === 'fantasy' }">
               <RouterLink
+                v-if="auth.hasEsm.value"
                 to="/my-squad"
                 @click="closeNavigation"
-                :class="{ 'nav-locked': !auth.isAuthenticated.value }"
-                :title="
-                  !auth.isAuthenticated.value ? t('nav.titleStatsLocked') : t('nav.titleMySquad')
-                "
+                :title="t('nav.titleMySquad')"
               >
                 <AppIcon name="users" :size="15" />
                 <span>{{ t('nav.mySquad') }}</span>
-                <span v-if="!auth.isAuthenticated.value" class="lock-icon">🔒</span>
               </RouterLink>
               <RouterLink
                 to="/draft"
@@ -1055,6 +1052,7 @@ onUnmounted(() => {
       </RouterLink>
 
       <RouterLink
+        v-if="auth.hasEsm.value"
         to="/my-squad"
         class="bottom-tab-item"
         :class="{ active: route.path.startsWith('/my-squad') || route.path.startsWith('/draft') }"

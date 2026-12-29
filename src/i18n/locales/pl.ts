@@ -135,7 +135,7 @@ export const pl = {
   'nav.statsShort': 'Porównywarka',
   'nav.fantasy': 'Fantasy',
   'nav.fantasySection': 'Fantasy',
-  'nav.mySquad': 'Mój skład',
+  'nav.mySquad': 'Mój skład (ESM)',
   'nav.titleMySquad': 'Twój skład Fantasy',
   'nav.newResultsDot': 'Pojawiły się nowe wyniki',
   'nav.newResultsDotLabel': 'Pojawiły się nowe wyniki: {label}',
@@ -160,7 +160,7 @@ export const pl = {
   'nav.tab.stats': 'Stats',
   'nav.tab.squad': 'Skład (ESM)',
   'nav.tab.draft': 'Draft',
-  'mySquad.placeholder.title': 'Mój skład',
+  'mySquad.placeholder.title': 'Mój skład (ESM)',
   'mySquad.placeholder.badge': 'Wkrótce',
   'mySquad.placeholder.desc':
     'Widok zarządzania Twoim składem Fantasy jest w trakcie przygotowania. Tymczasem możesz korzystać z Draftu lub swojego Profilu.',
@@ -169,7 +169,7 @@ export const pl = {
   // === MÓJ SKŁAD (FANTASY COMMAND CENTER) ====
   'mySquad.eyebrow': 'Twój weekend',
   'mySquad.eyebrowLive': 'Twój weekend · LIVE',
-  'mySquad.defaultTeamName': 'Mój skład',
+  'mySquad.defaultTeamName': 'Mój skład (ESM)',
   'mySquad.savedSquadBadge': 'Zapisany skład',
   'mySquad.esmBadge': 'ESM',
   'mySquad.squadSelectorLabel': 'Wybierz skład',
@@ -530,7 +530,7 @@ export const pl = {
   'profile.roleAdminDesc':
     'Pełny dostęp techniczny: scrapowanie danych FIS, kwarantanna wyników, zarządzanie rolami użytkowników i trenowanie modeli AI.',
   'profile.roleProDesc':
-    'Konto PRO: nielimitowana porównywarka, wszystkie składy ESM znajomych, nielimitowane ligi Drafta oraz prognozy AI.',
+    'Konto PRO: nielimitowana porównywarka, nielimitowane ligi Drafta oraz prognozy AI.',
   'profile.roleFreeDesc':
     'Konto podstawowe: bazy i klasyfikacje FIS, 1 liga Drafta, porównywarka (max 2 skoczków i 10 skoków).',
   'profile.modulesTitle': 'Dostępne moduły:',
@@ -582,7 +582,7 @@ export const pl = {
   'profile.notifOpen': 'Otwórz →',
   'profile.msgTitle': '💬 Wiadomości do Administratora',
   'profile.msgSub':
-    'Zadaj pytanie o Konto PRO, integrację ESM lub zgłoś problem — odpowiedź pojawi się tutaj i w dzwoneczku.',
+    'Zadaj pytanie o Konto PRO, ligi Drafta lub zgłoś problem — odpowiedź pojawi się tutaj i w dzwoneczku.',
   'profile.msgLoading': 'Ładowanie rozmowy...',
   'profile.msgEmpty':
     'Nie wysłałeś jeszcze żadnej wiadomości. Napisz poniżej, aby rozpocząć rozmowę z administratorem.',
@@ -686,6 +686,8 @@ export const pl = {
   'athleteDetail.results.browseSessions': 'Sesje',
   'athleteDetail.statsUnavailable': 'Szczegółowe statystyki są chwilowo niedostępne.',
   'athleteDetail.priceHistory.title': 'Historia cen',
+  'athleteDetail.priceHistory.subtitle': 'Oficjalne snapshoty wycen ESM zbierane po konkursach.',
+  'athleteDetail.priceHistory.snapshotFallback': 'Aktualizacja ESM',
   'athleteDetail.priceHistory.seasonFilter': 'Sezon:',
   'athleteDetail.priceHistory.allSeasons': 'Wszystkie',
   'athleteDetail.priceHistory.loading': 'Ładowanie historii cen...',
@@ -803,6 +805,7 @@ export const pl = {
   'sessionDetail.drawerTitle': '📊 Porównanie składów w tym konkursie ({place})',
   'sessionDetail.drawerSub':
     'Twój skład ESM, składy znajomych oraz zapisane zestawy w jednym miejscu.',
+  'sessionDetail.drawerSubNoEsm': 'Zapisane zestawy skoczków do szybkiego porównania w jednym miejscu.',
   'sessionDetail.scopeTitle': 'Zakres zawodników w kartach esmManager',
   'sessionDetail.starters4': 'Podst. 4',
   'sessionDetail.all8': 'Cały 8',
@@ -1260,14 +1263,14 @@ export const pl = {
   'admin.fantasyCountryLimit3': '3 skoczków / kraj',
   'admin.fantasyBonusesHeading': 'Limity bonusów na sezon (liczba użyć)',
   'admin.fantasySaveBtn': 'Zapisz opcje fantasy',
-  'admin.fantasyReplayTitle': 'Silnik cen FantaSKI — Replay sezonu 2027',
+  'admin.fantasyReplayTitle': 'Silnik cen FantaSKI — Replay sezonów 2026 i 2027',
   'admin.fantasyReplaySub':
-    'Odtwarza wyceny otwarcia sprzed sezonu 2027 oraz wszystkie rozegrane konkursy indywidualne 2027 (WC, COC, FC) chronologicznie.',
+    'Odtwarza wyceny otwarcia oraz wszystkie rozegrane konkursy indywidualne 2026 i 2027 (WC, COC, FC) chronologicznie.',
   'admin.fantasyReplaySafetyNote':
     'Bezpieczna operacja: nie zmienia zapisanych składów i punktów w klubach (pk_clubs, pk_gameweeks, pk_score_ledger) ani oficjalnych snapshotów ESM (esm_price_snapshots).',
-  'admin.fantasyReplayBtn': 'Odtwórz historię i ceny 2027 (WC/COC/FC)',
-  'admin.fantasyReplayRunning': 'Odtwarzanie cen 2027...',
-  'admin.fantasyReplayError': 'Nie udało się odtworzyć historii i cen 2027.',
+  'admin.fantasyReplayBtn': 'Odtwórz historię i ceny 2026–2027 (WC/COC/FC)',
+  'admin.fantasyReplayRunning': 'Odtwarzanie cen 2026–2027...',
+  'admin.fantasyReplayError': 'Nie udało się odtworzyć historii i cen 2026–2027.',
   'admin.fantasyReplaySuccess': 'Odtworzono historię i ceny dla sezonu {season}:',
   'admin.fantasyReplayTierLine':
     'Start: {seedDate} · Konkursy: {comps} · Skoczkowie: {athletes} · Punkty historii: {points}',
@@ -2475,6 +2478,7 @@ export const pl = {
   'live.drawerTitle': '📊 Porównanie składów na żywo ({place})',
   'live.drawerSub':
     'Twój skład ESM, składy znajomych oraz zapisane zestawy aktualizowane na bieżąco.',
+  'live.drawerSubNoEsm': 'Zapisane zestawy skoczków aktualizowane na bieżąco.',
   'live.resultsHeading': 'Wyniki LIVE',
   'live.waitingResults': 'Lista wyników jest jeszcze pusta — czekamy na pierwsze skoki.',
   'live.floatingCompare': '⚖️ Porównaj',
@@ -2511,7 +2515,9 @@ export const pl = {
   'weekend.drawerTitle': '📊 Porównanie składów na weekend ({place})',
   'weekend.drawerSub':
     'Twój skład ESM, składy znajomych oraz zapisane zestawy dla całego weekendu.',
+  'weekend.drawerSubNoEsm': 'Zapisane zestawy skoczków dla całego weekendu.',
   'weekend.noSquadsYet': 'Brak zapisanych składów lub powiązanej drużyny ESM.',
+  'weekend.noSquadsYetNoEsm': 'Brak zapisanych składów skoczków.',
   'weekend.searchPh': 'Szukaj zawodnika lub kraju...',
   'weekend.allCountries': 'Wszystkie kraje',
   'weekend.onlySelectedToggle': 'Tylko zaznaczeni / skład',

@@ -106,6 +106,10 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
   }
 
   const fetchPrices = async () => {
+    if (!auth.hasEsm.value) {
+      pricesMap.value = {}
+      return
+    }
     try {
       const data: { name: string; fis_code: number; price: number }[] = await api.get(
         '/stats/athletes/with-prices',
@@ -358,8 +362,9 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
 
   const hasEsmTeams = computed(() =>
     Boolean(
-      esmStatus.value?.my_team ||
-        (esmStatus.value?.friends || []).some((f) => f.all_players?.length || f.starters?.length),
+      auth.hasEsm.value &&
+        (esmStatus.value?.my_team ||
+          (esmStatus.value?.friends || []).some((f) => f.all_players?.length || f.starters?.length)),
     ),
   )
 
@@ -411,7 +416,10 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
   })
 
   const fetchEsmStatus = async () => {
-    if (!auth.isAuthenticated.value) return
+    if (!auth.isAuthenticated.value || !auth.hasEsm.value) {
+      esmStatus.value = null
+      return
+    }
     try {
       esmStatus.value = await api.get('/esm/status')
     } catch {

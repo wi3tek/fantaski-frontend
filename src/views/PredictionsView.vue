@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
+import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import { buildFisSeasonOptions, getCurrentFisSeason, getFisSeasonRangeLabel } from '@/utils/season'
 
+const auth = useAuth()
 const { t, bcp47Locale, formatCategory, formatJumpersCount, formatHillType } = useI18n()
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
@@ -370,6 +372,8 @@ const sortKey = ref<string>('predicted_rank')
 const sortOrder = ref<'asc' | 'desc'>('asc')
 const mobileViewMode = ref<'cards' | 'table'>('cards')
 
+const canSeePrices = computed(() => isPkMode.value || auth.hasEsm.value)
+
 const mobileSortOptions = computed(() => [
   { key: 'predicted_rank', label: t('pred.sortRank') },
   { key: 'predicted_distance', label: t('pred.sortDist') },
@@ -377,7 +381,7 @@ const mobileSortOptions = computed(() => [
   { key: 'top30_probability', label: t('pred.sortTop30') },
   { key: 'podium_probability', label: t('pred.sortPodium') },
   { key: 'form_score', label: t('pred.sortForm') },
-  { key: 'price', label: t('analytics.optPrice') },
+  ...(canSeePrices.value ? [{ key: 'price', label: t('analytics.optPrice') }] : []),
   { key: 'consistency_score', label: t('pred.sortStab') },
   { key: 'name', label: t('analytics.optName') },
 ])
@@ -898,8 +902,10 @@ const wcRecommendations = computed<RecommendationCard[]>(() => {
     })
   }
 
-  // 2. Opłacalny wybór (pkt / cena): tylko gdy użytkownik ma dostęp do cen
-  const priced = list.filter(a => a.price !== null && a.price !== undefined && Number(a.price) > 0)
+  // 2. Opłacalny wybór (pkt / cena): tylko gdy użytkownik ma dostęp do cen (PK lub podpięty ESM)
+  const priced = canSeePrices.value
+    ? list.filter(a => a.price !== null && a.price !== undefined && Number(a.price) > 0)
+    : []
   if (priced.length > 0) {
     const pricedTop30 = priced.filter(a => a.predicted_rank <= 30)
     const valuePool = pricedTop30.length > 0 ? pricedTop30 : priced
@@ -947,7 +953,7 @@ const wcRecommendations = computed<RecommendationCard[]>(() => {
     : (wcGemTagged.length > 0 ? wcGemTagged : outsideTopPriced)[0]
 
   if (gemPick) {
-    const hasPrice = gemPick.price !== null && gemPick.price !== undefined && Number(gemPick.price) > 0
+    const hasPrice = canSeePrices.value && gemPick.price !== null && gemPick.price !== undefined && Number(gemPick.price) > 0
     cards.push({
       key: 'gem',
       tone: 'gem',
@@ -1443,7 +1449,7 @@ onMounted(async () => {
                     <CountryFlag :code="ath.country_code" size="xs" />
                     <span class="ath-name">{{ ath.full_name }}</span>
                     <span class="ath-country">({{ ath.country_code }})</span>
-                    <span v-if="ath.price" class="ath-price-tag">💰 {{ Number(ath.price).toFixed(1) }}</span>
+                    <span v-if="canSeePrices && ath.price" class="ath-price-tag">💰 {{ Number(ath.price).toFixed(1) }}</span>
                     <span v-if="ath.has_wc" class="ath-wc-tag">WC</span>
                     <span class="ath-add-plus">{{ t('pred.addPlus') }}</span>
                   </div>
@@ -1459,7 +1465,7 @@ onMounted(async () => {
               >
                 <CountryFlag :code="ath.country_code" size="xs" />
                 <span class="chip-name">{{ ath.full_name }}</span>
-                <span v-if="ath.price" class="chip-price">💰 {{ Number(ath.price).toFixed(1) }}</span>
+                <span v-if="canSeePrices && ath.price" class="chip-price">💰 {{ Number(ath.price).toFixed(1) }}</span>
                 <button
                   class="chip-remove"
                   @click.stop="removeAthlete(ath.fis_code)"
@@ -1633,7 +1639,7 @@ onMounted(async () => {
               <div class="podium-step">2</div>
               <div class="podium-flag-box">
                 <CountryFlag :code="podiumAthletes[1].country" size="md" :show-code="true" />
-                <span v-if="podiumAthletes[1].price" class="p-price">💰 {{ Number(podiumAthletes[1].price).toFixed(1) }}</span>
+                <span v-if="canSeePrices && podiumAthletes[1].price" class="p-price">💰 {{ Number(podiumAthletes[1].price).toFixed(1) }}</span>
               </div>
               <h4 class="p-name">{{ podiumAthletes[1].name }}</h4>
               <div class="p-metrics">
@@ -1657,7 +1663,7 @@ onMounted(async () => {
               <div class="podium-step">1</div>
               <div class="podium-flag-box">
                 <CountryFlag :code="podiumAthletes[0].country" size="lg" :show-code="true" />
-                <span v-if="podiumAthletes[0].price" class="p-price">💰 {{ Number(podiumAthletes[0].price).toFixed(1) }}</span>
+                <span v-if="canSeePrices && podiumAthletes[0].price" class="p-price">💰 {{ Number(podiumAthletes[0].price).toFixed(1) }}</span>
               </div>
               <h3 class="p-name">{{ podiumAthletes[0].name }}</h3>
               <div class="p-metrics">
@@ -1680,7 +1686,7 @@ onMounted(async () => {
               <div class="podium-step">3</div>
               <div class="podium-flag-box">
                 <CountryFlag :code="podiumAthletes[2].country" size="md" :show-code="true" />
-                <span v-if="podiumAthletes[2].price" class="p-price">💰 {{ Number(podiumAthletes[2].price).toFixed(1) }}</span>
+                <span v-if="canSeePrices && podiumAthletes[2].price" class="p-price">💰 {{ Number(podiumAthletes[2].price).toFixed(1) }}</span>
               </div>
               <h4 class="p-name">{{ podiumAthletes[2].name }}</h4>
               <div class="p-metrics">
@@ -1841,9 +1847,9 @@ onMounted(async () => {
                   <span class="badge-item badge-active">{{ t('pred.activeWinterBadge') }}</span>
                   <p>{{ t('pred.legendActiveDesc') }}</p>
                 </div>
-                <div class="legend-item">
-                  <span class="badge-item badge-esm">{{ t('pred.esmPriceBadge') }}</span>
-                  <p>{{ t('pred.legendEsmDesc') }}</p>
+                <div v-if="isPkMode || auth.hasEsm.value" class="legend-item">
+                  <span class="badge-item badge-esm">{{ isPkMode ? t('pred.pkPriceHeader') : t('pred.esmPriceBadge') }}</span>
+                  <p>{{ isPkMode ? t('pred.pkPriceTitle') : t('pred.legendEsmDesc') }}</p>
                 </div>
               </div>
             </div>
@@ -1991,7 +1997,7 @@ onMounted(async () => {
                   </div>
                 </div>
                 <div class="pmc-right-top">
-                  <span v-if="ath.price !== null && ath.price !== undefined" class="price-badge">
+                  <span v-if="canSeePrices && ath.price !== null && ath.price !== undefined" class="price-badge">
                     {{ Number(ath.price).toFixed(1) }}
                   </span>
                   <button
@@ -2122,6 +2128,7 @@ onMounted(async () => {
                     </span>
                   </th>
                   <th
+                    v-if="canSeePrices"
                     class="th-price sortable-th"
                     :class="{ 'sorted-th': sortKey === 'price' }"
                     @click="sortBy('price')"
@@ -2247,7 +2254,7 @@ onMounted(async () => {
                   </td>
 
                   <!-- CENA (jeśli null to '-') -->
-                  <td class="td-price sj-num">
+                  <td v-if="canSeePrices" class="td-price sj-num">
                     <span v-if="ath.price !== null && ath.price !== undefined" class="price-text-clean">
                       {{ Number(ath.price).toFixed(1) }}
                     </span>

@@ -1075,7 +1075,9 @@ onUnmounted(() => {
           <div class="drawer-head">
             <div>
               <strong>{{ t('weekend.drawerTitle', { place: summary.place }) }}</strong>
-              <p class="drawer-sub">{{ t('weekend.drawerSub') }}</p>
+              <p class="drawer-sub">
+                {{ auth.hasEsm.value ? t('weekend.drawerSub') : t('weekend.drawerSubNoEsm') }}
+              </p>
             </div>
             <div class="drawer-controls">
               <div v-if="hasEsmTeams" class="scope-switch" :title="t('sessionDetail.scopeTitle')">
@@ -1170,7 +1172,9 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
-          <p v-else class="drawer-empty">{{ t('weekend.noSquadsYet') }}</p>
+          <p v-else class="drawer-empty">
+            {{ auth.hasEsm.value ? t('weekend.noSquadsYet') : t('weekend.noSquadsYetNoEsm') }}
+          </p>
         </div>
       </div>
 

@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
+import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import CountryFlag from '@/components/CountryFlag.vue'
 import SkiLoader from '@/components/SkiLoader.vue'
@@ -58,6 +59,8 @@ const props = withDefaults(
     countries: () => ({}),
   },
 )
+
+const auth = useAuth()
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -257,7 +260,7 @@ const resolvedCountry = computed(() => {
                   <th class="ko-col-name">{{ t('sessions.koThJumper') }}</th>
                   <th class="ko-col-num ko-col-dist">{{ t('sessions.koThDist') }}</th>
                   <th class="ko-col-num ko-col-pts">{{ t('sessions.koThPts') }}</th>
-                  <th class="ko-col-num ko-hide-xs">{{ t('sessions.koThEsm') }}</th>
+                  <th v-if="auth.hasEsm.value" class="ko-col-num ko-hide-xs">{{ t('sessions.koThEsm') }}</th>
                   <th class="ko-col-form ko-hide-sm">{{ t('sessions.koThForm') }}</th>
                 </tr>
               </thead>
@@ -322,7 +325,7 @@ const resolvedCountry = computed(() => {
                     <template v-if="jumper.qua_points != null">{{ jumper.qua_points.toFixed(1) }}</template>
                     <template v-else>—</template>
                   </td>
-                  <td class="ko-num-cell ko-esm-cell ko-hide-xs">
+                  <td v-if="auth.hasEsm.value" class="ko-num-cell ko-esm-cell ko-hide-xs">
                     <template v-if="jumper.price != null">{{ Number(jumper.price).toFixed(1) }}</template>
                     <template v-else>—</template>
                   </td>

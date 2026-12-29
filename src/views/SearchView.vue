@@ -62,7 +62,7 @@ const activeResultTab = ref<'ranking' | 'chart' | 'details'>('details')
 const isLoadingPrices = ref(false)
 
 const fetchAthletesWithPrices = async () => {
-  if (!auth.isPro.value || isLoadingPrices.value || athletesWithPrices.value.length > 0) return
+  if (!auth.hasEsm.value || isLoadingPrices.value || athletesWithPrices.value.length > 0) return
   isLoadingPrices.value = true
   try {
     const prices = await api.get('/stats/athletes/with-prices', { cacheTtlMs: 60000 }).catch(() => null)
@@ -95,7 +95,7 @@ const latestPriceUpdatedAt = computed(() => {
 
 const hasPricedResults = computed(
   () =>
-    auth.isPro.value &&
+    auth.hasEsm.value &&
     results.value.some((d: any) => {
       if (excludedNames.value.includes(d.name)) return false
       const hasJumps = Array.isArray(d.jumps) && d.jumps.length > 0
@@ -105,7 +105,7 @@ const hasPricedResults = computed(
 )
 
 const selectDefaultResultTab = () => {
-  if (priceMode.value && auth.isPro.value) {
+  if (priceMode.value && auth.hasEsm.value) {
     activeResultTab.value = 'ranking'
   } else {
     activeResultTab.value = 'details'
@@ -113,9 +113,9 @@ const selectDefaultResultTab = () => {
 }
 
 watch(
-  () => auth.isPro.value,
-  (isPro) => {
-    if (isPro) {
+  () => auth.hasEsm.value,
+  (hasEsm) => {
+    if (hasEsm) {
       fetchAthletesWithPrices()
     } else {
       athletesWithPrices.value = []
@@ -127,7 +127,7 @@ watch(
 
 watch(hasPricedResults, (hasPriced) => {
   if (!hasPriced && activeResultTab.value === 'chart') {
-    activeResultTab.value = priceMode.value && auth.isPro.value ? 'ranking' : 'details'
+    activeResultTab.value = priceMode.value && auth.hasEsm.value ? 'ranking' : 'details'
   }
 })
 
@@ -169,7 +169,7 @@ const syncStateFromUrl = async () => {
     searchForm.value.date_from = (q.date_from as string) || ''
     searchForm.value.date_to = (q.date_to as string) || ''
     searchForm.value.limit = q.limit ? parseInt(q.limit as string) : 10
-    if (q.priceMode === 'true' && auth.isPro.value) {
+    if (q.priceMode === 'true' && auth.hasEsm.value) {
       priceMode.value = true
       if (q.priceMin) priceMin.value = parseFloat(q.priceMin as string)
       if (q.priceMax) priceMax.value = parseFloat(q.priceMax as string)
@@ -372,7 +372,7 @@ onMounted(async () => {
     api.get('/stats/form-data', { cacheTtlMs: 300000 }).catch(() => null),
     api.get('/athletes/names', { cacheTtlMs: 300000 }).catch(() => null),
   ])
-  if (auth.isPro.value) {
+  if (auth.hasEsm.value) {
     await fetchAthletesWithPrices()
   }
   if (data) {
@@ -387,7 +387,7 @@ onMounted(async () => {
 
   await syncStateFromUrl()
 
-  if (selectedNames.value.length > 0 || (priceMode.value && auth.isPro.value)) {
+  if (selectedNames.value.length > 0 || (priceMode.value && auth.hasEsm.value)) {
     const payload = Object.fromEntries(
       Object.entries(searchForm.value).filter(([_, v]) =>
         Array.isArray(v) ? v.length > 0 : v !== '' && v !== null,
@@ -477,7 +477,7 @@ onMounted(async () => {
         :groupedRows="groupedRows"
         :filteredVisibleAthletes="filteredVisibleAthletes"
         :currentHillType="searchForm.hill_type"
-        :defaultMinJumps="priceMode && auth.isPro.value ? 3 : 1"
+        :defaultMinJumps="priceMode && auth.hasEsm.value ? 3 : 1"
         :activeSection="activeResultTab === 'chart' ? 'chart' : 'ranking'"
       />
     </div>

@@ -31,7 +31,9 @@ interface ReplayTierSummary {
 interface ReplayPricesResponse {
   status: string
   season: string
+  seasons?: string[]
   tiers: Record<string, ReplayTierSummary>
+  seasons_results?: Record<string, Record<string, ReplayTierSummary>>
 }
 
 const isReplayingPrices = ref(false)
@@ -48,7 +50,7 @@ const runReplay2027Prices = async () => {
       method: 'POST',
       headers: getAdminHeaders(),
       body: JSON.stringify({
-        season: '2027',
+        seasons: ['2026', '2027'],
         tiers: ['COC', 'WC', 'FC'],
       }),
     })
@@ -327,9 +329,41 @@ onMounted(() => {
 
         <div v-if="replayResult" class="pk-admin-alert ok pk-replay-summary">
           <div class="pk-replay-summary-head">
-            ✓ {{ t('admin.fantasyReplaySuccess', { season: replayResult.season }) }}
+            ✓ {{
+              t('admin.fantasyReplaySuccess', {
+                season: replayResult.seasons?.join(' → ') || replayResult.season,
+              })
+            }}
           </div>
-          <div class="pk-replay-tiers-grid">
+          <template v-if="replayResult.seasons_results">
+            <div
+              v-for="(seasonTiers, seasonKey) in replayResult.seasons_results"
+              :key="seasonKey"
+              class="pk-replay-season-block"
+            >
+              <strong class="pk-replay-season-label">{{ seasonKey }}</strong>
+              <div class="pk-replay-tiers-grid">
+                <div
+                  v-for="(tierInfo, tierKey) in seasonTiers"
+                  :key="`${seasonKey}_${tierKey}`"
+                  class="pk-replay-tier-box"
+                >
+                  <strong>{{ tierKey }}</strong>
+                  <span class="tabular-nums">
+                    {{
+                      t('admin.fantasyReplayTierLine', {
+                        seedDate: tierInfo.seed_date,
+                        comps: tierInfo.competitions_replayed,
+                        athletes: tierInfo.athletes_count,
+                        points: tierInfo.history_points_written,
+                      })
+                    }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </template>
+          <div v-else class="pk-replay-tiers-grid">
             <div
               v-for="(tierInfo, tierKey) in replayResult.tiers"
               :key="tierKey"
@@ -565,6 +599,18 @@ onMounted(() => {
 
 .pk-replay-summary-head {
   font-weight: 700;
+}
+
+.pk-replay-season-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pk-replay-season-label {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--color-text);
 }
 
 .pk-replay-tiers-grid {

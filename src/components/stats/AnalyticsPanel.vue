@@ -23,8 +23,8 @@ const props = withDefaults(
   },
 )
 
-const sortKey = ref<string>(auth.isPro.value ? 'pointsPerPrice' : 'avgRank')
-const sortOrder = ref<'asc' | 'desc'>(auth.isPro.value ? 'desc' : 'asc')
+const sortKey = ref<string>(auth.hasEsm.value ? 'pointsPerPrice' : 'avgRank')
+const sortOrder = ref<'asc' | 'desc'>(auth.hasEsm.value ? 'desc' : 'asc')
 const expandedAthlete = ref<string | null>(null)
 const mobileStatTab = ref<'basics' | 'rates' | 'hills'>('basics')
 const isNarrowDesktop = ref(
@@ -45,7 +45,7 @@ onUnmounted(() => {
 
 const mobileSortOptions = computed(() => {
   const opts = [
-    ...(auth.isPro.value ? [{ key: 'pointsPerPrice', label: t('analytics.optEff') }] : []),
+    ...(auth.hasEsm.value ? [{ key: 'pointsPerPrice', label: t('analytics.optEff') }] : []),
     { key: 'avgRank', label: t('analytics.optAvgRank') },
     { key: 'totalPoints', label: t('analytics.optTotalPts') },
     { key: 'avgPoints', label: t('analytics.optAvgPts') },
@@ -55,7 +55,7 @@ const mobileSortOptions = computed(() => {
     { key: 'trendDiff', label: t('analytics.optTrend') },
     { key: 'stdDev', label: t('analytics.optStd') },
     { key: 'jumpCount', label: t('analytics.optJumps') },
-    ...(auth.isPro.value ? [{ key: 'price', label: t('analytics.optPrice') }] : []),
+    ...(auth.hasEsm.value ? [{ key: 'price', label: t('analytics.optPrice') }] : []),
     { key: 'name', label: t('analytics.optName') },
   ]
   return opts
@@ -588,7 +588,7 @@ const statisticalLeaders = computed(() => {
 })
 
 const valueTop20Threshold = computed<number | null>(() => {
-  if (!auth.isPro.value) return null
+  if (!auth.hasEsm.value) return null
   const eligible = rawAthleteAnalytics.value
     .filter((a) => a.hasData && a.jumpCount >= 3 && a.pointsPerPrice !== null && a.pointsPerPrice > 0)
     .map((a) => a.pointsPerPrice as number)
@@ -600,7 +600,7 @@ const valueTop20Threshold = computed<number | null>(() => {
 
 const getRowBadge = (stat: AthleteStat): 'value' | 'hot' | null => {
   if (
-    auth.isPro.value &&
+    auth.hasEsm.value &&
     valueTop20Threshold.value !== null &&
     stat.hasData &&
     stat.jumpCount >= 3 &&
@@ -614,14 +614,14 @@ const getRowBadge = (stat: AthleteStat): 'value' | 'hot' | null => {
 }
 
 const tableColspan = computed(() => {
-  const proCols = auth.isPro.value ? 2 : 0
+  const proCols = auth.hasEsm.value ? 2 : 0
   const secondaryCols = isNarrowDesktop.value ? 0 : 4
   return 10 + proCols + secondaryCols
 })
 
 const emptyRowColspan = computed(() => {
-  // Athlete (1) + Price (1 if pro) + Form (1) are rendered separately
-  return tableColspan.value - 2 - (auth.isPro.value ? 1 : 0)
+  // Athlete (1) + Price (1 if esm) + Form (1) are rendered separately
+  return tableColspan.value - 2 - (auth.hasEsm.value ? 1 : 0)
 })
 </script>
 
@@ -646,8 +646,8 @@ const emptyRowColspan = computed(() => {
 
       <!-- KAFELKI LIDERÓW STATYSTYCZNYCH Z PRÓB -->
       <div v-if="statisticalLeaders" class="insights-grid">
-        <!-- 1. NAJWYŻSZA EFEKTYWNOŚĆ (PRO) -->
-        <div v-if="auth.isPro.value && statisticalLeaders.mostEfficient" class="insight-card card-steal">
+        <!-- 1. NAJWYŻSZA EFEKTYWNOŚĆ (ESM) -->
+        <div v-if="auth.hasEsm.value && statisticalLeaders.mostEfficient" class="insight-card card-steal">
           <div class="insight-header">
             <span class="insight-badge">{{ t('analytics.leadEff') }}</span>
             <span class="insight-val">{{ statisticalLeaders.mostEfficient.pointsPerPrice?.toFixed(2) }} {{ t('analytics.effUnit') }}</span>
@@ -727,7 +727,7 @@ const emptyRowColspan = computed(() => {
         </div>
 
         <div class="filter-toggles-row">
-          <label v-if="auth.isPro.value" class="filter-checkbox-label">
+          <label v-if="auth.hasEsm.value" class="filter-checkbox-label">
             <input type="checkbox" v-model="filterOnlyPriced" />
             <span>{{ t('analytics.onlyPriced') }}</span>
           </label>
@@ -843,7 +843,7 @@ const emptyRowColspan = computed(() => {
                 }}</span>
                 <strong class="amc-athlete-name">{{ stat.name }}</strong>
               </div>
-              <span v-if="auth.isPro.value && stat.price != null" class="amc-price-tag tabular-nums">
+              <span v-if="auth.hasEsm.value && stat.price != null" class="amc-price-tag tabular-nums">
                 {{ Number(stat.price).toFixed(1) }}
               </span>
             </div>
@@ -884,7 +884,7 @@ const emptyRowColspan = computed(() => {
 
           <template v-if="stat.hasData">
             <!-- ZAKŁADKA 1: FORMA & PUNKTY -->
-            <div v-if="mobileStatTab === 'basics'" class="amc-kpi-grid" :class="{ 'cols-2': !auth.isPro.value }">
+            <div v-if="mobileStatTab === 'basics'" class="amc-kpi-grid" :class="{ 'cols-2': !auth.hasEsm.value }">
               <div class="amc-kpi-box">
                 <span class="amc-kpi-label">{{ t('analytics.colAvgRank') }}</span>
                 <strong class="amc-kpi-val">{{ stat.avgRank?.toFixed(1) || '-' }}</strong>
@@ -892,13 +892,13 @@ const emptyRowColspan = computed(() => {
               <div class="amc-kpi-box">
                 <span class="amc-kpi-label">{{ t('analytics.colTotalPts') }}</span>
                 <strong class="amc-kpi-val points-val">{{ stat.totalPoints }}</strong>
-                <small v-if="!auth.isPro.value" class="amc-kpi-sub">{{ t('analytics.avgPtsShort') }} {{ stat.avgPoints.toFixed(1) }}</small>
+                <small v-if="!auth.hasEsm.value" class="amc-kpi-sub">{{ t('analytics.avgPtsShort') }} {{ stat.avgPoints.toFixed(1) }}</small>
               </div>
-              <div v-if="auth.isPro.value" class="amc-kpi-box">
+              <div v-if="auth.hasEsm.value" class="amc-kpi-box">
                 <span class="amc-kpi-label">{{ t('analytics.colAvgPts') }}</span>
                 <strong class="amc-kpi-val">{{ stat.avgPoints.toFixed(1) }}</strong>
               </div>
-              <div v-if="auth.isPro.value" class="amc-kpi-box">
+              <div v-if="auth.hasEsm.value" class="amc-kpi-box">
                 <span class="amc-kpi-label">{{ t('analytics.colVal') }}</span>
                 <strong
                   v-if="stat.pointsPerPrice !== null"
@@ -1046,7 +1046,7 @@ const emptyRowColspan = computed(() => {
                 {{ t('analytics.colAthlete') }} {{ sortKey === 'name' ? (sortOrder === 'asc' ? '▲' : '▼') : '' }}
               </th>
               <th
-                v-if="auth.isPro.value"
+                v-if="auth.hasEsm.value"
                 class="sortable-th th-price"
                 :class="{ 'sorted-th': sortKey === 'price' }"
                 @click="sortBy('price')"
@@ -1082,7 +1082,7 @@ const emptyRowColspan = computed(() => {
                 {{ t('analytics.colAvgPts') }} {{ sortKey === 'avgPoints' ? (sortOrder === 'asc' ? '▲' : '▼') : '' }}
               </th>
               <th
-                v-if="auth.isPro.value"
+                v-if="auth.hasEsm.value"
                 class="sortable-th th-value"
                 :class="{ 'sorted-th': sortKey === 'pointsPerPrice' }"
                 @click="sortBy('pointsPerPrice')"
@@ -1198,7 +1198,7 @@ const emptyRowColspan = computed(() => {
                 </td>
 
                 <!-- CENA (ZAWSZE WIDOCZNA, RÓWNIEŻ BEZ SKOKÓW) -->
-                <td v-if="auth.isPro.value" class="td-price">
+                <td v-if="auth.hasEsm.value" class="td-price">
                   <span v-if="stat.price != null && stat.price > 0" class="badge price-badge-fantasy">
                     {{ Number(stat.price).toFixed(1) }}
                   </span>
@@ -1232,7 +1232,7 @@ const emptyRowColspan = computed(() => {
                   </td>
 
                   <!-- WARTOŚĆ (PKT/CENA) -->
-                  <td v-if="auth.isPro.value" class="td-value">
+                  <td v-if="auth.hasEsm.value" class="td-value">
                     <div
                       v-if="stat.pointsPerPrice !== null"
                       class="value-score-box"
@@ -1437,10 +1437,10 @@ const emptyRowColspan = computed(() => {
       </div>
     </div>
 
-    <!-- SCATTER PLOT: CENA VS ŚREDNIA POZYCJA (PRO) -->
+    <!-- SCATTER PLOT: CENA VS ŚREDNIA POZYCJA -->
     <div
       v-if="
-        auth.isPro.value &&
+        auth.hasEsm.value &&
         filteredAnalytics.some((a) => a.hasData && a.price) &&
         props.activeSection !== 'ranking'
       "

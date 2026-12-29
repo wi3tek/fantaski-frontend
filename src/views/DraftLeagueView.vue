@@ -1659,7 +1659,7 @@ onUnmounted(() => {
                     </div>
                     <select v-model="athleteSortBy" class="form-select sort-select-sm" @change="onAthleteSortChange">
                       <option value="wc_points">{{ t('draft.poolSortWcPoints') }}</option>
-                      <option value="price">{{ t('draft.poolSortPrice') }}</option>
+                      <option v-if="auth.hasEsm.value" value="price">{{ t('draft.poolSortPrice') }}</option>
                       <option value="name">{{ t('draft.poolSortName') }}</option>
                     </select>
                     <label class="hide-picked-toggle">
@@ -1703,7 +1703,7 @@ onUnmounted(() => {
                         <small class="hint-text">
                           FIS {{ ath.fis_code }}
                           • <span class="wc-pts-pill">{{ t('draft.poolWcPtsBadge', { pts: ath.wc_points ?? 0 }) }}</span>
-                          <template v-if="ath.price != null"> • <span class="esm-price-pill">{{ Number(ath.price).toFixed(1) }}</span><span v-if="ath.price_delta != null && ath.price_delta !== 0" class="price-delta" :class="ath.price_delta > 0 ? 'delta-up' : 'delta-down'" :title="getPriceDeltaTitle(ath)">{{ formatPriceDelta(ath.price_delta) }}</span></template>
+                          <template v-if="auth.hasEsm.value && ath.price != null"> • <span class="esm-price-pill">{{ Number(ath.price).toFixed(1) }}</span><span v-if="ath.price_delta != null && ath.price_delta !== 0" class="price-delta" :class="ath.price_delta > 0 ? 'delta-up' : 'delta-down'" :title="getPriceDeltaTitle(ath)">{{ formatPriceDelta(ath.price_delta) }}</span></template>
                         </small>
                       </div>
                     </div>
