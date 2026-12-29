@@ -1530,51 +1530,51 @@ const benchValue = computed(() =>
   }
 
   .arena-layer {
-    padding: 18px 20px 14px;
-    gap: 13px;
+    padding: 16px 16px 12px;
+    gap: 11px;
   }
 
   .arena-row {
-    gap: 14px;
+    gap: 10px;
   }
 
   .arena-tile {
-    padding: 10px 8px 8px;
-    gap: 8px;
+    padding: 9px 7px 8px;
+    gap: 7px;
   }
 
   .arena-tile.is-empty {
-    min-height: 150px;
+    min-height: 140px;
   }
 
   .at-bib-wrap {
-    height: 60px;
+    height: 54px;
   }
 
   .at-suit-svg {
-    width: 72px;
-    height: 60px;
+    width: 64px;
+    height: 54px;
   }
 
   .at-bib-initials {
-    font-size: 0.82rem;
+    font-size: 0.78rem;
   }
 
   .at-nameplate {
-    padding: 4px 6px;
+    padding: 3px 5px;
   }
 
   .at-name {
-    font-size: 0.84rem;
+    font-size: 0.8rem;
   }
 
   .at-scorebar {
-    padding: 4px 7px;
-    font-size: 0.74rem;
+    padding: 3px 6px;
+    font-size: 0.72rem;
   }
 
   .at-delta {
-    font-size: 0.68rem;
+    font-size: 0.65rem;
   }
 }
 

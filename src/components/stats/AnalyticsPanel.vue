@@ -1029,8 +1029,8 @@ const emptyRowColspan = computed(() => {
       </div>
 
       <!-- TABELA ANALITYCZNA (WYŁĄCZNIE DESKTOP / WIĘKSZY EKRAN) -->
-      <div class="analytics-table-wrapper desktop-only">
-        <table class="analytics-table">
+      <div class="analytics-table-wrapper sj-table-wrap desktop-only">
+        <table class="analytics-table sj-table">
           <thead>
             <tr>
               <th
@@ -1742,27 +1742,19 @@ const emptyRowColspan = computed(() => {
 /* TABELA */
 .analytics-table-wrapper {
   overflow-x: auto;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
   max-height: 650px;
 }
 
 .analytics-table {
-  width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.75rem;
-  text-align: left;
+  font-size: 0.76rem;
   table-layout: auto;
 }
 
 .analytics-table th {
-  background-color: var(--color-surface-subtle);
-  color: var(--color-text-muted);
-  font-weight: 700;
-  font-size: 0.7rem;
-  padding: 7px 4px;
-  border-bottom: 2px solid var(--color-border-subtle);
+  font-size: 0.69rem;
+  padding: 7px 6px;
   white-space: normal;
   line-height: 1.2;
   user-select: none;
@@ -1771,61 +1763,45 @@ const emptyRowColspan = computed(() => {
   z-index: 15;
 }
 
-.sortable-th {
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.sortable-th:hover {
-  background-color: var(--color-surface-subtle);
-  color: var(--color-text);
-}
-
-.sorted-th {
-  color: #2563eb !important;
-  background-color: var(--color-info-soft) !important;
-}
-
 .th-sticky,
 .td-sticky {
   position: sticky;
   left: 0;
-  background-color: var(--color-surface);
+  background-color: var(--table-sticky-bg);
   z-index: 10;
-  box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--table-sticky-shadow);
+}
+
+.analytics-table tbody tr:nth-child(even) .td-sticky {
+  background-color: var(--table-sticky-zebra-bg);
 }
 
 .th-sticky {
   top: 0;
   z-index: 25;
-  background-color: var(--color-surface-subtle) !important;
+  background-color: var(--table-head-bg) !important;
 }
 
 .th-sticky.sorted-th {
-  background-color: var(--color-info-soft) !important;
+  background-color: var(--table-head-bg-active) !important;
 }
 
 .analytics-table td {
-  padding: 7px 4px;
-  border-bottom: 1px solid var(--color-border-subtle);
+  padding: 6px 6px;
   white-space: nowrap;
 }
 
 .clickable-row {
   cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.clickable-row:hover td {
-  background-color: var(--color-surface-subtle);
 }
 
 .clickable-row:hover .td-sticky {
-  background-color: var(--color-surface-subtle);
+  background-color: var(--table-sticky-hover-bg);
 }
 
-.is-expanded td {
-  background-color: var(--color-info-soft) !important;
+.is-expanded td,
+.is-expanded .td-sticky {
+  background-color: var(--color-primary-soft) !important;
 }
 
 .expansion-chevron {
@@ -1845,16 +1821,13 @@ const emptyRowColspan = computed(() => {
 }
 
 .price-badge-fantasy {
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
+  color: var(--color-text);
   font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 .points-val {
-  color: #2563eb;
+  color: var(--color-primary);
   font-weight: 700;
 }
 
@@ -1867,27 +1840,19 @@ const emptyRowColspan = computed(() => {
   display: inline-flex;
   align-items: baseline;
   gap: 2px;
-  padding: 2px 4px;
-  border-radius: 4px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .score-high {
-  background: var(--color-success-soft);
   color: var(--color-success-text);
-  border: 1px solid #a7f3d0;
 }
 
 .score-med {
-  background: var(--color-info-soft);
-  color: var(--color-info-text);
-  border: 1px solid #bfdbfe;
+  color: var(--color-primary);
 }
 
 .score-low {
-  background: var(--color-surface-subtle);
   color: var(--color-text-muted);
-  border: 1px solid var(--color-border-subtle);
 }
 
 .val-num {
@@ -1956,43 +1921,34 @@ const emptyRowColspan = computed(() => {
 }
 
 .trend-badge {
-  font-size: 0.71rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 2px 5px;
-  border-radius: 4px;
   white-space: nowrap;
 }
 
 .trend-up {
-  background: var(--color-success-soft);
   color: var(--color-success-text);
 }
 
 .trend-down {
-  background: var(--color-danger-soft);
   color: var(--color-danger-text);
 }
 
 .trend-neutral {
-  background: var(--color-surface-subtle);
   color: var(--color-text-muted);
 }
 
 .stat-badge {
   display: inline-block;
-  padding: 2px 6px;
-  border-radius: 4px;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .stat-badge.good {
-  background: var(--color-success-soft);
   color: var(--color-success-text);
 }
 
 .stat-badge.bad {
-  background: var(--color-danger-soft);
   color: var(--color-danger-text);
 }
 

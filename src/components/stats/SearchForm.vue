@@ -469,11 +469,14 @@ const submitSearch = () => {
     return
   }
 
-  const payload: any = Object.fromEntries(
-    Object.entries(localForm.value).filter(([_, v]) =>
-      Array.isArray(v) ? v.length > 0 : v !== '' && v !== null,
+  const payload: any = {
+    ...Object.fromEntries(
+      Object.entries(localForm.value).filter(([_, v]) =>
+        Array.isArray(v) ? v.length > 0 : v !== '' && v !== null,
+      ),
     ),
-  )
+    names: finalNames,
+  }
   emit('execute-search', payload, finalNames)
 }
 </script>

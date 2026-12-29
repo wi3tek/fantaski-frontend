@@ -253,8 +253,8 @@ const performSearch = async (payload: any, finalNames: string[]) => {
   }
 
   const safePayload = !auth.isPro.value
-    ? { ...payload, limit: Math.min(Number(payload.limit || 10), 10) }
-    : payload
+    ? { ...payload, names: finalNames, limit: Math.min(Number(payload.limit || 10), 10) }
+    : { ...payload, names: finalNames }
 
   searchedNames.value = finalNames
   excludedNames.value = []

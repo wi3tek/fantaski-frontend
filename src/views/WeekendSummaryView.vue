@@ -1329,8 +1329,8 @@ onUnmounted(() => {
       </div>
 
       <!-- ZBIORCZA TABELA WEEKENDOWA -->
-      <div v-else class="table-scroll-wrap">
-        <table class="weekend-table" :class="{ 'density-compact': isCompact }">
+      <div v-else class="table-scroll-wrap sj-table-wrap">
+        <table class="weekend-table sj-table" :class="{ 'density-compact': isCompact }">
           <thead>
             <!-- RZĄD 1: GRUPY SESJI -->
             <tr class="hdr-group-row">
@@ -1795,8 +1795,8 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div v-if="athleteModalRows.length > 0" class="ath-modal-table-wrap">
-            <table class="ath-modal-table">
+          <div v-if="athleteModalRows.length > 0" class="ath-modal-table-wrap sj-table-wrap">
+            <table class="ath-modal-table sj-table">
               <thead>
                 <tr>
                   <th>{{ t('weekend.modalColSession') }}</th>
@@ -2419,10 +2419,6 @@ onUnmounted(() => {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  border: none;
-  border-top: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
   position: relative;
 }
 .weekend-table {
@@ -2430,24 +2426,21 @@ onUnmounted(() => {
   border-spacing: 0;
   width: max-content;
   min-width: 100%;
-  font-size: 0.76em;
+  font-size: 0.78rem;
 }
 .weekend-table th,
 .weekend-table td {
-  border-bottom: 1px solid var(--color-border-subtle);
   border-right: none;
   padding: 5px 6px;
-  vertical-align: middle;
-  color: var(--color-text-secondary);
 }
 
 /* Tryb Kompakt — maksymalna gęstość pod 1280px–1440px */
 .weekend-table.density-compact {
-  font-size: 0.71em;
+  font-size: 0.72rem;
 }
 .weekend-table.density-compact th,
 .weekend-table.density-compact td {
-  padding: 3px 4px;
+  padding: 3px 5px;
 }
 .weekend-table.density-compact .sticky-col {
   min-width: 162px;
@@ -2474,32 +2467,29 @@ onUnmounted(() => {
 }
 
 .weekend-table thead th {
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  font-weight: 800;
+  background: var(--table-head-bg);
+  color: var(--table-head-text);
+  font-weight: 700;
   position: sticky;
   top: 0;
   z-index: 2;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--table-head-border);
 }
 .th-group {
-  font-size: 0.72em;
+  font-size: 0.7rem;
   text-transform: uppercase;
-  letter-spacing: 0.25px;
+  letter-spacing: 0.03em;
   text-align: center;
-  padding: 5px 5px;
+  padding: 5px 6px;
 }
 .th-group.grp-competition {
-  background: var(--color-primary-soft) !important;
-  color: var(--color-primary) !important;
+  box-shadow: inset 0 2px 0 var(--color-cyan);
 }
 .th-group.grp-qua {
-  background: var(--color-info-soft) !important;
-  color: var(--color-info-text) !important;
+  box-shadow: inset 0 2px 0 #60a5fa;
 }
 .th-group.grp-trial {
-  background: var(--color-warning-soft) !important;
-  color: var(--color-warning-text) !important;
+  box-shadow: inset 0 2px 0 #fbbf24;
 }
 .grp-head-inner {
   display: inline-flex;
@@ -2509,51 +2499,55 @@ onUnmounted(() => {
 }
 .grp-date {
   font-weight: 600;
-  opacity: 0.8;
+  color: var(--table-head-muted);
   font-size: 0.9em;
 }
 .th-sub {
-  font-size: 0.75em;
+  font-size: 0.69rem;
   text-align: center;
-  background: var(--color-surface-subtle) !important;
-  color: var(--color-text-muted) !important;
+  background: var(--table-head-bg) !important;
+  color: var(--table-head-muted) !important;
   white-space: nowrap;
+  border-bottom: 2px solid var(--table-head-border) !important;
 }
 .th-sub.sub-total {
-  background: var(--color-primary-soft) !important;
-  color: var(--color-primary) !important;
+  color: #bae6fd !important;
 }
 .th-sub.sub-wc_pts {
-  background: var(--color-success-soft) !important;
-  color: var(--color-success-text) !important;
+  color: #86efac !important;
 }
 .th-weekend-sum {
-  background: var(--color-primary-soft) !important;
-  color: var(--color-primary) !important;
+  background: var(--table-head-bg) !important;
+  color: #bae6fd !important;
   text-align: center;
-  font-size: 0.74em;
+  font-size: 0.71rem;
   min-width: 60px;
 }
 .th-special-metric {
-  background: var(--color-info-soft) !important;
-  color: var(--color-info-text) !important;
+  background: var(--table-head-bg) !important;
+  color: #bae6fd !important;
   text-align: center;
-  font-size: 0.74em;
+  font-size: 0.71rem;
   min-width: 68px;
   white-space: nowrap;
 }
 .group-divider-left {
   border-left: 1px solid var(--color-border) !important;
 }
+.weekend-table thead .group-divider-left {
+  border-left: 1px solid var(--table-head-border) !important;
+}
 .sortable {
   cursor: pointer;
   user-select: none;
 }
 .sortable:hover {
-  filter: brightness(0.96);
+  background-color: var(--table-head-bg-hover) !important;
+  color: #ffffff !important;
 }
 .sortable.sorted {
-  box-shadow: inset 0 -2px 0 var(--color-primary);
+  background-color: var(--table-head-bg-active) !important;
+  box-shadow: inset 0 -2px 0 var(--color-cyan);
 }
 .th-athlete-inner,
 .th-sub-inner,
@@ -2564,9 +2558,9 @@ onUnmounted(() => {
   gap: 3px;
 }
 .th-price-sort-btn {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--table-head-muted);
   border-radius: 4px;
   padding: 1px 5px;
   font-size: 0.85em;
@@ -2576,17 +2570,17 @@ onUnmounted(() => {
   line-height: 1.2;
 }
 .th-price-sort-btn:hover {
-  color: var(--color-text);
-  border-color: var(--color-border-strong);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.45);
 }
 .th-price-sort-btn.active {
-  background: var(--color-warning-soft);
-  color: var(--color-warning-text);
-  border-color: var(--color-warning-border, var(--color-border));
+  background: var(--color-cyan);
+  color: #0b1526;
+  border-color: var(--color-cyan);
 }
 .sort-ind {
   font-size: 0.85em;
-  color: var(--color-primary);
+  color: var(--color-cyan);
 }
 
 /* STICKY FIRST COLUMN */
@@ -2594,14 +2588,21 @@ onUnmounted(() => {
   position: sticky;
   left: 0;
   z-index: 3;
-  background: var(--color-surface);
-  box-shadow: 4px 0 10px -4px rgba(2, 6, 23, 0.22);
+  background-color: var(--table-sticky-bg);
+  box-shadow: var(--table-sticky-shadow);
   min-width: 178px;
   max-width: 210px;
 }
+.weekend-table tbody tr:nth-child(even) .sticky-col {
+  background-color: var(--table-sticky-zebra-bg);
+}
+.weekend-table tbody tr:hover .sticky-col {
+  background-color: var(--table-sticky-hover-bg);
+}
 .weekend-table thead .sticky-col {
-  z-index: 4;
-  background: var(--color-surface-subtle);
+  z-index: 5;
+  background: var(--table-head-bg);
+  color: var(--table-head-text);
   text-align: left;
   padding-left: 8px;
 }
@@ -2616,20 +2617,20 @@ onUnmounted(() => {
 .row-selected .sticky-col {
   box-shadow:
     inset 3px 0 0 var(--color-primary),
-    4px 0 10px -4px rgba(2, 6, 23, 0.22);
+    var(--table-sticky-shadow);
 }
 .row-esm-starter:not(.row-selected) .sticky-col {
   box-shadow:
     inset 3px 0 0 var(--color-success),
-    4px 0 10px -4px rgba(2, 6, 23, 0.22);
+    var(--table-sticky-shadow);
 }
 .row-esm-bench:not(.row-selected) .sticky-col {
   box-shadow:
     inset 3px 0 0 var(--color-warning),
-    4px 0 10px -4px rgba(2, 6, 23, 0.22);
+    var(--table-sticky-shadow);
 }
 .weekend-table tbody tr:hover td {
-  background: var(--color-surface-subtle);
+  background: var(--table-hover-bg);
 }
 
 .ath-cell-wrap {
@@ -2722,12 +2723,10 @@ onUnmounted(() => {
   color: var(--color-text-muted);
 }
 .ath-price {
-  background: var(--color-warning-soft);
-  color: var(--color-warning-text);
-  font-weight: 700;
-  padding: 0 5px;
-  border-radius: 4px;
+  color: var(--color-text-muted);
+  font-weight: 600;
   font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* KOMÓRKI DANYCH */
@@ -3068,26 +3067,9 @@ onUnmounted(() => {
 .ath-modal-table-wrap {
   width: 100%;
   overflow-x: auto;
-  border-top: 1px solid var(--color-border-subtle);
 }
 .ath-modal-table {
-  width: 100%;
-  border-collapse: collapse;
   font-size: 0.8em;
-}
-.ath-modal-table th,
-.ath-modal-table td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  text-align: left;
-  color: var(--color-text-secondary);
-}
-.ath-modal-table th {
-  font-size: 0.78em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
-  font-weight: 800;
 }
 .ath-modal-table th.num,
 .ath-modal-table td.num {

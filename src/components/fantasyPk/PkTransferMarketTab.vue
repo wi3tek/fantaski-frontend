@@ -29,15 +29,24 @@ const props = defineProps<{
     index: number
     currentAthlete: PkMarketAthlete | null
   } | null
+  pricesPending?: boolean
+  lockedPlace?: string
   isLoading: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'pick-athlete', athlete: PkMarketAthlete): void
+  (e: 'remove-athlete', fisCode: number): void
   (e: 'clear-replace-target'): void
 }>()
 
 const { t } = useI18n()
+
+const searchInputRef = ref<HTMLInputElement | null>(null)
+const focusSearch = () => {
+  searchInputRef.value?.focus({ preventScroll: true })
+}
+defineExpose({ focusSearch })
 
 const searchQuery = ref('')
 const selectedCountry = ref('ALL')
@@ -143,6 +152,18 @@ const filteredAthletes = computed(() => {
 
 <template>
   <div class="pk-market-wrap">
+    <!-- Locked / waiting for prices notice -->
+    <div v-if="isLocked" class="market-locked-banner" role="status">
+      <AppIcon name="clock" :size="15" />
+      <span>
+        {{
+          pricesPending && lockedPlace
+            ? t('fantasyPk.marketLockedPricesMsg', { place: lockedPlace })
+            : t('fantasyPk.marketLockedGenericMsg')
+        }}
+      </span>
+    </div>
+
     <!-- Active replace target banner -->
     <div v-if="replacingTarget" class="replace-banner">
       <div class="rb-copy">
@@ -195,6 +216,7 @@ const filteredAthletes = computed(() => {
       <div class="mf-search">
         <AppIcon name="search" :size="15" />
         <input
+          ref="searchInputRef"
           v-model="searchQuery"
           type="text"
           class="mf-input"
@@ -237,8 +259,8 @@ const filteredAthletes = computed(() => {
     </div>
 
     <!-- Market table / cards -->
-    <div v-else class="market-table-scroll">
-      <table class="market-table">
+    <div v-else class="market-table-scroll sj-table-wrap">
+      <table class="market-table sj-table">
         <thead>
           <tr>
             <th>{{ t('fantasyPk.colAthlete') }}</th>
@@ -320,9 +342,21 @@ const filteredAthletes = computed(() => {
               </span>
             </td>
             <td class="act-col">
-              <span v-if="squadSet.has(ath.fis_code)" class="in-squad-pill">
-                {{ t('fantasyPk.inSquadBadge') }}
-              </span>
+              <div v-if="squadSet.has(ath.fis_code)" class="in-squad-actions">
+                <span class="in-squad-pill">
+                  {{ t('fantasyPk.inSquadBadge') }}
+                </span>
+                <button
+                  v-if="!isLocked"
+                  type="button"
+                  class="remove-from-squad-btn"
+                  :title="t('fantasyPk.removeFromSquadTooltip')"
+                  :aria-label="`${t('fantasyPk.removeFromSquadTooltip')}: ${ath.full_name}`"
+                  @click="emit('remove-athlete', ath.fis_code)"
+                >
+                  ×
+                </button>
+              </div>
               <button
                 v-else
                 type="button"
@@ -346,6 +380,21 @@ const filteredAthletes = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+}
+
+.market-locked-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .replace-banner {
@@ -518,33 +567,10 @@ const filteredAthletes = computed(() => {
 
 .market-table-scroll {
   overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-surface);
 }
 
 .market-table {
-  width: 100%;
-  border-collapse: collapse;
   font-size: 0.84rem;
-}
-
-.market-table th,
-.market-table td {
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  text-align: left;
-  vertical-align: middle;
-}
-
-.market-table th {
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
-  white-space: nowrap;
 }
 
 .num-col {
@@ -557,16 +583,12 @@ const filteredAthletes = computed(() => {
   white-space: nowrap;
 }
 
-.market-table tr:last-child td {
-  border-bottom: none;
+.market-table tbody tr.row-in-squad {
+  background: var(--color-primary-soft) !important;
 }
 
-.market-table tr.row-in-squad {
-  background: var(--color-primary-soft);
-}
-
-.market-table tr.row-country-full {
-  opacity: 0.7;
+.market-table tbody tr.row-country-full {
+  opacity: 0.72;
 }
 
 .ath-cell-inner {
@@ -631,41 +653,84 @@ const filteredAthletes = computed(() => {
 
 .delta-pill {
   display: inline-block;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
+  font-variant-numeric: tabular-nums;
 }
 
 .delta-pill.dp-up {
-  background: rgba(34, 197, 94, 0.15);
-  color: #15803d;
+  color: var(--color-success-text);
 }
 
 .delta-pill.dp-down {
-  background: rgba(244, 63, 94, 0.15);
-  color: #be123c;
+  color: var(--color-danger-text);
 }
 
-:global(:root[data-theme="dark"]) .delta-pill.dp-up {
-  color: #86efac;
-}
-
-:global(:root[data-theme="dark"]) .delta-pill.dp-down {
-  color: #fda4af;
+.in-squad-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .in-squad-pill {
   display: inline-block;
-  padding: 4px 9px;
+  padding: 3px 8px;
   border-radius: 7px;
   background: var(--color-surface);
   border: 1px solid rgba(2, 132, 199, 0.35);
   color: var(--color-primary);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 800;
+}
+
+.remove-from-squad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.remove-from-squad-btn:hover {
+  color: var(--color-danger);
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.08);
+}
+
+@media (min-width: 1024px) {
+  .market-table-scroll {
+    max-height: 620px;
+    overflow-y: auto;
+  }
+
+  .market-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  .market-table th,
+  .market-table td {
+    padding: 7px 6px;
+    font-size: 0.78rem;
+  }
+
+  .ath-cell-inner {
+    min-width: 118px;
+    gap: 6px;
+  }
 }
 
 .pick-btn {
@@ -722,7 +787,8 @@ const filteredAthletes = computed(() => {
     display: none;
   }
 
-  .market-table tr {
+  .market-table tbody tr,
+  .market-table tbody tr:nth-child(even) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:

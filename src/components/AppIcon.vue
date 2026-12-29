@@ -24,6 +24,7 @@ export type AppIconName =
   | 'clock'
   | 'download'
   | 'share'
+  | 'eye'
 
 withDefaults(
   defineProps<{
@@ -201,6 +202,10 @@ withDefaults(
       <circle cx="18" cy="19" r="3" />
       <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
       <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+    </template>
+    <template v-else-if="name === 'eye'">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
     </template>
   </svg>
 </template>

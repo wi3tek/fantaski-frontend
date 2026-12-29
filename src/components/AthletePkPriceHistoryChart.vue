@@ -306,8 +306,8 @@ const activePoint = computed(() => {
       </button>
     </div>
 
-    <div v-if="tableOpen" class="pk-ph-table-wrap">
-      <table class="pk-ph-table">
+    <div v-if="tableOpen" class="pk-ph-table-wrap sj-table-wrap">
+      <table class="pk-ph-table sj-table">
         <thead>
           <tr>
             <th>{{ t('athleteDetail.priceHistory.colDate') }}</th>
@@ -528,28 +528,12 @@ const activePoint = computed(() => {
 }
 
 .pk-ph-table {
-  width: 100%;
-  border-collapse: collapse;
   font-size: 0.82rem;
-}
-
-.pk-ph-table th,
-.pk-ph-table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  text-align: left;
 }
 
 .pk-ph-table th.num,
 .pk-ph-table td.num {
   text-align: right;
-}
-
-.pk-ph-table th {
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
 }
 
 @media (max-width: 640px) {

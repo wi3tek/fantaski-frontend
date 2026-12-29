@@ -636,17 +636,17 @@ onUnmounted(() => {
               </div>
 
               <div class="session-actions">
-                <RouterLink :to="`/sessions/${s.id}`" class="text-action-link">
-                  <span>{{ t('dash.fullResults') }}</span>
-                  <AppIcon name="chevron-right" :size="14" />
-                </RouterLink>
                 <RouterLink
                   v-if="getWeekendKey(s)"
                   :to="`/sessions/weekend/${encodeURIComponent(getWeekendKey(s) as string)}`"
-                  class="btn-weekend-sm"
+                  class="text-action-link"
                 >
                   <AppIcon name="table" :size="14" />
                   <span>{{ t('dash.weekendTable') }}</span>
+                </RouterLink>
+                <RouterLink :to="`/sessions/${s.id}`" class="btn-weekend-sm">
+                  <span>{{ t('dash.fullResults') }}</span>
+                  <AppIcon name="chevron-right" :size="14" />
                 </RouterLink>
               </div>
             </article>
@@ -796,9 +796,8 @@ onUnmounted(() => {
             <RouterLink
               v-if="latestCompId"
               :to="`/sessions/${latestCompId}`"
-              class="btn-weekend-sm"
+              class="panel-link"
             >
-              <AppIcon name="bar-chart" :size="14" />
               <span>{{ t('dash.esmCompareLabel') }}</span>
             </RouterLink>
             <RouterLink to="/profile?tab=esm" class="panel-link">

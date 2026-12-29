@@ -196,8 +196,90 @@ const {
 })
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
+let countdownTimer: ReturnType<typeof setInterval> | null = null
+const countdownNow = ref<number>(Date.now())
 let isUnmounted = false
 let requestSeq = 0
+
+const startCountdownTimer = () => {
+  if (countdownTimer) return
+  countdownTimer = setInterval(() => {
+    countdownNow.value = Date.now()
+  }, 1000)
+}
+
+const stopCountdownTimer = () => {
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
+}
+
+const parseWarsawDateTimeMs = (dateStr?: string | null, timeStr?: string | null): number | null => {
+  const d = String(dateStr || '').trim().slice(0, 10)
+  const tm = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !tm) return null
+  const [y, m, day] = d.split('-').map(Number)
+  const hh = Number(tm[1])
+  const mm = Number(tm[2])
+  const ss = Number(tm[3] || 0)
+  if (
+    !Number.isFinite(y) ||
+    !Number.isFinite(m) ||
+    !Number.isFinite(day) ||
+    !Number.isFinite(hh) ||
+    !Number.isFinite(mm) ||
+    !Number.isFinite(ss)
+  ) {
+    return null
+  }
+  const naiveUtc = Date.UTC(y!, m! - 1, day!, hh, mm, ss)
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Europe/Warsaw',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    })
+    const parts = formatter.formatToParts(new Date(naiveUtc))
+    const getPart = (type: string) => Number(parts.find((p) => p.type === type)?.value || 0)
+    const tzYear = getPart('year')
+    const tzMonth = getPart('month')
+    const tzDay = getPart('day')
+    const tzHour = getPart('hour') === 24 ? 0 : getPart('hour')
+    const tzMin = getPart('minute')
+    const tzSec = getPart('second')
+    const asUtc = Date.UTC(tzYear, tzMonth - 1, tzDay, tzHour, tzMin, tzSec)
+    const offsetMs = asUtc - naiveUtc
+    return naiveUtc - offsetMs
+  } catch {
+    return naiveUtc
+  }
+}
+
+const formatCountdownRemaining = (targetMs: number | null, nowMs: number): string => {
+  if (targetMs == null) return ''
+  const diffSec = Math.floor((targetMs - nowMs) / 1000)
+  if (diffSec <= 0) return t('live.countdownStarting')
+  const days = Math.floor(diffSec / 86400)
+  const hours = Math.floor((diffSec % 86400) / 3600)
+  const mins = Math.floor((diffSec % 3600) / 60)
+  const secs = diffSec % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  if (days > 0) {
+    return `${days}${t('live.countdownDays')} ${pad(hours)}:${pad(mins)}:${pad(secs)}`
+  }
+  return `${pad(hours)}:${pad(mins)}:${pad(secs)}`
+}
+
+const isValidDisplayCountry = (code?: string | null): boolean => {
+  const norm = String(code || '').trim().toUpperCase()
+  return Boolean(norm && norm !== 'FIS')
+}
 
 const isLivePollingState = computed(() => {
   const st = snapshot.value?.state
@@ -433,6 +515,24 @@ const upcomingSession = computed<LiveSessionSummary | null>(
   () => liveStatus.value?.next_session || liveStatus.value?.active_session || null,
 )
 
+const upcomingSessionStartMs = computed<number | null>(() => {
+  if (!upcomingSession.value) return null
+  return parseWarsawDateTimeMs(upcomingSession.value.date, upcomingSession.value.time)
+})
+
+const upcomingCountdownText = computed<string>(() =>
+  formatCountdownRemaining(upcomingSessionStartMs.value, countdownNow.value),
+)
+
+const startingSoonStartMs = computed<number | null>(() => {
+  if (snapshot.value?.state !== 'STARTING_SOON') return null
+  return parseWarsawDateTimeMs(snapshot.value.date, snapshot.value.time)
+})
+
+const startingSoonCountdownText = computed<string>(() =>
+  formatCountdownRemaining(startingSoonStartMs.value, countdownNow.value),
+)
+
 const formatSigned = (val?: number | null, digits = 1): string => {
   if (val == null || Number.isNaN(Number(val))) return ''
   const n = Number(val)
@@ -640,6 +740,7 @@ const openComparisonDrawer = () => {
 
 onMounted(() => {
   initPackages()
+  startCountdownTimer()
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', handleVisibilityChange)
   }
@@ -650,6 +751,7 @@ onMounted(() => {
 onUnmounted(() => {
   isUnmounted = true
   stopPolling()
+  stopCountdownTimer()
   cleanupPackages()
   if (typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleVisibilityChange)
@@ -671,6 +773,9 @@ onUnmounted(() => {
             <strong>{{ snapshot.event_place || t('live.defaultTitle') }}</strong>
             <span class="tb-round-chip">{{ formattedRoundLabel }}</span>
             <small v-if="snapshot.time" class="tb-time-inline">{{ snapshot.time }}</small>
+            <span v-if="startingSoonCountdownText" class="tb-countdown-chip font-mono">
+              ⏳ {{ startingSoonCountdownText }}
+            </span>
           </span>
         </template>
       </div>
@@ -810,7 +915,7 @@ onUnmounted(() => {
         <div class="idle-next-main">
           <div class="idle-place-row">
             <CountryFlag
-              v-if="upcomingSession.event_country"
+              v-if="isValidDisplayCountry(upcomingSession.event_country)"
               :code="upcomingSession.event_country"
               size="sm"
             />
@@ -831,6 +936,10 @@ onUnmounted(() => {
           <span v-if="upcomingSession.time" class="idle-meta-chip">
             🕒 {{ upcomingSession.time }}
           </span>
+        </div>
+        <div v-if="upcomingCountdownText" class="idle-countdown-box">
+          <span class="idle-countdown-label">{{ t('live.countdownLabel') }}</span>
+          <strong class="idle-countdown-value font-mono">{{ upcomingCountdownText }}</strong>
         </div>
       </div>
 
@@ -1278,17 +1387,17 @@ onUnmounted(() => {
         <!-- TABELA DESKTOP -->
         <div
           v-if="displayedEntries.length > 0"
-          class="table-responsive desktop-only"
+          class="table-responsive sj-table-wrap desktop-only"
         >
-          <table class="results-table fis-table">
+          <table class="results-table fis-table sj-table">
             <thead>
               <tr>
                 <th v-if="showSquadTools" class="th-pkg" :title="t('sessionDetail.thPkgTitle')">📦</th>
-                <th class="th-rank">{{ t('sessionDetail.thRank') }}</th>
-                <th class="th-bib">{{ t('sessionDetail.thBib') }}</th>
+                <th class="th-rank sj-rank">{{ t('sessionDetail.thRank') }}</th>
+                <th class="th-bib sj-num">{{ t('sessionDetail.thBib') }}</th>
                 <th class="th-name">{{ t('sessionDetail.thName') }}</th>
-                <th class="th-country">{{ t('common.country') }}</th>
-                <th v-if="showSquadTools" class="th-price">{{ t('common.price') }}</th>
+                <th class="th-country sj-center">{{ t('common.country') }}</th>
+                <th v-if="showSquadTools" class="th-price sj-num">{{ t('common.price') }}</th>
                 <th v-if="fisTab === 'ranking' || fisTab === 'speed'" class="th-num">{{ t('live.speed') }}</th>
                 <th v-if="fisTab === 'ranking' || fisTab === 'distance'" class="th-num">{{ t('live.wind') }}</th>
                 <th v-if="fisTab === 'ranking'" class="th-num">{{ t('live.gate') }}</th>
@@ -1297,9 +1406,9 @@ onUnmounted(() => {
                 <th v-for="rNum in maxRoundsCount" :key="rNum" class="th-jump">
                   {{ t('common.round') }} {{ rNum }}
                 </th>
-                <th class="th-total">{{ t('sessionDetail.thTotalNote') }}</th>
+                <th class="th-total sj-num">{{ t('sessionDetail.thTotalNote') }}</th>
                 <th class="th-num">{{ t('live.diffShort') }}</th>
-                <th v-if="hasCompetitionPoints && showSquadTools" class="th-points">{{ t('sessionDetail.thWcPts') }}</th>
+                <th v-if="hasCompetitionPoints && showSquadTools" class="th-points sj-num">{{ t('sessionDetail.thWcPts') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -1311,6 +1420,9 @@ onUnmounted(() => {
                   'row-last-jumped': lastJumpedBib != null && athlete.bib === lastJumpedBib,
                   'row-esm-starter': isEsmStarter(athlete),
                   'row-esm-bench': isEsmBench(athlete),
+                  'sj-podium-1': athlete.rank === 1,
+                  'sj-podium-2': athlete.rank === 2,
+                  'sj-podium-3': athlete.rank === 3,
                 }"
                 @click="showSquadTools ? toggleAthlete(athlete.name) : null"
               >
@@ -1324,14 +1436,14 @@ onUnmounted(() => {
                     :aria-label="t('sessionDetail.pickAria', { name: athlete.name })"
                   />
                 </td>
-                <td class="td-rank">
-                  <span v-if="athlete.rank === 1" class="rank-badge gold">🥇 1</span>
-                  <span v-else-if="athlete.rank === 2" class="rank-badge silver">🥈 2</span>
-                  <span v-else-if="athlete.rank === 3" class="rank-badge bronze">🥉 3</span>
-                  <strong v-else class="rank-normal">{{ athlete.rank || '-' }}</strong>
+                <td class="td-rank sj-rank">
+                  <span v-if="athlete.rank === 1" class="sj-rank-num gold">1.</span>
+                  <span v-else-if="athlete.rank === 2" class="sj-rank-num silver">2.</span>
+                  <span v-else-if="athlete.rank === 3" class="sj-rank-num bronze">3.</span>
+                  <span v-else class="sj-rank-num">{{ athlete.rank ? `${athlete.rank}.` : '-' }}</span>
                 </td>
-                <td class="td-bib">
-                  <span class="bib-tag">{{ athlete.bib ?? '-' }}</span>
+                <td class="td-bib sj-num">
+                  <span class="bib-clean">{{ athlete.bib ?? '-' }}</span>
                 </td>
                 <td class="td-name">
                   <RouterLink
@@ -1351,25 +1463,25 @@ onUnmounted(() => {
                   </span>
                   <span
                     v-if="isEsmStarter(athlete)"
-                    class="esm-badge esm-starter"
+                    class="sj-micro-tag esm-tag-inline"
                     :title="t('sessionDetail.esmStarterTitle')"
                   >
                     {{ t('sessionDetail.esmShort') }}
                   </span>
                   <span
                     v-else-if="isEsmBench(athlete)"
-                    class="esm-badge esm-bench"
+                    class="sj-micro-tag esm-tag-inline muted"
                     :title="t('sessionDetail.esmBenchTitle')"
                   >
                     {{ t('sessionDetail.esmBenchShort') }}
                   </span>
                 </td>
-                <td class="td-country">
+                <td class="td-country sj-center">
                   <CountryFlag v-if="athlete.country" :code="athlete.country" size="sm" />
                   <span v-else class="dim-dash">-</span>
                 </td>
-                <td v-if="showSquadTools" class="td-price">
-                  <span v-if="getAthletePrice(athlete) != null" class="price-chip">
+                <td v-if="showSquadTools" class="td-price sj-num">
+                  <span v-if="getAthletePrice(athlete) != null" class="price-clean">
                     {{ getAthletePrice(athlete)!.toFixed(1) }}
                   </span>
                   <span v-else class="dim-dash">-</span>
@@ -1833,6 +1945,48 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
+}
+
+.idle-countdown-box {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.idle-countdown-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+}
+
+.idle-countdown-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--color-primary);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-countdown-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .idle-meta-chip {
@@ -2735,44 +2889,28 @@ onUnmounted(() => {
   overflow-x: auto;
 }
 
-.results-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.86rem;
-}
-
-.results-table th,
-.results-table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.results-table th {
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  font-size: 0.74rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 .results-table tbody tr {
   cursor: pointer;
-  transition: background-color 0.14s;
 }
 
-.results-table tbody tr:hover {
-  background: var(--color-surface-subtle);
-}
-
-.results-table tr.podium-gold { background: rgba(245, 158, 11, 0.1); }
-.results-table tr.podium-silver { background: rgba(148, 163, 184, 0.08); }
-.results-table tr.podium-bronze { background: rgba(234, 88, 12, 0.08); }
-.results-table tr.row-esm-starter:not(.row-selected) { background: rgba(245, 158, 11, 0.08); }
+.results-table tr.row-esm-starter:not(.row-selected) { background: rgba(245, 158, 11, 0.06); }
 .results-table tr.row-esm-bench:not(.row-selected) { background: var(--color-surface-subtle); }
 .results-table tr.row-selected { background: var(--color-primary-soft) !important; }
+
+.bib-clean {
+  color: var(--color-text-muted);
+  font-size: 0.84em;
+}
+.price-clean {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.esm-tag-inline {
+  margin-left: 6px;
+}
+.esm-tag-inline.muted {
+  opacity: 0.72;
+}
 
 .smart-checkbox {
   width: 16px;
@@ -2887,16 +3025,13 @@ onUnmounted(() => {
 }
 
 .comp-pts-chip {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-muted);
 }
 
 .comp-pts-chip.active {
-  background: var(--color-success-soft);
-  color: var(--color-success-text);
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 0.76rem;
+  color: var(--color-primary);
+  font-weight: 700;
 }
 
 .dim-dash {
@@ -3877,17 +4012,25 @@ tr.row-last-jumped td:first-child {
 }
 
 .amt-head {
-  border-bottom: 1px solid var(--color-border);
+  background: var(--table-head-bg);
+  color: var(--table-head-text);
+  border-bottom: 2px solid var(--table-head-border);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  padding: 6px 6px;
   font-size: 0.68rem;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
-  color: var(--color-text-muted);
 }
 
 .amt-row {
-  border-bottom: 1px solid var(--color-border-subtle);
-  font-size: 0.82rem;
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--table-row-border);
+  font-size: 0.8rem;
   color: var(--color-text);
+}
+
+.amt-row:nth-child(odd) {
+  background: var(--table-zebra-bg);
 }
 
 .amt-row.row-last-jumped {

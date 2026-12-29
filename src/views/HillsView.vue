@@ -683,9 +683,9 @@ onMounted(() => {
 
               <div
                 v-if="isHistoryExpanded(complex.place, typeGroup.type)"
-                class="history-table-wrapper"
+                class="history-table-wrapper sj-table-wrap"
               >
-                <table class="history-table">
+                <table class="history-table sj-table">
                   <thead>
                     <tr>
                       <th>{{ t('common.status') }}</th>
@@ -693,7 +693,7 @@ onMounted(() => {
                       <th>{{ t('hills.thParams') }}</th>
                       <th>{{ t('hills.thRecord') }}</th>
                       <th>{{ t('hills.thSessionsLast') }}</th>
-                      <th v-if="auth.isAdmin.value" style="text-align: right">{{ t('hills.thManage') }}</th>
+                      <th v-if="auth.isAdmin.value" class="sj-num">{{ t('hills.thManage') }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1505,69 +1505,46 @@ onMounted(() => {
 .history-table-wrapper {
   margin-top: 4px;
   overflow-x: auto;
-  border: 1px solid #e2e8f0;
-  border-radius: 5px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .history-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.82em;
-  text-align: left;
-}
-
-.history-table th {
-  background: #f1f5f9;
-  color: #475569;
-  font-size: 0.72em;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 5px 8px;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.history-table td {
-  padding: 4px 8px;
-  border-bottom: 1px solid #f1f5f9;
+  font-size: 0.81em;
 }
 
 .history-table tr.current-row {
-  background: #f0fdf4;
+  background: var(--color-success-soft) !important;
 }
 
 .status-badge {
-  font-size: 0.72em;
+  font-size: 0.74em;
   font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
 }
 .status-badge.current {
-  background: #dcfce7;
-  color: #15803d;
+  color: var(--color-success-text);
 }
 .status-badge.historical {
-  background: #f1f5f9;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .hill-code {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 0.88em;
-  color: #475569;
+  color: var(--color-text-secondary);
 }
 
 .k-dim {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.9em;
 }
 
 .holder-dim {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.85em;
 }
 
 .season-dim {
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-size: 0.85em;
 }
 
@@ -1579,9 +1556,9 @@ onMounted(() => {
 }
 
 .btn-set-current {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8;
+  background: var(--color-info-soft);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info-text);
   font-size: 0.78em;
   font-weight: 700;
   padding: 4px 8px;
@@ -1591,13 +1568,12 @@ onMounted(() => {
   white-space: nowrap;
 }
 .btn-set-current:hover {
-  background: #dbeafe;
-  border-color: #93c5fd;
+  filter: brightness(0.95);
 }
 
 .btn-mini {
-  background: white;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   padding: 3px 6px;
   border-radius: 4px;
   cursor: pointer;

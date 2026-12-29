@@ -269,7 +269,7 @@ const getSessionName = (code: string) => formatSessionType(code)
         </div>
 
         <div class="table-wrapper" ref="tableWrapperRef">
-          <table class="results-table">
+          <table class="results-table sj-table">
             <thead>
             <tr>
               <th class="sticky-col sticky-col-1">{{ t('common.date') }}</th>
@@ -283,7 +283,7 @@ const getSessionName = (code: string) => formatSessionType(code)
                   ✖
                 </button>
                 <div class="th-content">
-                    <span v-if="athlete.price" class="badge price-header-badge">{{
+                    <span v-if="athlete.price" class="price-header-badge">{{
                         Number(athlete.price).toFixed(1)
                       }}</span>
                   <span class="athlete-name" :title="athlete.name">{{ athlete.name }}</span>
@@ -598,71 +598,81 @@ const getSessionName = (code: string) => formatSessionType(code)
   border-collapse: separate;
   border-spacing: 0;
   text-align: left;
-  font-size: 0.9em;
+  font-size: 0.85rem;
 }
 .results-table th {
-  background-color: var(--color-surface-subtle);
-  color: var(--color-text-muted);
-  font-weight: bold;
+  background-color: var(--table-head-bg);
+  color: var(--table-head-text);
+  font-weight: 700;
   text-align: center;
   text-transform: uppercase;
-  padding: 10px 8px;
+  padding: 9px 8px;
   vertical-align: middle;
   position: sticky;
   top: 0;
   z-index: 30;
-  border-bottom: 2px solid var(--color-border);
-  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08);
+  border-bottom: 2px solid var(--table-head-border);
 }
 .results-table th.athlete-col {
   padding: 0;
 }
 .results-table td {
-  padding: 12px 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  background-color: var(--color-surface);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--table-row-border);
 }
 .sticky-col-1 {
   position: sticky;
   left: 0;
-  width: 118px;
-  min-width: 118px;
-  max-width: 118px;
+  width: 112px;
+  min-width: 112px;
+  max-width: 112px;
   z-index: 15;
 }
 .sticky-col-2 {
   position: sticky;
-  left: 118px;
-  width: 260px;
-  min-width: 260px;
-  max-width: 260px;
-  border-right: 2px solid var(--color-border);
+  left: 112px;
+  width: 248px;
+  min-width: 248px;
+  max-width: 248px;
+  border-right: 1px solid var(--color-border);
   z-index: 15;
   white-space: normal;
   word-wrap: break-word;
+  box-shadow: var(--table-sticky-shadow);
 }
 .results-table th.sticky-col-1,
 .results-table th.sticky-col-2 {
   z-index: 50;
   top: 0;
-  background-color: var(--color-border) !important;
-  padding: 12px 10px;
+  background-color: var(--table-head-bg) !important;
+  color: var(--table-head-text) !important;
+  border-right-color: var(--table-head-border);
+  padding: 9px 10px;
   vertical-align: middle;
+  text-align: left;
 }
 .results-table td.sticky-col-1,
 .results-table td.sticky-col-2 {
-  background-color: var(--color-surface-subtle) !important;
+  background-color: var(--table-sticky-bg) !important;
+}
+.results-table tbody tr:nth-child(even) td.sticky-col-1,
+.results-table tbody tr:nth-child(even) td.sticky-col-2 {
+  background-color: var(--table-sticky-zebra-bg) !important;
+}
+.results-table tbody tr:hover td.sticky-col-1,
+.results-table tbody tr:hover td.sticky-col-2 {
+  background-color: var(--table-sticky-hover-bg) !important;
 }
 .athlete-col,
 .athlete-cell {
-  border-left: 1px solid #475569;
-  width: 133px;
-  min-width: 133px;
-  max-width: 133px;
+  border-left: 1px solid var(--table-head-border);
+  width: 128px;
+  min-width: 128px;
+  max-width: 128px;
   position: relative;
 }
 .athlete-cell {
-  border-left: 1px solid var(--color-border-subtle);
+  border-left: 1px solid var(--table-row-border);
   text-align: center;
   vertical-align: middle;
 }
@@ -671,10 +681,10 @@ const getSessionName = (code: string) => formatSessionType(code)
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 76px;
+  gap: 5px;
+  min-height: 66px;
   height: 100%;
-  padding: 10px 26px 10px 10px;
+  padding: 8px 24px 8px 8px;
 }
 .athlete-name {
   line-height: 1.25;
@@ -688,24 +698,23 @@ const getSessionName = (code: string) => formatSessionType(code)
 }
 .btn-close {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  background: #ef4444;
-  color: white;
+  top: 5px;
+  right: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--table-head-text);
   border: none;
   border-radius: 50%;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   font-size: 10px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 .btn-close:hover {
-  background: #dc2626;
-  transform: scale(1.1);
+  background: var(--color-danger);
+  color: #ffffff;
 }
 .jump-data {
   display: flex;
@@ -734,8 +743,13 @@ const getSessionName = (code: string) => formatSessionType(code)
   color: #dc2626;
 }
 .price-header-badge {
-  background: #fcd34d;
-  color: #78350f;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--color-cyan);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 .vf-mobile-toggle,

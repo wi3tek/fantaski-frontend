@@ -153,15 +153,15 @@ onMounted(() => {
 
     <div v-if="!isLoading">
       <div v-if="filteredStandings.length > 0">
-        <div class="table-responsive desktop-only">
-          <table class="results-table" :class="{ 'density-compact': isCompact }">
+        <div class="table-responsive sj-table-wrap desktop-only">
+          <table class="results-table sj-table" :class="{ 'density-compact': isCompact }">
             <thead>
               <tr>
-                <th style="width: 70px; text-align: center">{{ t('common.rank') }}</th>
+                <th class="sj-rank" style="width: 60px">{{ t('common.rank') }}</th>
                 <th>{{ t('athletes.thFullName') }}</th>
-                <th style="width: 90px; text-align: center">{{ t('common.country') }}</th>
-                <th style="width: 90px; text-align: center">{{ t('standings.thStarts') }}</th>
-                <th style="width: 120px; text-align: right; padding-right: 15px">{{ t('common.points') }}</th>
+                <th class="sj-center" style="width: 80px">{{ t('common.country') }}</th>
+                <th class="sj-num" style="width: 86px">{{ t('standings.thStarts') }}</th>
+                <th class="sj-num" style="width: 110px">{{ t('common.points') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -169,28 +169,28 @@ onMounted(() => {
                 v-for="athlete in filteredStandings"
                 :key="athlete.fis_code"
                 :class="{
-                  'podium-gold': athlete.rank === 1,
-                  'podium-silver': athlete.rank === 2,
-                  'podium-bronze': athlete.rank === 3,
+                  'sj-podium-1': athlete.rank === 1,
+                  'sj-podium-2': athlete.rank === 2,
+                  'sj-podium-3': athlete.rank === 3,
                 }"
               >
-                <td style="text-align: center">
-                  <span v-if="athlete.rank === 1" class="rank-badge gold">🥇 1</span>
-                  <span v-else-if="athlete.rank === 2" class="rank-badge silver">🥈 2</span>
-                  <span v-else-if="athlete.rank === 3" class="rank-badge bronze">🥉 3</span>
-                  <span v-else class="rank-badge normal">{{ athlete.rank }}</span>
+                <td class="sj-rank">
+                  <span v-if="athlete.rank === 1" class="sj-rank-num gold">1.</span>
+                  <span v-else-if="athlete.rank === 2" class="sj-rank-num silver">2.</span>
+                  <span v-else-if="athlete.rank === 3" class="sj-rank-num bronze">3.</span>
+                  <span v-else class="sj-rank-num">{{ athlete.rank }}.</span>
                 </td>
                 <td>
-                  <RouterLink :to="'/athletes/' + athlete.fis_code" class="athlete-link">
+                  <RouterLink :to="'/athletes/' + athlete.fis_code" class="sj-link">
                     {{ athlete.name }}
                   </RouterLink>
                 </td>
-                <td style="text-align: center">
+                <td class="sj-center">
                   <CountryFlag :code="athlete.country" :src="athlete.flag" size="sm" />
                 </td>
-                <td style="text-align: center" class="starts-col">{{ athlete.starts }}</td>
-                <td style="text-align: right; padding-right: 15px" class="points-col">
-                  <strong>{{ athlete.total_points }}</strong> {{ t('common.pts') }}
+                <td class="sj-num starts-col">{{ athlete.starts }}</td>
+                <td class="sj-num points-col">
+                  <strong>{{ athlete.total_points }}</strong>
                 </td>
               </tr>
             </tbody>
@@ -330,43 +330,15 @@ onMounted(() => {
 }
 
 /* TABELA WYNIKÓW */
-.results-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.88em;
-}
-.results-table th {
-  background-color: var(--color-surface-subtle);
+.results-table .starts-col {
   color: var(--color-text-muted);
-  padding: 9px 10px;
-  font-size: 0.72em;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+}
+.results-table .points-col strong {
+  color: var(--color-text);
   font-weight: 700;
-  border-bottom: 1px solid var(--color-border);
-}
-.results-table td {
-  padding: 10px 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  color: var(--color-text-secondary);
-}
-.results-table.density-compact th,
-.results-table.density-compact td {
-  padding: 4px 8px;
-}
-.results-table.density-compact .rank-badge {
-  padding: 1px 5px;
-  font-size: 0.8em;
-}
-.results-table tbody tr {
-  transition: background-color 0.12s ease;
-}
-.results-table tbody tr:hover {
-  background-color: var(--color-surface-subtle);
 }
 
-/* Podium Highlights */
+/* Podium Highlights (mobile cards) */
 .podium-gold { background-color: var(--color-warning-soft); }
 .podium-silver { background-color: var(--color-surface-subtle); }
 .podium-bronze { background-color: rgba(234, 88, 12, 0.1); }

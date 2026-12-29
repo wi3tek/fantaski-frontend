@@ -568,8 +568,8 @@ onUnmounted(() => {
     <SkiLoader v-if="loading">{{ t('athletes.loading') }}</SkiLoader>
 
     <div v-else>
-      <div class="table-responsive desktop-only" v-if="athletes.length > 0">
-        <table class="results-table">
+      <div class="table-responsive sj-table-wrap desktop-only" v-if="athletes.length > 0">
+        <table class="results-table sj-table">
           <thead>
           <tr>
             <th @click="toggleSort('country_code')" class="sortable col-country">
@@ -625,9 +625,9 @@ onUnmounted(() => {
                 </span>
               </div>
             </td>
-            <td v-if="auth.isPro.value" class="col-price">
+            <td v-if="auth.isPro.value" class="col-price sj-num">
               <span v-if="getAthletePrice(athlete) != null" class="price-chip-wrap">
-                <span class="price-chip">
+                <span class="price-val-text">
                   {{ getAthletePrice(athlete)!.toFixed(1) }}
                 </span>
                 <span
@@ -657,10 +657,10 @@ onUnmounted(() => {
             <td class="col-actions">
               <RouterLink
                 :to="{ path: '/stats', query: { fis_code: athlete.fis_code, name: athlete.full_name } }"
-                class="btn-details"
+                class="sj-action-link"
                 :title="t('athletes.viewStats')"
               >
-                {{ t('athletes.viewStats') }}
+                {{ t('athletes.viewStats') }} ›
               </RouterLink>
             </td>
           </tr>
@@ -1112,43 +1112,21 @@ onUnmounted(() => {
 
 /* TABELA I SORTOWANIE */
 .results-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
   table-layout: fixed;
-  font-size: 0.88em;
 }
 .results-table th,
 .results-table td {
-  padding: 10px 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--color-text-secondary);
-}
-.results-table th {
-  background-color: var(--color-surface-subtle);
-  color: var(--color-text-muted);
-  font-size: 0.72em;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  font-weight: 700;
-  border-bottom: 1px solid var(--color-border);
-}
-.results-table tbody tr {
-  transition: background-color 0.12s ease;
-}
-.results-table tbody tr:hover {
-  background-color: var(--color-surface-subtle);
 }
 
-.col-country { width: 70px; text-align: center; }
+.col-country { width: 64px; text-align: center; }
 .col-name { width: auto; }
-.col-price { width: 138px; text-align: center; }
+.col-price { width: 124px; text-align: right; }
 .col-form { min-width: 196px; width: 196px; text-align: center; overflow: visible; white-space: nowrap; }
-.col-age { width: 68px; text-align: center; }
-.col-birthdate { width: 118px; white-space: nowrap; }
+.col-age { width: 64px; text-align: center; }
+.col-birthdate { width: 112px; white-space: nowrap; }
 .col-club { width: 17%; }
 .col-actions { width: 110px; text-align: right; }
 
@@ -1229,23 +1207,23 @@ onUnmounted(() => {
 .amc-price-wrap {
   flex-shrink: 0;
 }
+.price-val-text {
+  font-weight: 700;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
 .price-delta {
   display: inline-flex;
   align-items: center;
-  font-size: 0.72em;
+  font-size: 0.76em;
   font-weight: 700;
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  padding: 2px 6px;
-  border-radius: 999px;
 }
 .price-delta.delta-up {
-  background: var(--color-success-soft);
   color: var(--color-success-text);
 }
 .price-delta.delta-down {
-  background: var(--color-danger-soft);
   color: var(--color-danger-text);
 }
 .price-chip {
@@ -1266,15 +1244,10 @@ onUnmounted(() => {
 .sortable {
   cursor: pointer;
   user-select: none;
-  transition: background 0.15s;
-}
-.sortable:hover {
-  background-color: var(--color-border-subtle);
-  color: var(--color-text);
 }
 .sort-icon {
   font-size: 0.8em;
-  color: var(--color-text-muted);
+  color: var(--table-head-muted);
   margin-left: 3px;
   display: inline-block;
 }

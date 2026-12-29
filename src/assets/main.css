@@ -63,6 +63,21 @@
     --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
     --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
     --shadow-elevated: 0 8px 24px rgba(15, 23, 42, 0.08);
+
+    /* Standard tabel „skijumping.pl” (tryb jasny) */
+    --table-head-bg: #182a45;
+    --table-head-bg-hover: #21385c;
+    --table-head-bg-active: #1e4273;
+    --table-head-text: #f1f5f9;
+    --table-head-muted: #94a3b8;
+    --table-head-border: #1e3a5f;
+    --table-zebra-bg: #f8fafc;
+    --table-hover-bg: #eef6fc;
+    --table-row-border: #e5eaf1;
+    --table-sticky-bg: #ffffff;
+    --table-sticky-zebra-bg: #f8fafc;
+    --table-sticky-hover-bg: #eef6fc;
+    --table-sticky-shadow: 3px 0 6px -2px rgba(15, 23, 42, 0.1);
 }
 
 /* Motyw ciemny „Floodlights” */
@@ -112,6 +127,21 @@
     --shadow-md: 0 4px 12px rgba(2, 6, 23, 0.5);
     --shadow-card: 0 1px 2px rgba(2, 6, 23, 0.35);
     --shadow-elevated: 0 8px 24px rgba(2, 6, 23, 0.55);
+
+    /* Standard tabel „skijumping.pl” (tryb ciemny) */
+    --table-head-bg: #16243b;
+    --table-head-bg-hover: #1e3150;
+    --table-head-bg-active: #1b3a63;
+    --table-head-text: #e2e8f0;
+    --table-head-muted: #94a3b8;
+    --table-head-border: rgba(148, 163, 184, 0.25);
+    --table-zebra-bg: #151f34;
+    --table-hover-bg: #1b2c48;
+    --table-row-border: rgba(148, 163, 184, 0.12);
+    --table-sticky-bg: #111a2e;
+    --table-sticky-zebra-bg: #151f34;
+    --table-sticky-hover-bg: #1b2c48;
+    --table-sticky-shadow: 3px 0 8px -2px rgba(2, 6, 23, 0.45);
 }
 
 /* 1. Zerowanie marginesów i ustawienie poprawnego liczenia wielkości (box-sizing) */
@@ -474,6 +504,220 @@ th:hover {
 }
 
 /* =========================================
+   WSPÓLNY STANDARD TABEL (STYL SKIJUMPING.PL)
+   ========================================= */
+.sj-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+}
+
+table.sj-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.85rem;
+    line-height: 1.35;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: 'tnum' 1, 'zero' 1;
+}
+
+table.sj-table th,
+table.sj-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--table-row-border);
+    vertical-align: middle;
+}
+
+table.sj-table thead th {
+    background-color: var(--table-head-bg);
+    color: var(--table-head-text);
+    font-size: 0.71rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 2px solid var(--table-head-border);
+    white-space: nowrap;
+}
+
+table.sj-table thead th.sortable,
+table.sj-table thead th.sortable-th {
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+table.sj-table thead th.sortable:hover,
+table.sj-table thead th.sortable-th:hover {
+    background-color: var(--table-head-bg-hover);
+    color: #ffffff;
+}
+
+table.sj-table thead th.sorted,
+table.sj-table thead th.sorted-th {
+    background-color: var(--table-head-bg-active);
+    color: #ffffff;
+    box-shadow: inset 0 -2px 0 var(--color-cyan);
+}
+
+table.sj-table tbody tr {
+    transition: background-color 0.12s ease;
+}
+
+table.sj-table tbody tr:nth-child(even) {
+    background-color: var(--table-zebra-bg);
+}
+
+table.sj-table.sj-table--no-zebra tbody tr:nth-child(even) {
+    background-color: transparent;
+}
+
+table.sj-table tbody tr:hover {
+    background-color: var(--table-hover-bg);
+}
+
+table.sj-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+table.sj-table.density-compact th,
+table.sj-table.density-compact td {
+    padding: 4px 8px;
+    font-size: 0.8rem;
+}
+
+table.sj-table .sj-num,
+table.sj-table th.sj-num,
+table.sj-table td.sj-num {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+table.sj-table .sj-center,
+table.sj-table th.sj-center,
+table.sj-table td.sj-center {
+    text-align: center;
+}
+
+table.sj-table .sj-rank {
+    width: 48px;
+    text-align: center;
+    font-weight: 700;
+    color: var(--color-text);
+    white-space: nowrap;
+}
+
+.sj-rank-num {
+    display: inline-block;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary);
+}
+
+.sj-rank-num.gold {
+    color: #b45309;
+    font-weight: 800;
+}
+
+.sj-rank-num.silver {
+    color: #475569;
+    font-weight: 800;
+}
+
+.sj-rank-num.bronze {
+    color: #9a3412;
+    font-weight: 800;
+}
+
+:root[data-theme="dark"] .sj-rank-num.gold {
+    color: #fbbf24;
+}
+
+:root[data-theme="dark"] .sj-rank-num.silver {
+    color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .sj-rank-num.bronze {
+    color: #fdba74;
+}
+
+.sj-link {
+    color: var(--color-text);
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.14s ease;
+}
+
+.sj-link:hover {
+    color: var(--color-primary);
+    text-decoration: underline;
+}
+
+.sj-action-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--color-primary);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    padding: 3px 6px;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.sj-action-link:hover {
+    background: var(--color-primary-soft);
+    color: var(--color-primary-hover);
+}
+
+.sj-micro-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--color-text-secondary);
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-border);
+    white-space: nowrap;
+}
+
+/* Sticky pierwsza kolumna na węższych ekranach */
+table.sj-table.sj-sticky-first th:first-child,
+table.sj-table.sj-sticky-first td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 5;
+    box-shadow: var(--table-sticky-shadow);
+}
+
+table.sj-table.sj-sticky-first thead th:first-child {
+    z-index: 12;
+    background-color: var(--table-head-bg);
+}
+
+table.sj-table.sj-sticky-first tbody td:first-child {
+    background-color: var(--table-sticky-bg);
+}
+
+table.sj-table.sj-sticky-first tbody tr:nth-child(even) td:first-child {
+    background-color: var(--table-sticky-zebra-bg);
+}
+
+table.sj-table.sj-sticky-first tbody tr:hover td:first-child {
+    background-color: var(--table-sticky-hover-bg);
+}
+
+/* =========================================
    RESPONSYWNOŚĆ TABEL I SMUKŁE PASKI PRZEWIJANIA
    ========================================= */
 .table-responsive {
@@ -563,6 +807,19 @@ th:hover {
     }
 
     /* Kompaktowe czcionki i odstępy w tabelach na mobilce */
+    table.sj-table {
+        font-size: 0.78rem;
+    }
+
+    table.sj-table th,
+    table.sj-table td {
+        padding: 6px 8px;
+    }
+
+    table.sj-table thead th {
+        font-size: 0.68rem;
+    }
+
     table.results-table th,
     table.sessions-table th,
     table.predictions-table th,
@@ -578,7 +835,7 @@ th:hover {
     table.analytics-table td,
     table.history-table td {
         font-size: 0.77rem;
-        padding: 7px 6px;
+        padding: 6px 6px;
         line-height: 1.3;
     }
 

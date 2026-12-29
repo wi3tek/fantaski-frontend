@@ -2091,8 +2091,8 @@ onMounted(async () => {
             </div>
           </div>
 
-          <div class="table-responsive" :class="{ 'desktop-only': mobileViewMode === 'cards' }">
-            <table class="predictions-table">
+          <div class="table-responsive sj-table-wrap" :class="{ 'desktop-only': mobileViewMode === 'cards' }">
+            <table class="predictions-table sj-table">
               <thead>
                 <tr>
                   <th
@@ -2204,18 +2204,23 @@ onMounted(async () => {
                   :key="ath.fis_code"
                   :data-pred-fis="String(ath.fis_code)"
                   :class="{
-                    'row-gold': ath.predicted_rank === 1,
-                    'row-silver': ath.predicted_rank === 2,
-                    'row-bronze': ath.predicted_rank === 3,
-                    'row-top10': ath.predicted_rank > 3 && ath.predicted_rank <= 10,
-                    'row-top30': ath.predicted_rank > 10 && ath.predicted_rank <= 30,
+                    'sj-podium-1': ath.predicted_rank === 1,
+                    'sj-podium-2': ath.predicted_rank === 2,
+                    'sj-podium-3': ath.predicted_rank === 3,
                     'row-rec-highlight': highlightedFisCode === String(ath.fis_code),
                   }"
                 >
                   <!-- MIEJSCE -->
-                  <td class="td-rank">
-                    <span class="rank-badge" :class="'rank-' + ath.predicted_rank">
-                      {{ ath.predicted_rank }}
+                  <td class="td-rank sj-rank">
+                    <span
+                      class="sj-rank-num"
+                      :class="{
+                        gold: ath.predicted_rank === 1,
+                        silver: ath.predicted_rank === 2,
+                        bronze: ath.predicted_rank === 3,
+                      }"
+                    >
+                      {{ ath.predicted_rank }}.
                     </span>
                   </td>
 
@@ -2238,8 +2243,8 @@ onMounted(async () => {
                   </td>
 
                   <!-- CENA (jeśli null to '-') -->
-                  <td class="td-price">
-                    <span v-if="ath.price !== null && ath.price !== undefined" class="price-badge">
+                  <td class="td-price sj-num">
+                    <span v-if="ath.price !== null && ath.price !== undefined" class="price-text-clean">
                       {{ Number(ath.price).toFixed(1) }}
                     </span>
                     <span v-else class="price-null">-</span>
@@ -3727,62 +3732,23 @@ onMounted(async () => {
 }
 
 .predictions-table {
-  width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  text-align: left;
   font-size: 0.82rem;
-}
-
-.predictions-table th {
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 10px 8px;
-  border-bottom: 2px solid var(--color-border);
-  white-space: nowrap;
-}
-
-.sortable-th {
-  cursor: pointer;
-  user-select: none;
-  transition: background-color 0.15s, color 0.15s;
-}
-
-.sortable-th:hover {
-  background-color: var(--color-border);
-  color: var(--color-primary);
-}
-
-.sortable-th.sorted-th {
-  color: var(--color-primary);
-  background-color: var(--color-primary-soft);
-  border-bottom-color: var(--color-primary);
 }
 
 .sort-indicator {
   display: inline-block;
   margin-left: 4px;
   font-size: 0.72rem;
-  color: var(--color-primary);
-  vertical-align: middle;
-}
-
-.predictions-table td {
-  padding: 7px 8px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  font-size: 0.82rem;
+  color: var(--color-cyan);
   vertical-align: middle;
 }
 
 /* TH & TD SPECIFIC ALIGNMENTS AND SIZES */
 .th-rank, .td-rank {
-  width: 42px;
+  width: 44px;
   text-align: center;
-  padding-left: 10px;
 }
 
 .th-athlete, .td-athlete {
@@ -3791,20 +3757,15 @@ onMounted(async () => {
 }
 
 .th-price, .td-price {
-  width: 66px;
-  text-align: center;
+  width: 62px;
+  text-align: right;
   white-space: nowrap;
 }
 
-.price-badge {
-  display: inline-block;
-  background: var(--color-warning-soft);
-  color: var(--color-warning-text);
-  border: 1px solid var(--color-warning-border);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.76rem;
-  font-weight: 800;
+.price-text-clean {
+  font-weight: 700;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .price-null {
@@ -3819,13 +3780,14 @@ onMounted(async () => {
 
 .th-pts, .td-pts {
   width: 80px;
+  text-align: right;
   white-space: nowrap;
 }
 
 .pts-bold {
   color: var(--color-text);
-  font-size: 0.92rem;
-  font-weight: 800;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 .pts-unit {
@@ -3835,8 +3797,8 @@ onMounted(async () => {
 }
 
 .th-top30, .td-top30 {
-  width: 70px;
-  text-align: center;
+  width: 66px;
+  text-align: right;
 }
 
 .th-chance, .td-chance {
@@ -3844,50 +3806,32 @@ onMounted(async () => {
 }
 
 .th-form, .td-form {
-  width: 62px;
+  width: 66px;
   text-align: center;
 }
 
 .th-profiles, .td-profiles {
-  min-width: 160px;
+  min-width: 150px;
 }
 
 .th-repeat, .td-repeat {
-  width: 75px;
+  width: 72px;
 }
 
 .th-action, .td-action {
-  width: 36px;
+  width: 34px;
   text-align: center;
-  padding-right: 10px;
-}
-
-/* ROW HIGHLIGHTS */
-.row-gold {
-  background: var(--color-warning-soft) !important;
-}
-
-.row-silver {
-  background: var(--color-surface-subtle) !important;
-}
-
-.row-bronze {
-  background: rgba(217, 119, 6, 0.1) !important;
-}
-
-.row-top10 {
-  background: var(--color-success-soft);
 }
 
 .rank-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 5px;
   font-weight: 800;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
 }
@@ -3992,28 +3936,24 @@ onMounted(async () => {
   background: var(--color-success);
 }
 
-/* TOP 30 BADGE */
+/* TOP 30 CLEAN TEXT */
 .top30-badge {
   display: inline-block;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.74rem;
-  font-weight: 800;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .top30-high {
-  background: var(--color-success-soft);
   color: var(--color-success-text);
 }
 
 .top30-med {
-  background: var(--color-warning-soft);
   color: var(--color-warning-text);
 }
 
 .top30-low {
-  background: var(--color-surface-subtle);
   color: var(--color-text-muted);
 }
 
@@ -4051,31 +3991,27 @@ onMounted(async () => {
   color: var(--color-text-muted);
 }
 
-/* FORM PILLS */
+/* FORM CLEAN TEXT */
 .form-pill {
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  padding: 2px 5px;
-  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .form-high {
-  background: var(--color-success-soft);
   color: var(--color-success-text);
 }
 
 .form-med {
-  background: var(--color-primary-soft);
   color: var(--color-primary);
 }
 
 .form-low {
-  background: var(--color-surface-subtle);
   color: var(--color-text-muted);
 }
 
-/* PROFILES FLEX */
+/* PROFILES FLEX (stone muted tags) */
 .profiles-flex {
   display: flex;
   flex-wrap: wrap;
@@ -4087,12 +4023,15 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.67rem;
+  font-weight: 600;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: 3px;
   cursor: help;
   white-space: nowrap;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 
 .badge-clutch {
@@ -4783,7 +4722,7 @@ onMounted(async () => {
     position: sticky;
     left: 0;
     z-index: 20;
-    background-color: var(--color-surface);
+    background-color: var(--table-sticky-bg);
     width: 40px;
     min-width: 40px;
     max-width: 40px;
@@ -4792,48 +4731,31 @@ onMounted(async () => {
   }
   .predictions-table th.th-rank {
     z-index: 30;
-    background-color: var(--color-surface-subtle);
+    background-color: var(--table-head-bg);
   }
   .predictions-table th.th-athlete,
   .predictions-table td.td-athlete {
     position: sticky;
     left: 40px;
     z-index: 20;
-    background-color: var(--color-surface);
-    min-width: 150px;
-    max-width: 170px;
+    background-color: var(--table-sticky-bg);
+    min-width: 146px;
+    max-width: 168px;
     box-sizing: border-box;
-    box-shadow: 4px 0 8px -2px rgba(0, 0, 0, 0.14);
-    border-right: 1px solid var(--color-border-subtle);
+    box-shadow: var(--table-sticky-shadow);
+    border-right: 1px solid var(--table-row-border);
   }
   .predictions-table th.th-athlete {
     z-index: 30;
-    background-color: var(--color-surface-subtle);
+    background-color: var(--table-head-bg);
   }
-  .predictions-table tr.row-gold td.td-rank,
-  .predictions-table tr.row-gold td.td-athlete {
-    background-color: var(--color-surface) !important;
-    background-image: linear-gradient(var(--color-warning-soft), var(--color-warning-soft)) !important;
+  .predictions-table tbody tr:nth-child(even) td.td-rank,
+  .predictions-table tbody tr:nth-child(even) td.td-athlete {
+    background-color: var(--table-sticky-zebra-bg);
   }
-  .predictions-table tr.row-silver td.td-rank,
-  .predictions-table tr.row-silver td.td-athlete {
-    background-color: var(--color-surface-subtle) !important;
-    background-image: none !important;
-  }
-  .predictions-table tr.row-bronze td.td-rank,
-  .predictions-table tr.row-bronze td.td-athlete {
-    background-color: var(--color-surface) !important;
-    background-image: linear-gradient(rgba(217, 119, 6, 0.14), rgba(217, 119, 6, 0.14)) !important;
-  }
-  .predictions-table tr.row-top10 td.td-rank,
-  .predictions-table tr.row-top10 td.td-athlete {
-    background-color: var(--color-surface) !important;
-    background-image: linear-gradient(var(--color-success-soft), var(--color-success-soft)) !important;
-  }
-  .predictions-table tr.row-top30 td.td-rank,
-  .predictions-table tr.row-top30 td.td-athlete {
-    background-color: var(--color-surface) !important;
-    background-image: none !important;
+  .predictions-table tbody tr:hover td.td-rank,
+  .predictions-table tbody tr:hover td.td-athlete {
+    background-color: var(--table-sticky-hover-bg);
   }
 }
 

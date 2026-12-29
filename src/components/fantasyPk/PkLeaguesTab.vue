@@ -8,6 +8,7 @@ import {
   fmtPkPrice,
   type PkBonusKey,
   type PkClubSnapshotResponse,
+  type PkGameweek,
   type PkLeague,
   type PkLeaguesResponse,
   type PkStandingsResponse,
@@ -18,6 +19,7 @@ const props = defineProps<{
   leaguesData: PkLeaguesResponse | null
   currentUserId: string
   hasClub: boolean
+  nextGameweek?: PkGameweek | null
   isLoading: boolean
 }>()
 
@@ -215,8 +217,8 @@ const removeMember = async (league: PkLeague, userId: string) => {
         <div v-else-if="!standings || standings.items.length === 0" class="empty-box">
           {{ t('fantasyPk.standingsEmpty') }}
         </div>
-        <div v-else class="table-scroll">
-          <table class="pk-table">
+        <div v-else class="table-scroll sj-table-wrap">
+          <table class="pk-table sj-table">
             <thead>
               <tr>
                 <th class="rank-col">#</th>
@@ -233,16 +235,27 @@ const removeMember = async (league: PkLeague, userId: string) => {
               >
                 <td class="rank-col tabular-nums">{{ row.rank }}</td>
                 <td>
-                  <div class="club-cell">
+                  <div class="club-cell-row">
+                    <div class="club-cell">
+                      <button
+                        type="button"
+                        class="club-link-btn"
+                        :title="t('fantasyPk.viewSquadTooltip')"
+                        @click="openClubSnapshot(row.club_id)"
+                      >
+                        <strong>{{ row.club_name }}</strong>
+                      </button>
+                      <span class="owner-sub">{{ row.owner_name }}</span>
+                    </div>
                     <button
                       type="button"
-                      class="club-link-btn"
+                      class="preview-eye-btn"
                       :title="t('fantasyPk.viewSquadTooltip')"
+                      :aria-label="`${t('fantasyPk.viewSquadTooltip')}: ${row.club_name}`"
                       @click="openClubSnapshot(row.club_id)"
                     >
-                      <strong>{{ row.club_name }}</strong>
+                      <AppIcon name="eye" :size="14" />
                     </button>
-                    <span class="owner-sub">{{ row.owner_name }}</span>
                   </div>
                 </td>
                 <td class="num-col tabular-nums text-muted">{{ row.best_gameweek_points }}</td>
@@ -341,8 +354,8 @@ const removeMember = async (league: PkLeague, userId: string) => {
               </button>
             </div>
 
-            <div class="table-scroll">
-              <table class="pk-table compact">
+            <div class="table-scroll sj-table-wrap">
+              <table class="pk-table compact sj-table density-compact">
                 <thead>
                   <tr>
                     <th class="rank-col">#</th>
@@ -359,18 +372,30 @@ const removeMember = async (league: PkLeague, userId: string) => {
                   >
                     <td class="rank-col tabular-nums">{{ m.rank }}</td>
                     <td>
-                      <div class="club-cell">
+                      <div class="club-cell-row">
+                        <div class="club-cell">
+                          <button
+                            v-if="m.club_id"
+                            type="button"
+                            class="club-link-btn"
+                            :title="t('fantasyPk.viewSquadTooltip')"
+                            @click="openClubSnapshot(m.club_id)"
+                          >
+                            <strong>{{ m.club_name }}</strong>
+                          </button>
+                          <strong v-else>{{ m.club_name }}</strong>
+                          <span class="owner-sub">{{ m.owner_name }}</span>
+                        </div>
                         <button
                           v-if="m.club_id"
                           type="button"
-                          class="club-link-btn"
+                          class="preview-eye-btn"
                           :title="t('fantasyPk.viewSquadTooltip')"
+                          :aria-label="`${t('fantasyPk.viewSquadTooltip')}: ${m.club_name}`"
                           @click="openClubSnapshot(m.club_id)"
                         >
-                          <strong>{{ m.club_name }}</strong>
+                          <AppIcon name="eye" :size="14" />
                         </button>
-                        <strong v-else>{{ m.club_name }}</strong>
-                        <span class="owner-sub">{{ m.owner_name }}</span>
                       </div>
                     </td>
                     <td class="num-col tabular-nums pts-strong">{{ m.total_points }}</td>
@@ -459,11 +484,29 @@ const removeMember = async (league: PkLeague, userId: string) => {
             </div>
 
             <div v-if="!snapshotData.has_snapshot" class="pm-state-box">
-              {{
-                snapshotData.reason === 'club_joined_after_deadline'
-                  ? t('fantasyPk.snapshotJoinedLater')
-                  : t('fantasyPk.snapshotNoLockedGw')
-              }}
+              <template v-if="snapshotData.starts_from_gameweek && snapshotData.reason === 'club_joined_after_deadline'">
+                {{
+                  t('fantasyPk.snapshotStartsFrom', {
+                    place: snapshotData.starts_from_gameweek.place,
+                    date: formatLocaleDate(snapshotData.starts_from_gameweek.start_date),
+                  })
+                }}
+              </template>
+              <template v-else-if="snapshotData.reason === 'no_locked_gameweek' && (snapshotData.starts_from_gameweek || nextGameweek)">
+                {{
+                  t('fantasyPk.snapshotPendingFirstGw', {
+                    place: (snapshotData.starts_from_gameweek || nextGameweek)!.place,
+                    date: formatLocaleDate((snapshotData.starts_from_gameweek || nextGameweek)!.start_date),
+                  })
+                }}
+              </template>
+              <template v-else>
+                {{
+                  snapshotData.reason === 'club_joined_after_deadline'
+                    ? t('fantasyPk.snapshotJoinedLater')
+                    : t('fantasyPk.snapshotNoLockedGw')
+                }}
+              </template>
             </div>
 
             <template v-else-if="snapshotData.snapshot">
@@ -785,45 +828,16 @@ const removeMember = async (league: PkLeague, userId: string) => {
 
 .table-scroll {
   overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-surface);
 }
 
 .pk-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.82rem;
-}
-
-.pk-table th,
-.pk-table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  text-align: left;
-}
-
-.pk-table.compact th,
-.pk-table.compact td {
-  padding: 7px 8px;
-}
-
-.pk-table tr:last-child td {
-  border-bottom: none;
-}
-
-.pk-table th {
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
+  font-size: 0.83rem;
 }
 
 .rank-col {
-  width: 34px;
+  width: 38px;
   text-align: center;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--color-text-secondary);
 }
 
@@ -837,14 +851,43 @@ const removeMember = async (league: PkLeague, userId: string) => {
   text-align: center;
 }
 
-.pk-table tr.row-me {
-  background: var(--color-primary-soft);
+.pk-table tbody tr.row-me {
+  background: var(--color-primary-soft) !important;
+}
+
+.club-cell-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .club-cell {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  min-width: 0;
+}
+
+.preview-eye-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.preview-eye-btn:hover {
+  color: var(--color-primary);
+  border-color: rgba(2, 132, 199, 0.4);
+  background: var(--color-primary-soft);
 }
 
 .owner-sub {

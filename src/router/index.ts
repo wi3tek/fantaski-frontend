@@ -55,6 +55,11 @@ const router = createRouter({
       component: () => import('@/views/HillsView.vue'),
     },
     {
+      path: '/calendar',
+      name: 'calendar',
+      component: () => import('@/views/CalendarView.vue'),
+    },
+    {
       path: '/standings',
       name: 'standings',
       component: () => import('@/views/StandingsView.vue'),

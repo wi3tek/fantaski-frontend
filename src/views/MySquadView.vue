@@ -2957,8 +2957,8 @@ onUnmounted(() => {
             </button>
 
             <div v-show="openModules.friends" class="module-body">
-              <div class="table-responsive">
-                <table class="friends-table">
+              <div class="table-responsive sj-table-wrap">
+                <table class="friends-table sj-table">
                   <thead>
                   <tr>
                     <th>#</th>
@@ -5054,34 +5054,17 @@ onUnmounted(() => {
 }
 
 /* Friends table */
-.friends-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.84rem;
-}
-
 .friends-table th,
 .friends-table td {
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  text-align: left;
   white-space: nowrap;
-}
-
-.friends-table th {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
 }
 
 .friends-table .num-col {
   text-align: right;
 }
 
-.friends-table tr.row-me {
-  background: var(--color-primary-soft);
+.friends-table tbody tr.row-me {
+  background: var(--color-primary-soft) !important;
 }
 
 .fr-name-cell {

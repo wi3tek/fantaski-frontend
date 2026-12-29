@@ -2062,11 +2062,11 @@ onUnmounted(() => {
               </div>
 
               <div class="standings-showcase-body">
-                <div class="standings-table-wrap">
-                  <table class="standings-table dark-table">
+                <div class="standings-table-wrap sj-table-wrap">
+                  <table class="standings-table sj-table sj-table--no-zebra">
                     <thead>
                       <tr>
-                        <th class="col-rank-th">{{ t('draft.thPos') }}</th>
+                        <th class="col-rank-th sj-rank">{{ t('draft.thPos') }}</th>
                         <th>{{ t('draft.thPlayer') }}</th>
                         <th class="col-roster-th">{{ t('draft.thSquad') }}</th>
                         <th v-if="latestCompetition" class="col-last-th th-pts">{{ t('draft.thLastEvent') }}</th>
@@ -2077,14 +2077,20 @@ onUnmounted(() => {
                       <template v-for="(row, rIdx) in (selectedLeague.standings as any[])" :key="row.user_id">
                         <tr
                           class="dark-standing-row"
-                          :class="{ 'me-row': row.user_id === myUserId, expanded: isStandingExpanded(row.user_id) }"
+                          :class="{
+                            'me-row': row.user_id === myUserId,
+                            expanded: isStandingExpanded(row.user_id),
+                            'sj-podium-1': rIdx === 0,
+                            'sj-podium-2': rIdx === 1,
+                            'sj-podium-3': rIdx === 2,
+                          }"
                           @click="toggleStandingRow(row.user_id)"
                         >
-                          <td class="td-rank">
-                            <span v-if="rIdx === 0" class="rank-pill gold">🥇 1</span>
-                            <span v-else-if="rIdx === 1" class="rank-pill silver">🥈 2</span>
-                            <span v-else-if="rIdx === 2" class="rank-pill bronze">🥉 3</span>
-                            <span v-else class="rank-pill rest">{{ rIdx + 1 }}</span>
+                          <td class="td-rank sj-rank">
+                            <span v-if="rIdx === 0" class="sj-rank-num gold">1.</span>
+                            <span v-else-if="rIdx === 1" class="sj-rank-num silver">2.</span>
+                            <span v-else-if="rIdx === 2" class="sj-rank-num bronze">3.</span>
+                            <span v-else class="sj-rank-num">{{ rIdx + 1 }}.</span>
                           </td>
                           <td class="td-player">
                             <div class="u-left">
@@ -2141,7 +2147,7 @@ onUnmounted(() => {
                                   {{ t('draft.scoringDetails') }}
                                 </button>
                               </div>
-                              <table class="roster-points-table">
+                              <table class="roster-points-table sj-table density-compact">
                                 <thead>
                                   <tr>
                                     <th class="rp-col-flag">{{ t('common.country') }}</th>
@@ -2316,8 +2322,8 @@ onUnmounted(() => {
                 :events="pk.events || []"
                 :counted-competitions="selectedLeague?.counted_competitions || []"
               />
-              <div v-if="pk.events?.length" class="sdm-events-table-wrap">
-                <table class="sdm-events-table">
+              <div v-if="pk.events?.length" class="sdm-events-table-wrap sj-table-wrap">
+                <table class="sdm-events-table sj-table density-compact">
                   <thead>
                     <tr>
                       <th>{{ t('common.hill') }}</th>
@@ -2968,34 +2974,34 @@ onUnmounted(() => {
 }
 
 .standings-showcase-card {
-  background: linear-gradient(180deg, #0f172a 0%, #172554 100%);
-  color: #f8fafc;
-  border-color: #1e3a8a;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
 }
 
 .standings-showcase-header {
-  padding: 20px 22px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .showcase-eyebrow {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: #38bdf8;
+  color: var(--color-primary);
   margin-bottom: 4px;
 }
 
 .standings-showcase-header h3 {
   margin: 0 0 4px;
-  font-size: 1.2rem;
-  color: #ffffff;
+  font-size: 1.15rem;
+  color: var(--color-text);
 }
 
 .showcase-sub {
   margin: 0;
   font-size: 0.82rem;
-  color: #cbd5e1;
+  color: var(--color-text-muted);
 }
 
 .league-top-actions {
@@ -3004,9 +3010,9 @@ onUnmounted(() => {
 }
 
 .btn-dark-ghost {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  color: #f8fafc;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   border-radius: 8px;
   padding: 6px 11px;
   font-size: 0.78rem;
@@ -3014,30 +3020,20 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
+.btn-dark-ghost:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
 .standings-showcase-body {
-  padding: 18px 22px;
+  padding: 14px 18px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .standings-table-wrap {
   overflow-x: auto;
-}
-
-.standings-table.dark-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.standings-table.dark-table th {
-  text-align: left;
-  font-size: 0.74rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #94a3b8;
-  padding: 8px 10px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
 
 .th-pts {
@@ -3046,35 +3042,11 @@ onUnmounted(() => {
 
 .dark-standing-row {
   cursor: pointer;
-  transition: background 0.14s;
-}
-
-.dark-standing-row:hover {
-  background: rgba(255, 255, 255, 0.05);
 }
 
 .dark-standing-row.me-row {
-  background: rgba(56, 189, 248, 0.12);
+  background: var(--color-primary-soft) !important;
 }
-
-.dark-standing-row td {
-  padding: 12px 10px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-}
-
-.rank-pill {
-  display: inline-block;
-  font-size: 0.78rem;
-  font-weight: 800;
-  padding: 3px 9px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.rank-pill.gold { background: var(--color-success-soft); color: var(--color-success-text); }
-.rank-pill.silver { background: var(--color-border); color: var(--color-text-secondary); }
-.rank-pill.bronze { background: var(--color-info-soft); color: #0c4a6e; }
-.rank-pill.rest { background: rgba(255, 255, 255, 0.12); color: #e2e8f0; }
 
 .player-name-stack {
   display: flex;
@@ -3087,13 +3059,14 @@ onUnmounted(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
+  color: var(--color-text);
 }
 
 .me-tag {
-  background: #38bdf8;
-  color: var(--color-text);
-  font-size: 0.68rem;
-  font-weight: 900;
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
   padding: 1px 6px;
   border-radius: 5px;
 }
@@ -3108,31 +3081,28 @@ onUnmounted(() => {
 
 .mobile-roster-pill {
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
 .mobile-last-pill {
   font-size: 0.7rem;
-  font-weight: 800;
-  color: #34d399;
-  background: rgba(52, 211, 153, 0.14);
-  padding: 1px 6px;
-  border-radius: 5px;
+  font-weight: 700;
+  color: var(--color-success-text);
   font-variant-numeric: tabular-nums;
 }
 
 .mobile-last-pill.is-top {
-  color: #86efac;
-  background: rgba(22, 163, 74, 0.28);
+  font-weight: 800;
 }
 
 .roster-expand-pill.dark {
-  background: rgba(255, 255, 255, 0.1);
-  color: #e2e8f0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.76rem;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 0.74rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -3146,22 +3116,16 @@ onUnmounted(() => {
 .last-ev-manager-badge {
   display: inline-block;
   font-size: 0.82rem;
-  font-weight: 800;
-  color: #34d399;
-  background: rgba(52, 211, 153, 0.14);
-  padding: 3px 8px;
-  border-radius: 7px;
+  font-weight: 700;
+  color: var(--color-success-text);
 }
 
 .last-ev-manager-badge.is-top {
-  background: rgba(22, 163, 74, 0.34);
-  color: #86efac;
-  border: 1px solid rgba(134, 239, 172, 0.35);
+  font-weight: 800;
 }
 
 .last-ev-manager-badge.is-zero {
-  background: rgba(148, 163, 184, 0.12);
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
@@ -3172,28 +3136,33 @@ onUnmounted(() => {
 }
 
 .td-total-pts strong {
-  font-size: 1.08rem;
-  color: #38bdf8;
+  font-size: 1rem;
+  color: var(--color-text);
 }
 
 .pts-unit {
-  font-size: 0.76rem;
-  color: #94a3b8;
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
 }
 
 .pts-gap-sub {
   font-size: 0.7rem;
-  color: #94a3b8;
-  margin-top: 2px;
+  color: var(--color-text-muted);
+  margin-top: 1px;
 }
 
 /* Rozwinięty skład w tabeli */
+.dark-breakdown > td {
+  background: var(--color-surface-subtle) !important;
+  padding: 8px 12px !important;
+}
+
 .breakdown-panel {
   background: var(--color-surface);
   color: var(--color-text);
-  border-radius: 10px;
-  padding: 12px 14px;
-  margin: 6px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 10px 12px;
 }
 
 .breakdown-top-bar {
@@ -3217,27 +3186,11 @@ onUnmounted(() => {
 }
 
 .details-modal-link:hover {
-  background: #bae6fd;
+  filter: brightness(0.95);
 }
 
 .roster-points-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.84rem;
-}
-
-.roster-points-table th {
-  text-align: left;
-  color: var(--color-text-muted);
-  font-size: 0.72rem;
-  border-bottom: 1px solid var(--color-border-subtle);
-  padding: 5px 6px;
-}
-
-.roster-points-table td {
-  padding: 7px 6px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  vertical-align: middle;
+  font-size: 0.82rem;
 }
 
 .rp-col-flag { width: 42px; }
@@ -3329,17 +3282,17 @@ onUnmounted(() => {
 }
 
 .scope-box {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 12px 14px;
   font-size: 0.8rem;
 }
 
-.scope-box h5 { margin: 0 0 6px; font-size: 0.84rem; color: #e2e8f0; }
-.scope-box p { margin: 0; color: #cbd5e1; line-height: 1.45; }
+.scope-box h5 { margin: 0 0 6px; font-size: 0.84rem; color: var(--color-text); }
+.scope-box p { margin: 0; color: var(--color-text-secondary); line-height: 1.45; }
 .scope-head-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.btn-dark-link { background: none; border: none; color: #38bdf8; font-size: 0.78rem; font-weight: 700; cursor: pointer; padding: 0; }
+.btn-dark-link { background: none; border: none; color: var(--color-primary); font-size: 0.78rem; font-weight: 700; cursor: pointer; padding: 0; }
 
 /* Porównanie Składów */
 .squads-comparison-grid {
@@ -3523,9 +3476,7 @@ onUnmounted(() => {
 .sdm-ath-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .sdm-ath-pts { color: var(--color-success-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sdm-events-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.sdm-events-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-.sdm-events-table th { text-align: left; color: var(--color-text-muted); font-size: 0.72rem; padding: 6px 10px; border-bottom: 1px solid var(--color-border-subtle); }
-.sdm-events-table td { padding: 7px 10px; border-bottom: 1px solid var(--color-border-subtle); }
+.sdm-events-table { font-size: 0.81rem; }
 .sdm-col-date, .sdm-col-pts { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .sdm-rank-pill {
@@ -3650,8 +3601,6 @@ onUnmounted(() => {
 
   .standings-showcase-header { padding: 14px 12px; }
   .standings-showcase-body { padding: 12px 8px; }
-  .standings-table.dark-table th { padding: 6px 4px; font-size: 0.68rem; }
-  .dark-standing-row td { padding: 10px 4px; font-size: 0.84rem; }
   .col-roster-th, .td-roster-toggle, .col-last-th, .td-last-ev { display: none; }
   .mobile-sub-meta { display: flex; }
 

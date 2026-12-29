@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
@@ -59,6 +59,23 @@ const draftCaptain = ref<number | null>(null)
 const draftBonus = ref<PkBonusKey | null>(null)
 
 const replaceTarget = ref<{ zone: 'starter' | 'bench'; index: number } | null>(null)
+const marketTabRef = ref<{ focusSearch?: () => void } | null>(null)
+
+const isDesktop = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 : true)
+let desktopMq: MediaQueryList | null = null
+const updateDesktopMatch = (ev?: MediaQueryListEvent) => {
+  isDesktop.value = ev ? ev.matches : Boolean(desktopMq?.matches)
+}
+
+watch(isDesktop, (desktop) => {
+  if (desktop && activeTab.value === 'market') {
+    activeTab.value = 'club'
+  }
+})
+
+const effectiveTab = computed<PkTab>(() =>
+  isDesktop.value && activeTab.value === 'market' ? 'club' : activeTab.value,
+)
 
 // Live countdown clock
 const nowMs = ref(Date.now())
@@ -78,6 +95,7 @@ const bonusLimits = computed<Record<PkBonusKey, number>>(() => ({
 const hasClub = computed(() => Boolean(clubResp.value?.has_club && clubResp.value?.club))
 const savedClub = computed<PkClub | null>(() => clubResp.value?.club ?? null)
 const isRoundInProgress = computed(() => Boolean(clubResp.value?.is_locked))
+const pricesPendingForLockedGw = computed(() => Boolean(clubResp.value?.prices_pending_for_locked_gw))
 const canEditClub = computed(() => {
   if (typeof clubResp.value?.can_edit_club === 'boolean') return clubResp.value.can_edit_club
   return !clubResp.value?.is_locked
@@ -86,9 +104,16 @@ const isLocked = computed(() => !canEditClub.value)
 const lockReason = computed(() => clubResp.value?.lock_reason || '')
 const clubHistory = computed<PkHistoryEntry[]>(() => clubResp.value?.history || [])
 
-const targetGameweek = computed<PkGameweek | null>(
-  () => clubResp.value?.next_gameweek || clubResp.value?.active_locked_gameweek || gameweeks.value[0] || null,
+const isWaitingNextGwDuringActiveRound = computed(
+  () => isRoundInProgress.value && !isLocked.value && Boolean(clubResp.value?.next_gameweek),
 )
+
+const targetGameweek = computed<PkGameweek | null>(() => {
+  if (isLocked.value && clubResp.value?.active_locked_gameweek) {
+    return clubResp.value.active_locked_gameweek
+  }
+  return clubResp.value?.next_gameweek || clubResp.value?.active_locked_gameweek || gameweeks.value[0] || null
+})
 
 const athleteByCode = computed<Record<number, PkMarketAthlete>>(() => {
   const map: Record<number, PkMarketAthlete> = {}
@@ -165,18 +190,21 @@ const lastGameweekPoints = computed<number | null>(() => {
 })
 
 const countdownParts = computed(() => {
+  if (isLocked.value && pricesPendingForLockedGw.value) {
+    return { expired: true, lockedPrices: true, days: 0, hours: '00', minutes: '00', seconds: '00' }
+  }
   const dl = clubResp.value?.next_gameweek?.deadline_utc
   if (!dl) return null
   const targetMs = Date.parse(dl)
   if (Number.isNaN(targetMs)) return null
   const diff = targetMs - nowMs.value
-  if (diff <= 0) return { expired: true, days: 0, hours: '00', minutes: '00', seconds: '00' }
+  if (diff <= 0) return { expired: true, lockedPrices: false, days: 0, hours: '00', minutes: '00', seconds: '00' }
   const totalSec = Math.floor(diff / 1000)
   const days = Math.floor(totalSec / 86400)
   const hours = String(Math.floor((totalSec % 86400) / 3600)).padStart(2, '0')
   const minutes = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0')
   const seconds = String(totalSec % 60).padStart(2, '0')
-  return { expired: false, days, hours, minutes, seconds }
+  return { expired: false, lockedPrices: false, days, hours, minutes, seconds }
 })
 
 const bonusesUsed = computed<Record<PkBonusKey, number>>(() => ({
@@ -370,7 +398,11 @@ const handleResetDraft = () => {
 
 const handleRequestFillSlot = (payload: { zone: 'starter' | 'bench'; index: number }) => {
   replaceTarget.value = { zone: payload.zone, index: payload.index }
-  activeTab.value = 'market'
+  if (!isDesktop.value) {
+    activeTab.value = 'market'
+  } else {
+    marketTabRef.value?.focusSearch?.()
+  }
 }
 
 const handlePickAthlete = (athlete: PkMarketAthlete) => {
@@ -388,7 +420,9 @@ const handlePickAthlete = (athlete: PkMarketAthlete) => {
       draftBench.value[index] = athlete.fis_code
     }
     replaceTarget.value = null
-    activeTab.value = 'club'
+    if (!isDesktop.value) {
+      activeTab.value = 'club'
+    }
     return
   }
 
@@ -401,6 +435,21 @@ const handlePickAthlete = (athlete: PkMarketAthlete) => {
   const emptyBenchIdx = draftBench.value.findIndex((c) => c === null)
   if (emptyBenchIdx !== -1) {
     draftBench.value[emptyBenchIdx] = athlete.fis_code
+  }
+}
+
+const handleRemoveAthlete = (fisCode: number) => {
+  if (isLocked.value) return
+  saveError.value = ''
+  saveSuccess.value = ''
+  const sIdx = draftStarters.value.findIndex((c) => c === fisCode)
+  if (sIdx !== -1) {
+    handleRemoveSlot({ zone: 'starter', index: sIdx })
+    return
+  }
+  const bIdx = draftBench.value.findIndex((c) => c === fisCode)
+  if (bIdx !== -1) {
+    handleRemoveSlot({ zone: 'bench', index: bIdx })
   }
 }
 
@@ -507,18 +556,24 @@ const getGameweekLabel = (gwId: string): string => {
 }
 
 const switchTab = (tab: PkTab) => {
-  activeTab.value = tab
+  activeTab.value = isDesktop.value && tab === 'market' ? 'club' : tab
   if (tab === 'leagues' && !standingsData.value) {
     loadStandingsAndLeagues()
   }
 }
 
 onMounted(async () => {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    desktopMq = window.matchMedia('(min-width: 1024px)')
+    isDesktop.value = desktopMq.matches
+    desktopMq.addEventListener('change', updateDesktopMatch)
+  }
+
   clockTimer = setInterval(() => {
     nowMs.value = Date.now()
   }, 1000)
 
-  const cfg = await ensureFantasyPkConfig()
+  const cfg = await ensureFantasyPkConfig(true)
   if (!cfg.enabled) {
     isBootLoading.value = false
     return
@@ -530,6 +585,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (clockTimer) clearInterval(clockTimer)
+  desktopMq?.removeEventListener('change', updateDesktopMatch)
 })
 </script>
 
@@ -567,6 +623,10 @@ onUnmounted(() => {
               <AppIcon name="clock" :size="11" />
               {{ t('fantasyPk.lockBadge') }}
             </span>
+            <span v-else-if="isRoundInProgress" class="hero-progress-pill">
+              <AppIcon name="clock" :size="11" />
+              {{ t('fantasyPk.inProgressBadge') }}
+            </span>
           </div>
 
           <div v-if="targetGameweek" class="hero-gw-chip">
@@ -580,12 +640,11 @@ onUnmounted(() => {
           <div class="hero-id">
             <h1>{{ savedClub?.name || draftName.trim() || t('fantasyPk.title') }}</h1>
             <p v-if="isLocked && lockReason" class="hero-lock-msg">{{ lockReason }}</p>
-            <p v-else-if="isRoundInProgress && clubResp?.next_gameweek" class="hero-lock-msg">
+            <p v-else-if="isWaitingNextGwDuringActiveRound && clubResp?.next_gameweek" class="hero-sub">
               {{
-                t('fantasyPk.starterBannerDesc', {
-                  place: clubResp.next_gameweek.place,
-                  date: formatLocaleDate(clubResp.next_gameweek.start_date),
-                  budget: fmtPkPrice(budgetStart),
+                t('fantasyPk.waitingNextGwBannerTitle', {
+                  nextPlace: clubResp.next_gameweek.place,
+                  nextDate: formatLocaleDate(clubResp.next_gameweek.start_date),
                 })
               }}
             </p>
@@ -600,7 +659,9 @@ onUnmounted(() => {
               <span><strong>{{ countdownParts.minutes }}</strong>m</span>
               <span><strong>{{ countdownParts.seconds }}</strong>s</span>
             </div>
-            <div v-else class="cd-expired">{{ t('fantasyPk.deadlinePassed') }}</div>
+            <div v-else class="cd-expired">
+              {{ countdownParts.lockedPrices ? t('fantasyPk.deadlineLockedPrices') : t('fantasyPk.deadlinePassed') }}
+            </div>
           </div>
         </div>
 
@@ -647,20 +708,21 @@ onUnmounted(() => {
         <button
           type="button"
           role="tab"
-          :aria-selected="activeTab === 'club'"
+          :aria-selected="effectiveTab === 'club'"
           class="pk-tab-btn"
-          :class="{ active: activeTab === 'club' }"
+          :class="{ active: effectiveTab === 'club' }"
           @click="switchTab('club')"
         >
           <AppIcon name="mountain" :size="15" />
           <span>{{ t('fantasyPk.tabClub') }}</span>
         </button>
         <button
+          v-if="!isDesktop"
           type="button"
           role="tab"
-          :aria-selected="activeTab === 'market'"
+          :aria-selected="effectiveTab === 'market'"
           class="pk-tab-btn"
-          :class="{ active: activeTab === 'market' }"
+          :class="{ active: effectiveTab === 'market' }"
           @click="switchTab('market')"
         >
           <AppIcon name="users" :size="15" />
@@ -669,9 +731,9 @@ onUnmounted(() => {
         <button
           type="button"
           role="tab"
-          :aria-selected="activeTab === 'leagues'"
+          :aria-selected="effectiveTab === 'leagues'"
           class="pk-tab-btn"
-          :class="{ active: activeTab === 'leagues' }"
+          :class="{ active: effectiveTab === 'leagues' }"
           @click="switchTab('leagues')"
         >
           <AppIcon name="trophy" :size="15" />
@@ -680,9 +742,9 @@ onUnmounted(() => {
         <button
           type="button"
           role="tab"
-          :aria-selected="activeTab === 'rules'"
+          :aria-selected="effectiveTab === 'rules'"
           class="pk-tab-btn"
-          :class="{ active: activeTab === 'rules' }"
+          :class="{ active: effectiveTab === 'rules' }"
           @click="switchTab('rules')"
         >
           <AppIcon name="info" :size="15" />
@@ -690,27 +752,106 @@ onUnmounted(() => {
         </button>
       </nav>
 
-      <!-- TAB 1: MY CLUB (ARENA 4+4 + BONUSES) -->
-      <div v-show="activeTab === 'club'" class="tab-panel-stack">
-        <!-- New player onboarding banner -->
-        <div v-if="!hasClub" class="starter-banner">
-          <div class="sb-icon">
-            <AppIcon name="sparkles" :size="18" />
+      <!-- WORKSPACE: FPL TWO-COLUMN ON DESKTOP (SQUAD LEFT + TRANSFERS RIGHT), TABBED ON MOBILE -->
+      <div
+        v-show="effectiveTab === 'club' || (!isDesktop && effectiveTab === 'market')"
+        class="pk-fpl-workspace"
+      >
+        <!-- LEFT COLUMN: MY CLUB (ARENA 4+4 + BONUSES + HISTORY) -->
+        <div v-show="effectiveTab === 'club'" class="tab-panel-stack pk-squad-column">
+          <!-- New player onboarding banner (with ongoing round variant) -->
+          <div
+            v-if="!hasClub"
+            class="starter-banner"
+            :class="{ 'is-ongoing': isRoundInProgress && clubResp?.active_locked_gameweek && clubResp?.next_gameweek }"
+          >
+            <div class="sb-icon">
+              <AppIcon :name="isRoundInProgress ? 'clock' : 'sparkles'" :size="18" />
+            </div>
+            <div class="sb-body">
+              <template v-if="isRoundInProgress && clubResp?.active_locked_gameweek && clubResp?.next_gameweek">
+                <strong>
+                  {{
+                    t('fantasyPk.ongoingCreateBannerTitle', {
+                      activePlace: clubResp.active_locked_gameweek.place,
+                    })
+                  }}
+                </strong>
+                <p>
+                  {{
+                    t('fantasyPk.ongoingCreateBannerDesc', {
+                      budget: fmtPkPrice(budgetStart),
+                      nextPlace: clubResp.next_gameweek.place,
+                      nextDate: formatLocaleDate(clubResp.next_gameweek.start_date),
+                    })
+                  }}
+                </p>
+              </template>
+              <template v-else>
+                <strong>{{ t('fantasyPk.starterBannerTitle') }}</strong>
+                <p v-if="clubResp?.next_gameweek">
+                  {{
+                    t('fantasyPk.starterBannerDesc', {
+                      place: clubResp.next_gameweek.place,
+                      date: formatLocaleDate(clubResp.next_gameweek.start_date),
+                      budget: fmtPkPrice(budgetStart),
+                    })
+                  }}
+                </p>
+                <p v-else>{{ t('fantasyPk.starterBannerNoGw') }}</p>
+              </template>
+            </div>
           </div>
-          <div class="sb-body">
-            <strong>{{ t('fantasyPk.starterBannerTitle') }}</strong>
-            <p v-if="clubResp?.next_gameweek">
-              {{
-                t('fantasyPk.starterBannerDesc', {
-                  place: clubResp.next_gameweek.place,
-                  date: formatLocaleDate(clubResp.next_gameweek.start_date),
-                  budget: fmtPkPrice(budgetStart),
-                })
-              }}
-            </p>
-            <p v-else>{{ t('fantasyPk.starterBannerNoGw') }}</p>
+
+          <!-- Existing club created after ongoing round deadline (waiting for next GW) -->
+          <div
+            v-else-if="isWaitingNextGwDuringActiveRound && clubResp?.active_locked_gameweek && clubResp?.next_gameweek"
+            class="starter-banner is-ongoing"
+          >
+            <div class="sb-icon">
+              <AppIcon name="clock" :size="18" />
+            </div>
+            <div class="sb-body">
+              <strong>
+                {{
+                  t('fantasyPk.waitingNextGwBannerTitle', {
+                    nextPlace: clubResp.next_gameweek.place,
+                    nextDate: formatLocaleDate(clubResp.next_gameweek.start_date),
+                  })
+                }}
+              </strong>
+              <p>
+                {{
+                  t('fantasyPk.waitingNextGwBannerDesc', {
+                    activePlace: clubResp.active_locked_gameweek.place,
+                  })
+                }}
+              </p>
+            </div>
           </div>
-        </div>
+
+          <!-- Existing club locked until prices recalculated / round scored -->
+          <div v-else-if="hasClub && isLocked" class="locked-prices-banner" role="status">
+            <div class="lpb-icon">
+              <AppIcon name="clock" :size="18" />
+            </div>
+            <div class="sb-body">
+              <template v-if="pricesPendingForLockedGw && clubResp?.active_locked_gameweek">
+                <strong>{{ t('fantasyPk.lockedPricesBannerTitle') }}</strong>
+                <p>
+                  {{
+                    t('fantasyPk.lockedPricesBannerDesc', {
+                      place: clubResp.active_locked_gameweek.place,
+                    })
+                  }}
+                </p>
+              </template>
+              <template v-else>
+                <strong>{{ t('fantasyPk.lockBadge') }}</strong>
+                <p>{{ lockReason || t('fantasyPk.arenaLockedHint') }}</p>
+              </template>
+            </div>
+          </div>
 
         <!-- Club save / validation bar -->
         <div v-if="!isLocked" class="club-editor-bar" :class="{ 'is-dirty': isDirty }">
@@ -896,49 +1037,58 @@ onUnmounted(() => {
             </div>
           </div>
         </section>
-      </div>
-
-      <!-- TAB 2: TRANSFER MARKET -->
-      <section v-show="activeTab === 'market'" class="pk-surface-card">
-        <div class="surface-head">
-          <div>
-            <h2>{{ t('fantasyPk.tabMarket') }}</h2>
-            <p class="surface-sub">{{ t('fantasyPk.marketSub') }}</p>
-          </div>
         </div>
 
-        <PkTransferMarketTab
-          :athletes="marketAthletes"
-          :season-current="marketSeasonCurrent"
-          :season-prev="marketSeasonPrev"
-          :start-list="startListMeta"
-          :current-squad-codes="draftAllCodes"
-          :country-counts="countryCounts"
-          :max-per-country="maxPerCountry"
-          :available-funds="availableFunds"
-          :current-squad-value="draftSquadValue"
-          :is-locked="isLocked"
-          :replacing-target="replacingTargetObj"
-          :is-loading="isMarketLoading"
-          @pick-athlete="handlePickAthlete"
-          @clear-replace-target="replaceTarget = null"
-        />
-      </section>
+        <!-- RIGHT COLUMN ON DESKTOP / TAB 2 ON MOBILE: TRANSFERS -->
+        <section
+          v-show="isDesktop || effectiveTab === 'market'"
+          class="pk-surface-card pk-market-column"
+        >
+          <div class="surface-head">
+            <div>
+              <h2>{{ t('fantasyPk.tabMarket') }}</h2>
+              <p class="surface-sub">{{ t('fantasyPk.marketSub') }}</p>
+            </div>
+          </div>
+
+          <PkTransferMarketTab
+            ref="marketTabRef"
+            :athletes="marketAthletes"
+            :season-current="marketSeasonCurrent"
+            :season-prev="marketSeasonPrev"
+            :start-list="startListMeta"
+            :current-squad-codes="draftAllCodes"
+            :country-counts="countryCounts"
+            :max-per-country="maxPerCountry"
+            :available-funds="availableFunds"
+            :current-squad-value="draftSquadValue"
+            :is-locked="isLocked"
+            :prices-pending="pricesPendingForLockedGw"
+            :locked-place="clubResp?.active_locked_gameweek?.place"
+            :replacing-target="replacingTargetObj"
+            :is-loading="isMarketLoading"
+            @pick-athlete="handlePickAthlete"
+            @remove-athlete="handleRemoveAthlete"
+            @clear-replace-target="replaceTarget = null"
+          />
+        </section>
+      </div>
 
       <!-- TAB 3: LEAGUES & STANDINGS -->
-      <div v-show="activeTab === 'leagues'">
+      <div v-show="effectiveTab === 'leagues'">
         <PkLeaguesTab
           :standings="standingsData"
           :leagues-data="leaguesData"
           :current-user-id="auth.user.value?.id || ''"
           :has-club="hasClub"
+          :next-gameweek="clubResp?.next_gameweek"
           :is-loading="isLeaguesLoading"
           @refresh="loadStandingsAndLeagues"
         />
       </div>
 
       <!-- TAB 4: RULES -->
-      <div v-show="activeTab === 'rules'">
+      <div v-show="effectiveTab === 'rules'">
         <PkRulesTab :config="config" />
       </div>
     </template>
@@ -1068,6 +1218,19 @@ onUnmounted(() => {
   background: rgba(244, 63, 94, 0.2);
   border: 1px solid rgba(244, 63, 94, 0.45);
   color: #fecdd3;
+}
+
+.hero-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
 }
 
 .hero-gw-chip {
@@ -1250,12 +1413,34 @@ onUnmounted(() => {
   color: #ffffff;
 }
 
+.pk-fpl-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .tab-panel-stack {
   display: flex;
   flex-direction: column;
   gap: 14px;
   min-width: 0;
   max-width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .pk-fpl-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.03fr) minmax(0, 0.97fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .pk-market-column {
+    position: sticky;
+    top: 72px;
+  }
 }
 
 /* EDITOR BAR */
@@ -1267,6 +1452,33 @@ onUnmounted(() => {
   border-radius: 12px;
   background: var(--color-primary-soft);
   border: 1px solid rgba(2, 132, 199, 0.32);
+}
+
+.starter-banner.is-ongoing {
+  background: rgba(14, 165, 233, 0.11);
+  border-color: rgba(14, 165, 233, 0.42);
+}
+
+.locked-prices-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning-border);
+}
+
+.lpb-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--color-warning);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .sb-icon {

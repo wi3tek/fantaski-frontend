@@ -20,6 +20,10 @@ export interface PkConfig {
   max_banked_transfers?: number
   bank_enabled?: boolean
   available_transfer_policies?: string[]
+  deadline_basis?: 'COMPETITION' | 'QUA' | string
+  deadline_offset_minutes?: number
+  available_deadline_bases?: string[]
+  available_deadline_offsets?: number[]
   max_private_leagues?: number
   bonus_limits?: Record<PkBonusKey, number>
 }
@@ -32,6 +36,8 @@ export interface PkGameweek {
   country: string
   start_date: string
   deadline_utc: string | null
+  deadline_basis_applied?: string | null
+  deadline_offset_minutes?: number | null
   status: 'UPCOMING' | 'LOCKED' | 'SCORED' | string
   session_ids: string[]
   processed_at: string | null
@@ -105,6 +111,7 @@ export interface PkClub {
   total_budget: number
   total_points: number
   best_gameweek_points: number
+  effective_from_gameweek?: string | null
   created_at: string | null
   updated_at: string | null
 }
@@ -114,11 +121,15 @@ export interface PkMyClubResponse {
   club: PkClub | null
   history?: PkHistoryEntry[]
   is_locked: boolean
+  can_create_club?: boolean
   can_edit_club?: boolean
+  prices_pending_for_locked_gw?: boolean
   transfer_policy?: string
   free_transfers_per_gw?: number
   max_banked_transfers?: number
   bank_enabled?: boolean
+  deadline_basis?: 'COMPETITION' | 'QUA' | string
+  deadline_offset_minutes?: number
   lock_reason: string
   next_gameweek: PkGameweek | null
   active_locked_gameweek: PkGameweek | null
@@ -157,6 +168,8 @@ export interface PkLeagueMember {
   club_name: string
   total_points: number
   best_gameweek_points: number
+  has_played_gameweek?: boolean
+  effective_from_gameweek?: string | null
   joined_at: string | null
 }
 
@@ -198,6 +211,7 @@ export interface PkClubSnapshotResponse {
   total_points: number
   best_gameweek_points: number
   available_gameweeks: PkSnapshotGameweekOption[]
+  starts_from_gameweek?: PkGameweek | null
   has_snapshot: boolean
   reason: 'no_locked_gameweek' | 'club_joined_after_deadline' | string | null
   gameweek: PkGameweek | null

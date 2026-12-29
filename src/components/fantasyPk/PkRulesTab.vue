@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from '@/i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import { PK_POINTS_TABLE, type PkConfig } from './types'
@@ -8,6 +9,39 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+
+const deadlineBasis = computed(() =>
+  String(props.config.deadline_basis || 'COMPETITION').toUpperCase() === 'QUA' ? 'QUA' : 'COMPETITION',
+)
+
+const deadlineOffsetMinutes = computed(() => {
+  const val = Number(props.config.deadline_offset_minutes ?? 0)
+  return Number.isFinite(val) && val > 0 ? val : 0
+})
+
+const deadlineSummaryPill = computed(() => {
+  const basisLabel =
+    deadlineBasis.value === 'QUA'
+      ? t('fantasyPk.rulesDeadlineBasisQua')
+      : t('fantasyPk.rulesDeadlineBasisComp')
+  const offsetLabel =
+    deadlineOffsetMinutes.value === 0
+      ? t('fantasyPk.rulesDeadlineOffset0')
+      : t('fantasyPk.rulesDeadlineOffsetMin', { min: deadlineOffsetMinutes.value })
+  return `${basisLabel} · ${offsetLabel}`
+})
+
+const deadlineDetailText = computed(() => {
+  const min = deadlineOffsetMinutes.value
+  if (deadlineBasis.value === 'QUA') {
+    return min === 0
+      ? t('fantasyPk.rulesDeadlineDetailQua0')
+      : t('fantasyPk.rulesDeadlineDetailQuaMin', { min })
+  }
+  return min === 0
+    ? t('fantasyPk.rulesDeadlineDetailComp0')
+    : t('fantasyPk.rulesDeadlineDetailCompMin', { min })
+})
 
 const transferPolicyRuleText = () => {
   const pol = props.config.transfer_policy || '2_no_bank'
@@ -62,6 +96,11 @@ const transferPolicyRuleText = () => {
           <AppIcon name="clock" :size="17" />
           <h3>{{ t('fantasyPk.rulesDeadlineTitle') }}</h3>
         </div>
+        <div class="deadline-summary-badge">
+          <span>{{ t('fantasyPk.rulesDeadlineActiveLabel') }}</span>
+          <strong>{{ deadlineSummaryPill }}</strong>
+        </div>
+        <p>{{ deadlineDetailText }}</p>
         <p>{{ transferPolicyRuleText() }}</p>
       </article>
 
@@ -136,6 +175,29 @@ const transferPolicyRuleText = () => {
   font-size: 0.84rem;
   line-height: 1.5;
   color: var(--color-text-secondary);
+}
+
+.deadline-summary-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--color-primary-soft);
+  border: 1px solid rgba(2, 132, 199, 0.28);
+  font-size: 0.78rem;
+  color: var(--color-text);
+}
+
+.deadline-summary-badge span {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.deadline-summary-badge strong {
+  color: var(--color-primary-hover);
+  font-weight: 800;
 }
 
 .rule-list {

@@ -487,8 +487,8 @@ const toggleActive = (idx: number) => {
 
         <div v-if="tableOpen" class="details-body">
           <!-- Desktop: tabela -->
-          <div class="table-scroll desktop-only">
-            <table class="history-table">
+          <div class="table-scroll sj-table-wrap desktop-only">
+            <table class="history-table sj-table">
               <thead>
                 <tr>
                   <th>{{ t('athleteDetail.priceHistory.colDate') }}</th>
@@ -854,37 +854,15 @@ const toggleActive = (idx: number) => {
 
 .table-scroll {
   overflow-x: auto;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-sm);
 }
 
 .history-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85em;
+  font-size: 0.84em;
 }
 
 .history-table th,
 .history-table td {
-  padding: 8px 10px;
-  text-align: left;
-  border-bottom: 1px solid var(--color-border-subtle);
   white-space: nowrap;
-  color: var(--color-text);
-}
-
-.history-table th {
-  font-size: 0.78em;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
-  font-weight: 600;
-}
-
-.history-table tr:last-child td {
-  border-bottom: none;
 }
 
 .num {

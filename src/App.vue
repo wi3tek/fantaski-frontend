@@ -45,7 +45,7 @@ const toggleNavDropdown = (key: NavDropdownKey) => {
 }
 
 const isBaseActive = computed(() =>
-  ['/athletes', '/hills'].some((p) => route.path.startsWith(p))
+  ['/athletes', '/hills', '/calendar'].some((p) => route.path.startsWith(p))
 )
 const isStatsResultsActive = computed(() =>
   ['/standings', '/sessions', '/weekend', '/stats'].some((p) => route.path.startsWith(p))
@@ -580,6 +580,10 @@ onUnmounted(() => {
               <RouterLink to="/hills" @click="closeNavigation">
                 <AppIcon name="mountain" :size="15" />
                 <span>{{ t('nav.hills') }}</span>
+              </RouterLink>
+              <RouterLink to="/calendar" @click="closeNavigation">
+                <AppIcon name="calendar" :size="15" />
+                <span>{{ t('nav.calendar') }}</span>
               </RouterLink>
             </div>
           </div>

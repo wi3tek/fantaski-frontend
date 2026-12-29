@@ -716,12 +716,12 @@ const formatWinnerLabel = (names: string[]): string => {
 
 /* Empty state */
 .dcb-empty {
-  background: #ffffff;
-  border: 1px dashed #cbd5e1;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
   border-radius: 14px;
   padding: 36px 20px;
   text-align: center;
-  color: #475569;
+  color: var(--color-text-secondary);
 }
 
 .dcb-empty-icon {
@@ -731,13 +731,13 @@ const formatWinnerLabel = (names: string[]): string => {
 
 .dcb-empty h4 {
   margin: 0 0 4px;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .dcb-empty p {
   margin: 0;
   font-size: 0.86rem;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 /* Accordion list */
@@ -748,28 +748,27 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-comp-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease;
 }
 
 .dcb-comp-card.is-latest {
-  border-color: #93c5fd;
-  box-shadow: 0 4px 16px rgba(2, 132, 199, 0.08);
+  border-color: var(--color-primary);
 }
 
 .dcb-comp-card.is-open {
-  border-color: #38bdf8;
+  border-color: var(--color-primary);
 }
 
 .dcb-comp-trigger {
   width: 100%;
-  background: #ffffff;
+  background: var(--color-surface);
   border: none;
-  padding: 13px 16px;
+  padding: 12px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -780,12 +779,12 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-comp-trigger:hover {
-  background: #f8fafc;
+  background: var(--color-surface-subtle);
 }
 
 .dcb-comp-card.is-open .dcb-comp-trigger {
-  background: linear-gradient(90deg, #f8fafc 0%, #f0f9ff 100%);
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .dcb-comp-left {
@@ -827,22 +826,22 @@ const formatWinnerLabel = (names: string[]): string => {
 
 .dcb-comp-place {
   font-size: 0.96rem;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .dcb-hill-pill {
-  background: #e0f2fe;
-  color: #0369a1;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
   font-size: 0.68rem;
   font-weight: 800;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: 4px;
 }
 
 .dcb-latest-pill {
-  background: #dcfce7;
-  color: #166534;
-  border: 1px solid #86efac;
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
+  border: 1px solid var(--color-success-border);
   font-size: 0.66rem;
   font-weight: 800;
   padding: 1px 7px;
@@ -853,7 +852,7 @@ const formatWinnerLabel = (names: string[]): string => {
 
 .dcb-comp-date {
   font-size: 0.76rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -876,28 +875,27 @@ const formatWinnerLabel = (names: string[]): string => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 9px;
-  border-radius: 999px;
+  padding: 3px 8px;
+  border-radius: 6px;
   font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .dcb-pill.winner {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #166534;
+  background: var(--color-success-soft);
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success-text);
 }
 
 .dcb-pill.winner .dcb-pill-val {
   font-weight: 800;
-  color: #15803d;
 }
 
 .dcb-pill.me {
-  background: #e0f2fe;
-  border: 1px solid #7dd3fc;
-  color: #0c4a6e;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-primary);
 }
 
 .dcb-pill-label {
@@ -907,14 +905,14 @@ const formatWinnerLabel = (names: string[]): string => {
 
 .dcb-chevron {
   font-size: 1rem;
-  color: #475569;
+  color: var(--color-text-muted);
   transition: transform 0.16s ease;
   flex-shrink: 0;
 }
 
 .dcb-chevron.rotated {
   transform: rotate(180deg);
-  color: #0284c7;
+  color: var(--color-primary);
 }
 
 /* Accordion body */
@@ -928,9 +926,9 @@ const formatWinnerLabel = (names: string[]): string => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 16px;
-  background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 7px 14px;
+  background: var(--table-head-bg);
+  border-bottom: 2px solid var(--table-head-border);
 }
 
 .dcb-col-heads {
@@ -940,10 +938,10 @@ const formatWinnerLabel = (names: string[]): string => {
   align-items: center;
   gap: 8px;
   font-size: 0.7rem;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #64748b;
+  letter-spacing: 0.04em;
+  color: var(--table-head-text);
 }
 
 .dcb-ch-event,
@@ -956,20 +954,19 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-session-link {
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: #0284c7;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-cyan);
   text-decoration: none;
-  background: #e0f2fe;
-  padding: 4px 10px;
-  border-radius: 7px;
+  padding: 3px 6px;
+  border-radius: 5px;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .dcb-session-link:hover {
-  background: #bae6fd;
-  color: #0369a1;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
 /* Manager rows */
@@ -979,30 +976,30 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-row-wrap {
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--table-row-border);
 }
 
 .dcb-row-wrap:last-child {
   border-bottom: none;
 }
 
+.dcb-row-wrap:nth-child(even) > .dcb-manager-row {
+  background: var(--table-zebra-bg);
+}
+
 .dcb-row-wrap.is-me > .dcb-manager-row {
-  background: #f0f9ff;
+  background: var(--color-primary-soft);
 }
 
 .dcb-row-wrap.is-winner > .dcb-manager-row {
-  background: #f0fdf4;
-}
-
-.dcb-row-wrap.is-me.is-winner > .dcb-manager-row {
-  background: linear-gradient(90deg, #f0fdf4 0%, #f0f9ff 100%);
+  box-shadow: inset 3px 0 0 var(--color-success);
 }
 
 .dcb-manager-row {
   width: 100%;
-  background: #ffffff;
+  background: var(--color-surface);
   border: none;
-  padding: 10px 16px;
+  padding: 7px 14px;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 104px 112px 68px 22px;
   align-items: center;
@@ -1013,7 +1010,7 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-manager-row:hover {
-  background: #f8fafc;
+  background: var(--table-hover-bg) !important;
 }
 
 .dcb-cell-pos {
@@ -1025,30 +1022,34 @@ const formatWinnerLabel = (names: string[]): string => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
-  height: 24px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: #334155;
-  font-size: 0.76rem;
-  font-weight: 800;
+  min-width: 24px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .dcb-rank-badge.gold {
-  background: #dcfce7;
-  color: #166534;
-  border: 1px solid #86efac;
+  color: #b45309;
+  font-weight: 800;
 }
 
 .dcb-rank-badge.silver {
-  background: #e0f2fe;
-  color: #075985;
+  color: var(--color-text-secondary);
+  font-weight: 800;
 }
 
 .dcb-rank-badge.bronze {
-  background: #f1f5f9;
-  color: #0f172a;
+  color: #9a3412;
+  font-weight: 800;
+}
+
+:global(:root[data-theme="dark"]) .dcb-rank-badge.gold {
+  color: #fbbf24;
+}
+
+:global(:root[data-theme="dark"]) .dcb-rank-badge.bronze {
+  color: #fdba74;
 }
 
 .dcb-cell-player {
@@ -1059,12 +1060,12 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-avatar-wrap {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   overflow: hidden;
-  border: 1px solid #cbd5e1;
-  background: #e2e8f0;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1078,9 +1079,9 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-avatar-fallback {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  color: #1e3a8a;
+  color: var(--color-primary);
 }
 
 .dcb-player-meta {
@@ -1098,18 +1099,18 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-player-name {
-  font-size: 0.88rem;
-  color: #0f172a;
+  font-size: 0.86rem;
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .dcb-me-tag {
-  background: #0284c7;
+  background: var(--color-primary);
   color: #ffffff;
   font-size: 0.64rem;
-  font-weight: 900;
+  font-weight: 800;
   padding: 1px 5px;
   border-radius: 4px;
   flex-shrink: 0;
@@ -1122,7 +1123,7 @@ const formatWinnerLabel = (names: string[]): string => {
 
 .dcb-player-sub {
   font-size: 0.72rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1143,47 +1144,42 @@ const formatWinnerLabel = (names: string[]): string => {
 .dcb-event-pts {
   display: inline-block;
   font-size: 0.86rem;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 7px;
+  font-weight: 700;
 }
 
 .dcb-cell-event.is-primary .dcb-event-pts {
-  font-size: 0.94rem;
+  font-size: 0.92rem;
 }
 
 .dcb-event-pts.is-top {
-  background: #dcfce7;
-  color: #15803d;
+  color: var(--color-success-text);
+  font-weight: 800;
 }
 
 .dcb-event-pts.is-positive {
-  color: #16a34a;
+  color: var(--color-success);
 }
 
 .dcb-event-pts.is-zero {
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
 .dcb-cell-total strong {
   font-size: 0.88rem;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .dcb-cell-total.is-primary strong {
-  font-size: 0.96rem;
-  color: #0284c7;
+  font-size: 0.94rem;
+  color: var(--color-primary);
 }
 
 .dcb-cum-rank-mini {
   margin-left: 5px;
   font-size: 0.7rem;
   font-weight: 700;
-  color: #64748b;
-  background: #f1f5f9;
-  padding: 1px 5px;
-  border-radius: 4px;
+  color: var(--color-text-muted);
 }
 
 .dcb-cell-trend {
@@ -1193,19 +1189,19 @@ const formatWinnerLabel = (names: string[]): string => {
 
 .dcb-delta {
   font-size: 0.76rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .dcb-delta.up {
-  color: #16a34a;
+  color: var(--color-success-text);
 }
 
 .dcb-delta.down {
-  color: #dc2626;
+  color: var(--color-danger-text);
 }
 
 .dcb-delta.flat {
-  color: #94a3b8;
+  color: var(--color-text-muted);
 }
 
 .dcb-mobile-metric {
@@ -1214,21 +1210,21 @@ const formatWinnerLabel = (names: string[]): string => {
 
 .dcb-row-caret {
   text-align: center;
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-size: 0.85rem;
   transition: transform 0.14s ease;
 }
 
 .dcb-row-caret.rotated {
   transform: rotate(180deg);
-  color: #0284c7;
+  color: var(--color-primary);
 }
 
 /* Expanded scorers inside manager row */
 .dcb-scorers-panel {
-  background: #f8fafc;
-  border-top: 1px dashed #cbd5e1;
-  padding: 10px 16px 12px 58px;
+  background: var(--color-surface-subtle);
+  border-top: 1px dashed var(--color-border);
+  padding: 10px 14px 12px 54px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1236,7 +1232,7 @@ const formatWinnerLabel = (names: string[]): string => {
 
 .dcb-no-scorers {
   font-size: 0.78rem;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .dcb-scorers-grid {
@@ -1246,10 +1242,10 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-scorer-chip {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-left: 3px solid #cbd5e1;
-  border-radius: 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-border-strong);
+  border-radius: 6px;
   padding: 6px 9px;
   display: flex;
   justify-content: space-between;
@@ -1259,8 +1255,7 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-scorer-chip.tier-podium {
-  border-left-color: #16a34a;
-  background: #f0fdf4;
+  border-left-color: var(--color-success);
 }
 
 .dcb-scorer-chip.tier-top10 {
@@ -1268,7 +1263,7 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-scorer-chip.tier-top30 {
-  border-left-color: #38bdf8;
+  border-left-color: var(--color-primary);
 }
 
 .dcb-sc-left {
@@ -1280,7 +1275,7 @@ const formatWinnerLabel = (names: string[]): string => {
 
 .dcb-sc-name {
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1297,15 +1292,12 @@ const formatWinnerLabel = (names: string[]): string => {
 .dcb-sc-rank {
   font-size: 0.7rem;
   font-weight: 700;
-  color: #475569;
-  background: #f1f5f9;
-  padding: 1px 5px;
-  border-radius: 4px;
+  color: var(--color-text-secondary);
 }
 
 .dcb-sc-dns {
   font-size: 0.68rem;
-  color: #94a3b8;
+  color: var(--color-text-muted);
 }
 
 .dcb-sc-pts {
@@ -1313,19 +1305,19 @@ const formatWinnerLabel = (names: string[]): string => {
 }
 
 .dcb-sc-pts.pts-podium {
-  color: #15803d;
+  color: var(--color-success-text);
 }
 
 .dcb-sc-pts.pts-top10 {
-  color: #059669;
+  color: var(--color-success);
 }
 
 .dcb-sc-pts.pts-top30 {
-  color: #0284c7;
+  color: var(--color-primary);
 }
 
 .dcb-sc-pts.pts-zero {
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
@@ -1337,9 +1329,9 @@ const formatWinnerLabel = (names: string[]): string => {
 .dcb-player-history-btn {
   background: none;
   border: none;
-  color: #0284c7;
+  color: var(--color-primary);
   font-size: 0.76rem;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
   padding: 2px 0;
 }
@@ -1453,24 +1445,24 @@ const formatWinnerLabel = (names: string[]): string => {
   }
 
   .dcb-mob-pts.is-top {
-    color: #15803d;
+    color: var(--color-success-text);
   }
 
   .dcb-mob-pts.is-positive {
-    color: #16a34a;
+    color: var(--color-success);
   }
 
   .dcb-mob-pts.is-zero {
-    color: #94a3b8;
+    color: var(--color-text-muted);
   }
 
   .dcb-mob-pts.is-cum {
-    color: #0284c7;
+    color: var(--color-primary);
   }
 
   .dcb-mob-unit {
     font-size: 0.66rem;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-weight: 700;
   }
 
