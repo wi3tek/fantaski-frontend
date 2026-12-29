@@ -166,7 +166,7 @@ export const pl = {
     'Widok zarządzania Twoim składem Fantasy jest w trakcie przygotowania. Tymczasem możesz korzystać z Draftu lub swojego Profilu.',
   'mySquad.placeholder.toDraft': 'Przejdź do Draftu',
   'mySquad.placeholder.toProfile': 'Mój profil',
-  // === MÓJ SKŁAD (FANTASY COMMAND CENTER) ===
+  // === MÓJ SKŁAD (FANTASY COMMAND CENTER) ====
   'mySquad.eyebrow': 'Twój weekend',
   'mySquad.eyebrowLive': 'Twój weekend · LIVE',
   'mySquad.defaultTeamName': 'Mój skład',
