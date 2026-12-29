@@ -2494,6 +2494,7 @@ export const pl = {
   'live.confirmFinishDesc':
     'Wyniki zakończonej sesji zostaną zapisane (jeśli jeszcze ich nie ma w bazie), a podgląd LIVE przejdzie w oczekiwanie na kolejne zawody z kalendarza FIS.',
   'live.confirmFinishBtn': 'Tak, zakończ sesję',
+  'live.eliminatedR1Tag': 'po 1. serii',
   'live.allJumpedHint':
     'Wszyscy skoczkowie oddali już skok (lub DNS/DSQ). Możesz zakończyć sesję i przejść do oczekiwania na kolejną.',
   'live.finishSuccess':

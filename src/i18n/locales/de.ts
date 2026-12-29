@@ -2388,6 +2388,7 @@ const de: Record<I18nKey, string> = {
   'live.confirmFinishDesc':
     'Die Ergebnisse werden gespeichert (falls noch nicht vorhanden) und die LIVE-Ansicht wechselt zum nächsten Termin im FIS-Kalender.',
   'live.confirmFinishBtn': 'Ja, Session beenden',
+  'live.eliminatedR1Tag': 'nach 1. DG',
   'live.allJumpedHint': 'Alle Springer haben gesprungen (oder DNS/DSQ). Die Session kann beendet werden.',
   'live.finishSuccess': 'Session beendet und gespeichert — Warten auf die nächste FIS-Session.',
   'live.finishAlreadyExists': 'Session hat bereits Ergebnisse (nicht überschrieben) — Warten auf die nächste FIS-Session.',

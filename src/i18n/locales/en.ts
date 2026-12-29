@@ -2409,6 +2409,7 @@ const en: Record<I18nKey, string> = {
   'live.confirmFinishDesc':
     'Session results will be saved (if not already stored) and the LIVE view will switch to waiting for the next event on the FIS calendar.',
   'live.confirmFinishBtn': 'Yes, finish session',
+  'live.eliminatedR1Tag': 'out R1',
   'live.allJumpedHint': 'All jumpers have completed their jump (or DNS/DSQ). You can finish this session and wait for the next one.',
   'live.finishSuccess': 'Session finished and saved — waiting for the next FIS calendar session.',
   'live.finishAlreadyExists': 'Session already has saved results (not overwritten) — waiting for the next FIS calendar session.',

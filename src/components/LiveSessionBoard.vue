@@ -75,6 +75,7 @@ interface LiveEntry {
   diff_points?: number | null
   competition_points?: number | null
   status?: string | null
+  eliminated?: boolean
 }
 
 interface LiveAvailableSession {
@@ -393,9 +394,10 @@ const buildLiveResultsEndpoint = (): string => {
 }
 
 const allJumpersFinished = computed<boolean>(() => {
-  if (!hasSessionJumps.value || liveEntries.value.length === 0) return false
+  const activeEntries = liveEntries.value.filter((e) => !e.eliminated)
+  if (!hasSessionJumps.value || activeEntries.length === 0) return false
   if (snapshot.value?.state !== 'FINISHED' && snapshot.value?.next_jumper) return false
-  return liveEntries.value.every(
+  return activeEntries.every(
     (e) =>
       e.total_points != null ||
       ['DNS', 'DSQ', 'DNF', 'NPS', 'SCR'].includes(String(e.status || '').toUpperCase()),
@@ -1016,9 +1018,9 @@ const lastJumpRef = computed<LiveJumperRef | null>(() => {
 const nextJumpRef = computed<LiveJumperRef | null>(() => {
   if (snapshot.value?.next_jumper) return snapshot.value.next_jumper
   if (!hasSessionJumps.value && liveEntries.value.length > 0) {
-    const firstScheduled = [...liveEntries.value].sort(
-      (a, b) => (a.start_order ?? a.bib ?? 9999) - (b.start_order ?? b.bib ?? 9999),
-    )[0]
+    const firstScheduled = [...liveEntries.value]
+      .filter((e) => !e.eliminated)
+      .sort((a, b) => (a.start_order ?? a.bib ?? 9999) - (b.start_order ?? b.bib ?? 9999))[0]
     if (firstScheduled) {
       return {
         bib: firstScheduled.bib,
@@ -1100,10 +1102,16 @@ const formatCombinedWGComp = (ref?: LiveJumperRef | LiveJump | null): string => 
 const displayedEntries = computed<LiveEntry[]>(() => {
   const list = [...liveEntries.value]
   if (fisTab.value === 'startlist') {
-    return list.sort((a, b) => (a.start_order ?? a.bib ?? 9999) - (b.start_order ?? b.bib ?? 9999))
+    return list.sort(
+      (a, b) =>
+        Number(Boolean(a.eliminated)) - Number(Boolean(b.eliminated)) ||
+        (a.start_order ?? a.bib ?? 9999) - (b.start_order ?? b.bib ?? 9999),
+    )
   }
   if (fisTab.value === 'speed') {
     return list.sort((a, b) => {
+      const elimDiff = Number(Boolean(a.eliminated)) - Number(Boolean(b.eliminated))
+      if (elimDiff !== 0) return elimDiff
       const sa = getLatestJump(a)?.speed ?? -1
       const sb = getLatestJump(b)?.speed ?? -1
       return sb - sa || (a.rank ?? 9999) - (b.rank ?? 9999)
@@ -1111,6 +1119,8 @@ const displayedEntries = computed<LiveEntry[]>(() => {
   }
   if (fisTab.value === 'judges') {
     return list.sort((a, b) => {
+      const elimDiff = Number(Boolean(a.eliminated)) - Number(Boolean(b.eliminated))
+      if (elimDiff !== 0) return elimDiff
       const ja = getLatestJump(a)?.judge_points ?? -1
       const jb = getLatestJump(b)?.judge_points ?? -1
       return jb - ja || (a.rank ?? 9999) - (b.rank ?? 9999)
@@ -1118,6 +1128,8 @@ const displayedEntries = computed<LiveEntry[]>(() => {
   }
   if (fisTab.value === 'distance') {
     return list.sort((a, b) => {
+      const elimDiff = Number(Boolean(a.eliminated)) - Number(Boolean(b.eliminated))
+      if (elimDiff !== 0) return elimDiff
       const da = getLatestJump(a)?.distance ?? -1
       const db = getLatestJump(b)?.distance ?? -1
       return db - da || (a.rank ?? 9999) - (b.rank ?? 9999)
@@ -1567,7 +1579,11 @@ onUnmounted(() => {
             <span class="tb-title-inline">
               <CountryFlag v-if="displayEventCountry" :code="displayEventCountry" size="xs" />
               <strong>{{ displayEventPlace }}</strong>
+              <span v-if="resolvedTournamentLabel" class="tb-tour-chip">{{ resolvedTournamentLabel }}</span>
               <span class="tb-round-chip">{{ formattedRoundLabel }}</span>
+              <span v-if="resolvedLiveSession?.hill_size" class="tb-hill-chip tabular-nums">
+                HS {{ resolvedLiveSession.hill_size }}
+              </span>
               <small v-if="displayEventTime" class="tb-time-inline tabular-nums">{{ displayEventTime }}</small>
               <span v-if="startingSoonCountdownText" class="tb-countdown-chip font-mono">
                 ⏳ {{ startingSoonCountdownText }}
@@ -2182,6 +2198,7 @@ onUnmounted(() => {
             :class="{
               'row-last-jumped': lastJumpedBib != null && athlete.bib === lastJumpedBib,
               'row-selected': showSquadTools && isAthleteSelected(athlete.name),
+              'row-eliminated': Boolean(athlete.eliminated),
             }"
             @click="showSquadTools ? toggleAthlete(athlete.name) : null"
           >
@@ -2198,6 +2215,7 @@ onUnmounted(() => {
                 {{ athlete.name }}
               </RouterLink>
               <span v-else class="amt-link">{{ athlete.name }}</span>
+              <span v-if="athlete.eliminated" class="elim-badge">{{ t('live.eliminatedR1Tag') }}</span>
               <span v-if="isEsmStarter(athlete)" class="esm-dot-mini" :title="t('sessionDetail.esmStarterTitle')">★</span>
             </span>
             <span class="amt-nsa">
@@ -2254,6 +2272,7 @@ onUnmounted(() => {
               :class="{
                   'row-selected': showSquadTools && isAthleteSelected(athlete.name),
                   'row-last-jumped': lastJumpedBib != null && athlete.bib === lastJumpedBib,
+                  'row-eliminated': Boolean(athlete.eliminated),
                   'row-esm-starter': isEsmStarter(athlete),
                   'row-esm-bench': isEsmBench(athlete),
                   'sj-podium-1': athlete.rank === 1,
@@ -2291,6 +2310,9 @@ onUnmounted(() => {
                   {{ athlete.name }}
                 </RouterLink>
                 <span v-else class="athlete-name-plain">{{ athlete.name }}</span>
+                <span v-if="athlete.eliminated" class="elim-badge">
+                  {{ t('live.eliminatedR1Tag') }}
+                </span>
                 <span
                   v-if="athlete.status && athlete.status !== 'OK' && athlete.status !== 'Classified'"
                   class="status-dns"
@@ -5332,6 +5354,38 @@ tr.row-last-jumped td:first-child {
 .live-results-card.lite {
   padding: 10px 12px;
   border-radius: 14px;
+}
+
+.tb-tour-chip,
+.tb-hill-chip {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.row-eliminated {
+  opacity: 0.54;
+}
+
+.row-eliminated:hover {
+  opacity: 0.78;
+}
+
+.elim-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  vertical-align: middle;
 }
 
 .at-tabs-row {
