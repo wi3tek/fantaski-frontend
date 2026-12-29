@@ -56,8 +56,13 @@ const { t, formatLocaleDate } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
+type EngineTier = 'WC' | 'COC' | 'FC'
+type PriceSeriesTab = EngineTier | 'ESM'
+
 const athlete = ref<any>(null)
 const stats = ref<AthleteStatsResponse | null>(null)
+const enginePriceData = ref<any>(null)
+const selectedPriceTab = ref<PriceSeriesTab | null>(null)
 const statsError = ref(false)
 const loading = ref(true)
 const photoFailed = ref(false)
@@ -120,14 +125,21 @@ const loadAthleteData = async (fisCodeRaw: string | string[] | undefined) => {
   statsError.value = false
   athlete.value = null
   stats.value = null
+  enginePriceData.value = null
+  selectedPriceTab.value = null
 
   const token = localStorage.getItem('token')
   const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {}
 
   try {
-    const [detailRes, statsRes] = await Promise.allSettled([
+    const engineReq = token
+      ? fetch(`${API_BASE_URL}/athletes/${encodeURIComponent(fisCode)}/engine-price-history`, { headers })
+      : Promise.resolve(null)
+
+    const [detailRes, statsRes, engineRes] = await Promise.allSettled([
       fetch(`${API_BASE_URL}/athletes/find?fis_code=${encodeURIComponent(fisCode)}`, { headers }),
       fetch(`${API_BASE_URL}/athletes/${encodeURIComponent(fisCode)}/stats`, { headers }),
+      engineReq,
     ])
 
     if (detailRes.status === 'fulfilled' && detailRes.value.ok) {
@@ -138,6 +150,11 @@ const loadAthleteData = async (fisCodeRaw: string | string[] | undefined) => {
       stats.value = await statsRes.value.json()
     } else {
       statsError.value = true
+    }
+
+    if (engineRes.status === 'fulfilled' && engineRes.value && engineRes.value.ok) {
+      enginePriceData.value = await engineRes.value.json()
+      selectedPriceTab.value = enginePriceData.value?.default_tier ?? null
     }
   } catch (e) {
     console.error('Error loading athlete detail:', e)
@@ -176,22 +193,83 @@ const initials = computed(() => {
 
 const isActive = computed(() => athlete.value?.status === 'Active')
 
-const showPrice = computed(() => auth.hasEsm.value && athlete.value?.price != null)
-
-const priceDelta = computed<number | null>(() => {
-  if (!athlete.value) return null
-  if (typeof athlete.value.price_delta === 'number' && Number.isFinite(athlete.value.price_delta)) {
-    return athlete.value.price_delta
+const activeEngineTierForKpi = computed<EngineTier | null>(() => {
+  const series = enginePriceData.value?.series
+  if (!series) return null
+  if (selectedPriceTab.value && selectedPriceTab.value !== 'ESM' && series[selectedPriceTab.value]?.summary) {
+    return selectedPriceTab.value
   }
-  if (athlete.value.previous_price != null && athlete.value.price != null) {
-    const diff = Number(athlete.value.price) - Number(athlete.value.previous_price)
-    return Number.isFinite(diff) ? Number(diff.toFixed(1)) : null
+  const defTier = enginePriceData.value?.default_tier as EngineTier | undefined
+  if (defTier && series[defTier]?.summary) return defTier
+  for (const cand of ['WC', 'COC', 'FC'] as EngineTier[]) {
+    if (series[cand]?.summary) return cand
   }
   return null
 })
 
+const headerPriceInfo = computed<{
+  value: number
+  delta: number | null
+  hint: string
+} | null>(() => {
+  if (selectedPriceTab.value === 'ESM' && auth.hasEsm.value && athlete.value?.price != null) {
+    const esmDelta =
+      typeof athlete.value.price_delta === 'number' && Number.isFinite(athlete.value.price_delta)
+        ? athlete.value.price_delta
+        : athlete.value.previous_price != null
+          ? Number((Number(athlete.value.price) - Number(athlete.value.previous_price)).toFixed(1))
+          : null
+    return {
+      value: Number(athlete.value.price),
+      delta: esmDelta,
+      hint: t('athleteDetail.kpi.priceHintEsm'),
+    }
+  }
+
+  const tier = activeEngineTierForKpi.value
+  if (tier) {
+    const tierSeries = enginePriceData.value?.series?.[tier]
+    const curr = tierSeries?.summary?.current_price
+    if (curr != null && Number.isFinite(Number(curr))) {
+      const pts = Array.isArray(tierSeries?.points) ? tierSeries.points : []
+      const lastDeltaRaw = pts.length ? pts[pts.length - 1]?.delta : null
+      const lastDelta =
+        typeof lastDeltaRaw === 'number' && Number.isFinite(lastDeltaRaw) ? lastDeltaRaw : null
+      const tierLabel =
+        tier === 'WC'
+          ? t('athleteDetail.enginePriceHistory.tierWc')
+          : tier === 'FC'
+            ? t('athleteDetail.enginePriceHistory.tierFc')
+            : t('athleteDetail.enginePriceHistory.tierCoc')
+      return {
+        value: Number(curr),
+        delta: lastDelta,
+        hint: t('athleteDetail.kpi.priceHintTier', { tier: tierLabel }),
+      }
+    }
+  }
+
+  if (auth.hasEsm.value && athlete.value?.price != null) {
+    const esmDelta =
+      typeof athlete.value.price_delta === 'number' && Number.isFinite(athlete.value.price_delta)
+        ? athlete.value.price_delta
+        : athlete.value.previous_price != null
+          ? Number((Number(athlete.value.price) - Number(athlete.value.previous_price)).toFixed(1))
+          : null
+    return {
+      value: Number(athlete.value.price),
+      delta: esmDelta,
+      hint: t('athleteDetail.kpi.priceHintEsm'),
+    }
+  }
+
+  return null
+})
+
+const showPrice = computed(() => headerPriceInfo.value !== null)
+
 const formattedPriceDelta = computed<string | null>(() => {
-  const d = priceDelta.value
+  const d = headerPriceInfo.value?.delta ?? null
   if (d === null || d === 0) return null
   return d > 0 ? `+${d.toFixed(1)}` : d.toFixed(1)
 })
@@ -420,13 +498,13 @@ const formatPoints = (val: number | string | null | undefined): string => {
           </StatCard>
 
           <StatCard
-            v-if="showPrice"
+            v-if="showPrice && headerPriceInfo"
             :label="t('athleteDetail.fantasyPrice')"
-            :value="Number(athlete.price).toFixed(1)"
+            :value="headerPriceInfo.value.toFixed(1)"
             :delta="formattedPriceDelta"
           >
             <template #footer>
-              {{ t('athleteDetail.kpi.priceHint') }}
+              {{ headerPriceInfo.hint }}
             </template>
           </StatCard>
         </div>
@@ -576,6 +654,8 @@ const formatPoints = (val: number | string | null | undefined): string => {
             <AthletePkPriceHistoryChart
               :fis-code="athlete.fis_code"
               :show-empty-note="true"
+              :initial-engine-data="enginePriceData"
+              @active-tab-change="selectedPriceTab = $event"
             />
           </div>
         </div>

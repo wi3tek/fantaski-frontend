@@ -76,11 +76,17 @@ const props = withDefaults(
   defineProps<{
     fisCode: number | string
     showEmptyNote?: boolean
+    initialEngineData?: EnginePriceHistoryResponse | null
   }>(),
   {
     showEmptyNote: true,
+    initialEngineData: undefined,
   },
 )
+
+const emit = defineEmits<{
+  (e: 'active-tab-change', tab: PriceSeriesTab): void
+}>()
 
 const auth = useAuth()
 const { t, formatLocaleDate } = useI18n()
@@ -113,16 +119,25 @@ const fetchHistory = async () => {
   try {
     const token = localStorage.getItem('token')
     const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {}
-    const engineReq = fetch(`${API_BASE_URL}/athletes/${props.fisCode}/engine-price-history`, {
-      headers,
-    })
+    const useInitialEngine =
+      props.initialEngineData !== undefined &&
+      props.initialEngineData !== null &&
+      Number(props.initialEngineData.fis_code) === Number(props.fisCode)
+
+    const engineReq = useInitialEngine
+      ? Promise.resolve(null)
+      : fetch(`${API_BASE_URL}/athletes/${props.fisCode}/engine-price-history`, {
+          headers,
+        })
     const esmReq = auth.hasEsm.value
       ? fetch(`${API_BASE_URL}/athletes/${props.fisCode}/price-history`, { headers })
       : Promise.resolve(null)
 
     const [engineRes, esmRes] = await Promise.allSettled([engineReq, esmReq])
 
-    if (engineRes.status === 'fulfilled' && engineRes.value && engineRes.value.ok) {
+    if (useInitialEngine) {
+      engineData.value = props.initialEngineData ?? null
+    } else if (engineRes.status === 'fulfilled' && engineRes.value && engineRes.value.ok) {
       engineData.value = await engineRes.value.json()
     } else {
       engineData.value = null
@@ -152,6 +167,7 @@ const fetchHistory = async () => {
         selectedTab.value = firstAvailable
       }
     }
+    emit('active-tab-change', selectedTab.value)
     selectedSeason.value = ''
   } catch {
     engineData.value = null
@@ -176,6 +192,7 @@ onMounted(() => {
 const selectTab = (tab: PriceSeriesTab) => {
   if (selectedTab.value === tab) return
   selectedTab.value = tab
+  emit('active-tab-change', tab)
   activeIndex.value = null
   const tabSeasons =
     tab === 'ESM'

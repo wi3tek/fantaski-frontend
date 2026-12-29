@@ -646,6 +646,8 @@ const de: Record<I18nKey, string> = {
   'athleteDetail.kpi.avgRankHint': 'Letzte {count} Starts',
   'athleteDetail.kpi.avgDistHint': 'Ø {dist} m',
   'athleteDetail.kpi.priceHint': 'Aktuelle Bewertung',
+  'athleteDetail.kpi.priceHintTier': 'Bewertung · {tier}',
+  'athleteDetail.kpi.priceHintEsm': 'ESM-Bewertung',
   'athleteDetail.formLabel': 'Letzte 5 Starts',
   'athleteDetail.formEmpty': 'Keine aktuellen Starts',
   'athleteDetail.tabs.aria': 'Bereiche des Athletenprofils',

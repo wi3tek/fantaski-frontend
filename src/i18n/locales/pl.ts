@@ -661,6 +661,8 @@ export const pl = {
   'athleteDetail.kpi.avgRankHint': 'Z {count} ost. startów',
   'athleteDetail.kpi.avgDistHint': 'Śr. {dist} m',
   'athleteDetail.kpi.priceHint': 'Bieżąca wycena',
+  'athleteDetail.kpi.priceHintTier': 'Wycena · {tier}',
+  'athleteDetail.kpi.priceHintEsm': 'Wycena ESM',
   'athleteDetail.formLabel': 'Ostatnie 5 startów',
   'athleteDetail.formEmpty': 'Brak ostatnich startów',
   'athleteDetail.tabs.aria': 'Sekcje profilu zawodnika',
