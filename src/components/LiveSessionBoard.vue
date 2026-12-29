@@ -85,6 +85,8 @@ interface LiveAvailableSession {
   session_type?: string | null
   date?: string | null
   time?: string | null
+  trial_date?: string | null
+  trial_time?: string | null
   codex?: string | number | null
   has_results?: boolean
   results_status?: string | null
@@ -117,6 +119,8 @@ interface LiveSessionSummary {
   season?: string | null
   date?: string | null
   time?: string | null
+  trial_date?: string | null
+  trial_time?: string | null
   codex?: string | number | null
   round_code?: string | null
   has_results?: boolean
@@ -871,23 +875,49 @@ const upcomingSessionStartMs = computed<number | null>(() => {
   return parseWarsawDateTimeMs(upcomingSession.value.date, upcomingSession.value.time)
 })
 
-const upcomingCountdownText = computed<string>(() =>
-  formatCountdownRemaining(upcomingSessionStartMs.value, countdownNow.value),
-)
+const upcomingTrialStartMs = computed<number | null>(() => {
+  const trTime = upcomingSession.value?.trial_time
+  if (!trTime) return null
+  return parseWarsawDateTimeMs(upcomingSession.value?.trial_date || upcomingSession.value?.date, trTime)
+})
+
+const upcomingIsCountingToTrial = computed<boolean>(() => {
+  const tMs = upcomingTrialStartMs.value
+  const mainMs = upcomingSessionStartMs.value
+  return Boolean(tMs && tMs > countdownNow.value && (!mainMs || tMs < mainMs))
+})
+
+const upcomingCountdownText = computed<string>(() => {
+  const targetMs = upcomingIsCountingToTrial.value ? upcomingTrialStartMs.value : upcomingSessionStartMs.value
+  return formatCountdownRemaining(targetMs, countdownNow.value)
+})
 
 const activeSessionStartMs = computed<number | null>(() => {
   if (!displayEventDate.value || !displayEventTime.value) return null
   return parseWarsawDateTimeMs(displayEventDate.value, displayEventTime.value)
 })
 
+const activeTrialStartMs = computed<number | null>(() => {
+  const trTime = resolvedLiveSession.value?.trial_time
+  if (!trTime) return null
+  return parseWarsawDateTimeMs(resolvedLiveSession.value?.trial_date || displayEventDate.value, trTime)
+})
+
+const activeIsCountingToTrial = computed<boolean>(() => {
+  const tMs = activeTrialStartMs.value
+  const mainMs = activeSessionStartMs.value
+  return Boolean(tMs && tMs > countdownNow.value && (!mainMs || tMs < mainMs))
+})
+
 const startingSoonCountdownText = computed<string>(() => {
   if (snapshot.value?.state !== 'STARTING_SOON') return ''
-  return formatCountdownRemaining(activeSessionStartMs.value, countdownNow.value)
+  const targetMs = activeIsCountingToTrial.value ? activeTrialStartMs.value : activeSessionStartMs.value
+  return formatCountdownRemaining(targetMs, countdownNow.value)
 })
 
 // Kafelki odliczania w stylu DashboardView (2A)
 const waitingHeroCountdown = computed(() => {
-  const targetMs = activeSessionStartMs.value
+  const targetMs = activeIsCountingToTrial.value ? activeTrialStartMs.value : activeSessionStartMs.value
   if (targetMs == null) return null
   const diffMs = targetMs - countdownNow.value
   if (diffMs <= 0) {
@@ -1407,19 +1437,24 @@ onUnmounted(() => {
           <span v-if="upcomingLocalizedTitle" class="idle-next-title">{{ upcomingLocalizedTitle }}</span>
         </div>
         <div
-          v-if="upcomingSession.date || upcomingSession.time"
+          v-if="upcomingSession.date || upcomingSession.time || upcomingSession.trial_time"
           class="idle-next-meta"
           :class="{ 'is-pair': Boolean(upcomingSession.date && upcomingSession.time) }"
         >
           <span v-if="upcomingSession.date" class="idle-meta-chip tabular-nums">
             📅 {{ formatShortDate(upcomingSession.date) }}
           </span>
+          <span v-if="upcomingSession.trial_time" class="idle-meta-chip is-trial tabular-nums">
+            🎯 {{ t('live.trialTimeChip', { time: upcomingSession.trial_time }) }}
+          </span>
           <span v-if="upcomingSession.time" class="idle-meta-chip tabular-nums">
             🕒 {{ upcomingSession.time }}
           </span>
         </div>
         <div v-if="upcomingCountdownText" class="idle-countdown-box">
-          <span class="idle-countdown-label">{{ t('live.countdownLabel') }}</span>
+          <span class="idle-countdown-label">
+            {{ upcomingIsCountingToTrial ? t('live.countdownToTrial') : t('live.countdownLabel') }}
+          </span>
           <strong class="idle-countdown-value font-mono">{{ upcomingCountdownText }}</strong>
         </div>
       </div>
@@ -1722,7 +1757,7 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div v-if="displayEventDate || displayEventTime" class="lwh-datetime tabular-nums">
+            <div v-if="displayEventDate || displayEventTime || resolvedLiveSession?.trial_time" class="lwh-datetime tabular-nums">
               <AppIcon name="calendar" :size="17" />
               <span v-if="displayEventDate" class="lwh-date-val">
                 {{ formatShortDate(displayEventDate) }}
@@ -1730,12 +1765,17 @@ onUnmounted(() => {
               <span v-if="displayEventTime" class="lwh-time-val">
                 {{ displayEventTime }}
               </span>
+              <span v-if="resolvedLiveSession?.trial_time" class="lwh-trial-chip">
+                {{ t('live.trialTimeChip', { time: resolvedLiveSession.trial_time }) }}
+              </span>
             </div>
           </div>
 
           <div v-if="waitingHeroCountdown" class="lwh-side">
             <div class="lwh-countdown" role="timer" :aria-label="t('dash.countdownLabel')">
-              <span class="lwh-countdown-eyebrow">{{ t('dash.countdownLabel') }}</span>
+              <span class="lwh-countdown-eyebrow">
+                {{ activeIsCountingToTrial ? t('live.countdownToTrial') : t('dash.countdownLabel') }}
+              </span>
               <div v-if="waitingHeroCountdown.isStarting" class="lwh-starting-pill">
                 <AppIcon name="clock" :size="14" />
                 <span>{{ t('live.countdownStarting') }}</span>
@@ -3320,6 +3360,11 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.idle-meta-chip.is-trial {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
 .idle-actions {
   display: flex;
   flex-wrap: wrap;
@@ -3555,6 +3600,16 @@ onUnmounted(() => {
 .lwh-time-val {
   font-size: clamp(1rem, 2vw, 1.2rem);
   font-weight: 600;
+  color: var(--color-cyan);
+}
+
+.lwh-trial-chip {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.38);
   color: var(--color-cyan);
 }
 

@@ -2383,6 +2383,8 @@ const de: Record<I18nKey, string> = {
   'live.statusNext': 'Nächster',
   'live.statusFinished': 'Beendet',
   'live.colJudgeN': 'H{n}',
+  'live.trialTimeChip': 'Probedurchgang: {time}',
+  'live.countdownToTrial': 'Bis Probedurchgang',
   'live.finishSessionBtn': 'Session beenden',
   'live.finishBlockedNoStartlist': 'Ohne Startliste kann eine Session nicht beendet werden.',
   'live.finishBlockedNotStarted': 'Eine Session kann nicht vor Beginn beendet werden.',

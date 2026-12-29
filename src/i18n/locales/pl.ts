@@ -2489,6 +2489,8 @@ export const pl = {
   'live.statusNext': 'Następny',
   'live.statusFinished': 'Ukończony',
   'live.colJudgeN': 'S{n}',
+  'live.trialTimeChip': 'Seria próbna: {time}',
+  'live.countdownToTrial': 'Do serii próbnej',
   'live.finishSessionBtn': 'Zakończ sesję',
   'live.finishBlockedNoStartlist': 'Nie można zakończyć sesji bez listy zawodników.',
   'live.finishBlockedNotStarted': 'Nie można zakończyć sesji przed jej rozpoczęciem.',

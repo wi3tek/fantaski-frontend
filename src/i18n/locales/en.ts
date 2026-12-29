@@ -2404,6 +2404,8 @@ const en: Record<I18nKey, string> = {
   'live.statusNext': 'Next',
   'live.statusFinished': 'Finished',
   'live.colJudgeN': 'J{n}',
+  'live.trialTimeChip': 'Trial round: {time}',
+  'live.countdownToTrial': 'To trial round',
   'live.finishSessionBtn': 'Finish session',
   'live.finishBlockedNoStartlist': 'Cannot finish a session without a startlist.',
   'live.finishBlockedNotStarted': 'Cannot finish a session before it starts.',
