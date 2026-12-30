@@ -20,6 +20,7 @@ interface StandingAthlete {
 // --- Stan Komponentu ---
 const standings = ref<StandingAthlete[]>([])
 const totalEvents = ref(0)
+const scoringMode = ref<'cup_points' | 'total_points'>('cup_points')
 const isLoading = ref(true)
 const searchSearchQuery = ref('') // Filtr tekstowy do szybkiego szukania w tabeli
 
@@ -30,7 +31,16 @@ const selectedCategory = ref('WC')
 const { t, formatCategory, formatStarts } = useI18n()
 const { density, isCompact, setDensity } = useTableDensity()
 
-const CATEGORY_CODES = ['WC', 'COC', 'FC', 'GP', 'OWG', 'WSC', 'SFWC', 'WJC', 'FESA']
+const CATEGORY_CODES = ['WC', 'TCS', 'COC', 'FC', 'GP', 'OWG', 'WSC', 'SFWC', 'WJC', 'FESA']
+
+const isTcsStandings = computed(
+  () => selectedCategory.value === 'TCS' || scoringMode.value === 'total_points',
+)
+
+const formatPointsValue = (val: number) => {
+  const num = Number(val || 0)
+  return isTcsStandings.value ? num.toFixed(1) : String(num)
+}
 
 const categoriesMap = computed<Record<string, string>>(() => {
   const out: Record<string, string> = {}
@@ -61,10 +71,12 @@ const loadStandings = async () => {
     })
     standings.value = data.standings || []
     totalEvents.value = data.total_events || 0
+    scoringMode.value = data.scoring_mode === 'total_points' ? 'total_points' : 'cup_points'
   } catch (e) {
     console.error('Błąd pobierania klasyfikacji:', e)
     standings.value = []
     totalEvents.value = 0
+    scoringMode.value = selectedCategory.value === 'TCS' ? 'total_points' : 'cup_points'
   } finally {
     isLoading.value = false
   }
@@ -161,7 +173,9 @@ onMounted(() => {
                 <th>{{ t('athletes.thFullName') }}</th>
                 <th class="sj-center" style="width: 80px">{{ t('common.country') }}</th>
                 <th class="sj-num" style="width: 86px">{{ t('standings.thStarts') }}</th>
-                <th class="sj-num" style="width: 110px">{{ t('common.points') }}</th>
+                <th class="sj-num" style="width: 118px">
+                  {{ isTcsStandings ? t('standings.thTotalNote') : t('common.points') }}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -190,7 +204,7 @@ onMounted(() => {
                 </td>
                 <td class="sj-num starts-col">{{ athlete.starts }}</td>
                 <td class="sj-num points-col">
-                  <strong>{{ athlete.total_points }}</strong>
+                  <strong>{{ formatPointsValue(athlete.total_points) }}</strong>
                 </td>
               </tr>
             </tbody>
@@ -226,7 +240,7 @@ onMounted(() => {
             </div>
 
             <div class="st-m-points">
-              <strong>{{ athlete.total_points }}</strong>
+              <strong>{{ formatPointsValue(athlete.total_points) }}</strong>
               <small>{{ t('common.pts') }}</small>
             </div>
           </div>

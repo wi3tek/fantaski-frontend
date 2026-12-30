@@ -9,6 +9,7 @@ import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import { useAthletePackages } from '@/composables/useAthletePackages'
 import { useTableDensity } from '@/composables/useTableDensity'
+import SquadComparatorFloating from '@/components/SquadComparatorFloating.vue'
 
 interface WeekendCell {
   session_id: string
@@ -170,6 +171,7 @@ const {
   editingPackageId,
   editingPackageName,
   showPackageDrawer,
+  justSavedPackageId,
   esmStatus,
   esmSquadScope,
   isSyncingEsmInline,
@@ -1005,266 +1007,6 @@ onUnmounted(() => {
         </RouterLink>
       </div>
 
-      <!-- PASEK SKŁADÓW / ESM (REUŻYTY useAthletePackages) -->
-      <div class="pkg-toolbar">
-        <div class="pkg-toolbar-top">
-          <div class="pkg-stats">
-            <span class="pkg-title">⚖️ {{ t('weekend.squadBarTitle') }}</span>
-            <span class="pkg-sel-chip">
-              {{ formatJumpersCount(selectedAthletes.length) }} / 8
-            </span>
-            <span v-if="selectedAthletes.length > 0 && hasCompColumns" class="pkg-sum-chip pts">
-              {{ t('weekend.squadWeekendPts') }}:
-              <strong>{{ currentSelectionPoints.toFixed(1) }}</strong>
-            </span>
-            <span v-if="currentSelectionPrice > 0" class="pkg-sum-chip price">
-              💰 {{ currentSelectionPrice.toFixed(1) }}
-            </span>
-            <span v-if="selectedAthletes.length === 0" class="pkg-hint">
-              {{ t('weekend.squadHint') }}
-            </span>
-          </div>
-
-          <div class="pkg-actions">
-            <button
-              v-if="allComparisonSquads.length > 0 || hasEsmTeams"
-              type="button"
-              class="btn-compare"
-              :class="{ active: showPackageDrawer }"
-              @click="showPackageDrawer = !showPackageDrawer"
-            >
-              {{ t('sessionDetail.compareBtn', { count: allComparisonSquads.length }) }}
-            </button>
-            <button
-              v-if="selectedAthletes.length > 0"
-              type="button"
-              class="btn-ghost-sm"
-              @click="clearSelection"
-            >
-              <AppIcon name="x" :size="13" />
-              <span>{{ t('common.clear') }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div v-if="selectedAthletes.length > 0" class="pkg-selected-row">
-          <span v-for="name in selectedAthletes" :key="name" class="sel-pill">
-            {{ name }}
-            <small v-if="hasCompColumns" class="sel-pill-pts">({{ getAthletePts(name) }})</small>
-            <button
-              type="button"
-              class="sel-pill-x"
-              :title="t('sessionDetail.removeFromSquad')"
-              @click="toggleAthlete(name)"
-            >
-              ×
-            </button>
-          </span>
-
-          <div v-if="auth.isPro.value" class="pkg-save-inline">
-            <template v-if="editingPackageId">
-              <input
-                v-model="editingPackageName"
-                type="text"
-                class="pkg-name-input"
-                :placeholder="t('sessionDetail.squadNamePh')"
-                @keyup.enter="saveEditedPackage"
-                @keyup.escape="cancelEditPackage"
-              />
-              <button type="button" class="btn-save-pkg" @click="saveEditedPackage">
-                {{ t('sessionDetail.saveEditedSquad') }}
-              </button>
-              <button
-                type="button"
-                class="btn-ghost-sm"
-                :title="t('sessionDetail.cancelEditSquad')"
-                @click="cancelEditPackage"
-              >
-                ✕
-              </button>
-            </template>
-            <template v-else>
-              <input
-                v-model="newPackageName"
-                type="text"
-                class="pkg-name-input"
-                :placeholder="t('sessionDetail.squadNamePh')"
-                @keyup.enter="saveCurrentPackage"
-              />
-              <button type="button" class="btn-save-pkg" @click="saveCurrentPackage">
-                {{ t('sessionDetail.saveAsSquad') }}
-              </button>
-            </template>
-          </div>
-        </div>
-
-        <!-- DRAWER PORÓWNANIA SKŁADÓW NA CAŁY WEEKEND -->
-        <div v-if="showPackageDrawer" class="pkg-drawer">
-          <div class="drawer-head">
-            <div>
-              <strong>{{ t('weekend.drawerTitle', { place: summary.place }) }}</strong>
-              <p class="drawer-sub">
-                {{ auth.hasEsm.value ? t('weekend.drawerSub') : t('weekend.drawerSubNoEsm') }}
-              </p>
-            </div>
-            <div class="drawer-controls">
-              <div v-if="hasEsmTeams" class="scope-switch" :title="t('sessionDetail.scopeTitle')">
-                <button
-                  type="button"
-                  :class="{ active: esmSquadScope === 'starters' }"
-                  @click="setEsmSquadScope('starters')"
-                >
-                  {{ t('sessionDetail.starters4') }}
-                </button>
-                <button
-                  type="button"
-                  :class="{ active: esmSquadScope === 'all' }"
-                  @click="setEsmSquadScope('all')"
-                >
-                  {{ t('sessionDetail.all8') }}
-                </button>
-              </div>
-              <button
-                v-if="hasEsmTeams"
-                type="button"
-                class="btn-ghost-sm"
-                :disabled="isSyncingEsmInline"
-                @click="syncEsmInline"
-              >
-                <AppIcon :name="isSyncingEsmInline ? 'clock' : 'refresh'" :size="13" />
-                <span>{{
-                  isSyncingEsmInline ? t('common.refreshing') : t('sessionDetail.refreshEsm')
-                }}</span>
-              </button>
-              <button type="button" class="btn-ghost-sm" @click="showPackageDrawer = false">
-                ✕
-              </button>
-            </div>
-          </div>
-
-          <p v-if="esmActionMessage" class="esm-msg">{{ esmActionMessage }}</p>
-
-          <div v-if="allComparisonSquads.length > 0" class="squads-grid">
-            <div
-              v-for="card in allComparisonSquads"
-              :key="card.id"
-              class="squad-card"
-              :class="{
-                leader:
-                  editingPackageId !== card.id &&
-                  hasCompColumns &&
-                  bestPackagePoints > 0 &&
-                  calcPackagePoints(card.athletes) === bestPackagePoints,
-                editing: editingPackageId === card.id,
-              }"
-            >
-              <div class="sq-top">
-                <template v-if="editingPackageId === card.id">
-                  <input
-                    v-model="editingPackageName"
-                    type="text"
-                    class="sq-edit-input"
-                    :placeholder="t('sessionDetail.squadNamePh')"
-                    @keyup.enter="saveEditedPackage"
-                    @keyup.escape="cancelEditPackage"
-                  />
-                </template>
-                <div v-else class="sq-name-wrap">
-                  <span class="sq-badge">{{ card.badge }}</span>
-                  <strong>{{ card.name }}</strong>
-                </div>
-                <span class="sq-pts">
-                  {{ calcPackagePoints(editingPackageId === card.id ? selectedAthletes : card.athletes).toFixed(1) }}
-                  {{ t('common.pts') }}
-                </span>
-              </div>
-              <div class="sq-meta">
-                <span>
-                  {{ formatJumpersCount((editingPackageId === card.id ? selectedAthletes : card.athletes).length) }}
-                </span>
-                <span v-if="calcPackagePrice(editingPackageId === card.id ? selectedAthletes : card.athletes) > 0">
-                  • 💰 {{ calcPackagePrice(editingPackageId === card.id ? selectedAthletes : card.athletes).toFixed(1) }}
-                </span>
-              </div>
-              <p v-if="editingPackageId === card.id" class="sq-edit-hint">
-                {{ t('sessionDetail.editSquadHint') }}
-              </p>
-              <div class="sq-athletes">
-                <span
-                  v-for="an in (editingPackageId === card.id ? selectedAthletes : card.athletes)"
-                  :key="an"
-                  class="sq-ath-tag"
-                >
-                  {{ an }}
-                  <small v-if="hasCompColumns">({{ getAthletePts(an) }})</small>
-                  <small v-if="getAthletePriceByName(an) != null" class="sq-price">
-                    ${{ Number(getAthletePriceByName(an)).toFixed(1) }}
-                  </small>
-                  <button
-                    v-if="editingPackageId === card.id"
-                    type="button"
-                    class="sq-ath-x"
-                    :title="t('sessionDetail.removeFromSquad')"
-                    @click="toggleAthlete(an)"
-                  >
-                    ×
-                  </button>
-                </span>
-              </div>
-              <div class="sq-actions">
-                <template v-if="editingPackageId === card.id">
-                  <button
-                    type="button"
-                    class="btn-sq-save"
-                    @click="saveEditedPackage"
-                  >
-                    {{ t('sessionDetail.saveEditedSquad') }}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-ghost-sm"
-                    :title="t('sessionDetail.cancelEditSquad')"
-                    @click="cancelEditPackage"
-                  >
-                    ✕
-                  </button>
-                </template>
-                <template v-else>
-                  <button
-                    type="button"
-                    class="btn-sq-apply"
-                    @click="applyPackageToSelection(card.athletes)"
-                  >
-                    {{ t('sessionDetail.showInTable') }}
-                  </button>
-                  <div v-if="card.removable" class="sq-corner-btns">
-                    <button
-                      type="button"
-                      class="btn-sq-edit"
-                      :title="t('sessionDetail.editSquadTitle')"
-                      @click="startEditPackage(card)"
-                    >
-                      ✏️
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-sq-del"
-                      :title="t('sessionDetail.delSquadTitle')"
-                      @click="deletePackage(card.id)"
-                    >
-                      🗑️
-                    </button>
-                  </div>
-                </template>
-              </div>
-            </div>
-          </div>
-          <p v-else class="drawer-empty">
-            {{ auth.hasEsm.value ? t('weekend.noSquadsYet') : t('weekend.noSquadsYetNoEsm') }}
-          </p>
-        </div>
-      </div>
-
       <!-- FILTRY TABELI & SPECJALNE SORTOWANIE -->
       <div class="filters-bar">
         <input
@@ -1682,6 +1424,45 @@ onUnmounted(() => {
           </tbody>
         </table>
       </div>
+
+      <SquadComparatorFloating
+        v-model:open="showPackageDrawer"
+        v-model:new-package-name="newPackageName"
+        v-model:editing-package-name="editingPackageName"
+        :visible="Boolean(summary.athletes.length > 0)"
+        :selected-athletes="selectedAthletes"
+        :editing-package-id="editingPackageId"
+        :just-saved-package-id="justSavedPackageId"
+        :esm-status="esmStatus"
+        :esm-squad-scope="esmSquadScope"
+        :is-syncing-esm-inline="isSyncingEsmInline"
+        :esm-action-message="esmActionMessage"
+        :current-selection-price="currentSelectionPrice"
+        :current-selection-points="currentSelectionPoints"
+        :best-package-points="bestPackagePoints"
+        :has-esm-teams="hasEsmTeams"
+        :all-comparison-squads="allComparisonSquads"
+        :get-athlete-price-by-name="getAthletePriceByName"
+        :calc-package-price="calcPackagePrice"
+        :get-athlete-pts="getAthletePts"
+        :calc-package-points="calcPackagePoints"
+        :score-unit="t('common.pts')"
+        :show-points="hasCompColumns"
+        :format-points="(pts: number) => pts.toFixed(1)"
+        :drawer-title="t('weekend.drawerTitle', { place: summary.place })"
+        :drawer-subtitle="auth.hasEsm.value ? t('weekend.drawerSub') : t('weekend.drawerSubNoEsm')"
+        :empty-squads-text="auth.hasEsm.value ? t('weekend.noSquadsYet') : t('weekend.noSquadsYetNoEsm')"
+        @toggle-athlete="toggleAthlete"
+        @clear-selection="clearSelection"
+        @save-package="saveCurrentPackage"
+        @apply-squad="applyPackageToSelection"
+        @start-edit="startEditPackage"
+        @cancel-edit="cancelEditPackage"
+        @save-edit="saveEditedPackage"
+        @delete-squad="deletePackage"
+        @set-scope="setEsmSquadScope"
+        @sync-esm="syncEsmInline"
+      />
     </template>
 
     <!-- POPOVER / MOBILE BOTTOM-SHEET ZE SZCZEGÓŁAMI SKOKU -->
@@ -1949,7 +1730,7 @@ onUnmounted(() => {
 .weekend-page {
   background: var(--color-surface);
   border-radius: var(--radius-lg);
-  padding: 20px 22px;
+  padding: 20px 22px 76px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
@@ -2060,357 +1841,6 @@ onUnmounted(() => {
   color: var(--color-danger-text);
 }
 
-/* SKŁADY / ESM */
-.pkg-toolbar {
-  background: var(--color-surface-subtle);
-  border: none;
-  border-radius: var(--radius-lg);
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.pkg-toolbar-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.pkg-stats {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.pkg-title {
-  font-weight: 800;
-  color: var(--color-text);
-  font-size: 0.9em;
-}
-.pkg-sel-chip {
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: 0.78em;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-.pkg-sum-chip {
-  font-size: 0.8em;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-weight: 600;
-}
-.pkg-sum-chip.pts {
-  background: var(--color-success-soft);
-  color: var(--color-success-text);
-}
-.pkg-sum-chip.price {
-  background: var(--color-warning-soft);
-  color: var(--color-warning-text);
-}
-.pkg-hint {
-  font-size: 0.8em;
-  color: var(--color-text-muted);
-}
-.pkg-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.btn-compare {
-  background: var(--color-text);
-  color: var(--color-surface);
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 6px 12px;
-  font-size: 0.82em;
-  font-weight: 700;
-  cursor: pointer;
-}
-.btn-compare.active {
-  background: var(--color-primary);
-  color: #ffffff;
-}
-.btn-ghost-sm {
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 5px 10px;
-  font-size: 0.78em;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.btn-ghost-sm:hover:not(:disabled) {
-  background: var(--color-border-subtle);
-  color: var(--color-text);
-}
-.pkg-selected-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.sel-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  border-radius: 999px;
-  padding: 3px 9px;
-  font-size: 0.78em;
-  font-weight: 700;
-}
-.sel-pill-pts {
-  opacity: 0.8;
-}
-.sel-pill-x {
-  background: transparent;
-  border: none;
-  color: inherit;
-  font-weight: 800;
-  cursor: pointer;
-  padding: 0 2px;
-  font-size: 1.05em;
-  line-height: 1;
-}
-.pkg-save-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.pkg-name-input {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text);
-  border-radius: var(--radius-sm);
-  padding: 4px 9px;
-  font-size: 0.8em;
-  width: 170px;
-}
-.btn-save-pkg {
-  background: var(--color-primary);
-  color: #ffffff;
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 5px 10px;
-  font-size: 0.78em;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.pkg-drawer {
-  border-top: 1px solid var(--color-border-subtle);
-  padding-top: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.drawer-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.drawer-head strong {
-  color: var(--color-text);
-}
-.drawer-sub {
-  margin: 2px 0 0;
-  font-size: 0.78em;
-  color: var(--color-text-muted);
-}
-.drawer-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.scope-switch {
-  display: inline-flex;
-  background: var(--color-surface);
-  border-radius: var(--radius-sm);
-  padding: 2px;
-}
-.scope-switch button {
-  border: none;
-  background: transparent;
-  color: var(--color-text-muted);
-  font-size: 0.75em;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.scope-switch button.active {
-  background: var(--color-primary);
-  color: #ffffff;
-}
-.esm-msg {
-  margin: 0;
-  font-size: 0.8em;
-  font-weight: 700;
-  color: var(--color-primary);
-}
-.squads-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
-}
-.squad-card {
-  background: var(--color-surface);
-  border: none;
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  box-shadow: var(--shadow-card);
-}
-.squad-card.leader {
-  background: var(--color-success-soft);
-}
-.sq-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-}
-.sq-name-wrap {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.84em;
-  color: var(--color-text);
-  min-width: 0;
-}
-.sq-badge {
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  font-size: 0.72em;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 4px;
-  white-space: nowrap;
-}
-.sq-pts {
-  font-weight: 800;
-  color: var(--color-primary);
-  font-size: 0.84em;
-  white-space: nowrap;
-}
-.sq-meta {
-  font-size: 0.75em;
-  color: var(--color-text-muted);
-}
-.sq-athletes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.sq-ath-tag {
-  background: var(--color-surface-subtle);
-  border-radius: 4px;
-  padding: 2px 6px;
-  font-size: 0.72em;
-  color: var(--color-text-secondary);
-}
-.sq-price {
-  color: var(--color-warning-text);
-  margin-left: 2px;
-}
-.sq-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  margin-top: 2px;
-}
-.btn-sq-apply {
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  border: none;
-  border-radius: 5px;
-  padding: 4px 8px;
-  font-size: 0.75em;
-  font-weight: 700;
-  cursor: pointer;
-}
-.btn-sq-del {
-  background: transparent;
-  border: 1px solid var(--color-danger-border);
-  color: var(--color-danger-text);
-  border-radius: 5px;
-  padding: 3px 7px;
-  cursor: pointer;
-}
-.sq-corner-btns {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.btn-sq-edit {
-  background: transparent;
-  border: 1px solid var(--color-border-strong);
-  color: var(--color-text-secondary);
-  border-radius: 5px;
-  padding: 3px 7px;
-  cursor: pointer;
-}
-.btn-sq-edit:hover {
-  background: var(--color-surface-subtle);
-}
-.btn-sq-save {
-  background: var(--color-primary);
-  color: #ffffff;
-  border: none;
-  border-radius: 5px;
-  padding: 4px 10px;
-  font-size: 0.75em;
-  font-weight: 700;
-  cursor: pointer;
-}
-.squad-card.editing {
-  outline: 2px solid var(--color-primary);
-}
-.sq-edit-input {
-  flex: 1;
-  min-width: 0;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 0.82em;
-  font-weight: 600;
-}
-.sq-edit-hint {
-  margin: 0;
-  font-size: 0.72em;
-  color: var(--color-primary);
-  line-height: 1.3;
-}
-.sq-ath-x {
-  background: none;
-  border: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  margin-left: 4px;
-  padding: 0 2px;
-  font-weight: 700;
-}
-.sq-ath-x:hover {
-  color: var(--color-danger-text);
-}
 .drawer-empty {
   margin: 0;
   font-size: 0.82em;

@@ -388,10 +388,10 @@ const showQuadrantLabels = computed(() => {
   const topH = sc.y - PAD.top
   const bottomH = H - PAD.bottom - sc.y
   return {
-    tl: leftW >= 125 && topH >= 48,
-    tr: rightW >= 125 && topH >= 48,
-    bl: leftW >= 125 && bottomH >= 48,
-    br: rightW >= 125 && bottomH >= 48,
+    tl: leftW >= 190 && topH >= 48,
+    tr: rightW >= 190 && topH >= 48,
+    bl: leftW >= 190 && bottomH >= 48,
+    br: rightW >= 190 && bottomH >= 48,
   }
 })
 </script>
@@ -500,8 +500,7 @@ const showQuadrantLabels = computed(() => {
             :y="PAD.top"
             :width="Math.max(0, splitCoords.x - PAD.left)"
             :height="Math.max(0, splitCoords.y - PAD.top)"
-            fill="#ecfdf5"
-            opacity="0.65"
+            class="prc-best-quad-bg"
           />
 
           <!-- Plot Border -->
@@ -511,7 +510,7 @@ const showQuadrantLabels = computed(() => {
             :width="PLOT_W"
             :height="PLOT_H"
             fill="none"
-            stroke="#cbd5e1"
+            class="prc-plot-border"
             stroke-width="1"
           />
 
@@ -522,7 +521,7 @@ const showQuadrantLabels = computed(() => {
               :y1="PAD.top"
               :x2="scaleX(xt)"
               :y2="H - PAD.bottom"
-              stroke="#e2e8f0"
+              class="prc-gridline"
               stroke-width="1"
             />
             <text
@@ -542,7 +541,7 @@ const showQuadrantLabels = computed(() => {
               :y1="scaleY(yt)"
               :x2="W - PAD.right"
               :y2="scaleY(yt)"
-              stroke="#e2e8f0"
+              class="prc-gridline"
               stroke-width="1"
             />
             <text
@@ -561,7 +560,7 @@ const showQuadrantLabels = computed(() => {
             :y1="PAD.top"
             :x2="splitCoords.x"
             :y2="H - PAD.bottom"
-            stroke="#94a3b8"
+            class="prc-split-line"
             stroke-width="1.5"
             stroke-dasharray="5 4"
           />
@@ -570,32 +569,32 @@ const showQuadrantLabels = computed(() => {
             :y1="splitCoords.y"
             :x2="W - PAD.right"
             :y2="splitCoords.y"
-            stroke="#94a3b8"
+            class="prc-split-line"
             stroke-width="1.5"
             stroke-dasharray="5 4"
           />
 
           <!-- Quadrant Labels (computed from the exact same splitCoords) -->
           <g v-if="showQuadrantLabels.tl" class="prc-quad-group">
-            <rect :x="PAD.left + 6" :y="PAD.top + 6" width="176" height="20" rx="4" fill="#d1fae5" opacity="0.9" />
+            <rect :x="PAD.left + 6" :y="PAD.top + 6" width="176" height="20" rx="4" class="prc-quad-bg prc-quad-bg-good" />
             <text :x="PAD.left + 12" :y="PAD.top + 19" class="prc-quad-text quad-good">
               {{ t('analytics.quadTopLeft', { price: splitCoords.priceStr, rank: splitCoords.rankStr }) }}
             </text>
           </g>
           <g v-if="showQuadrantLabels.tr" class="prc-quad-group">
-            <rect :x="W - PAD.right - 182" :y="PAD.top + 6" width="176" height="20" rx="4" fill="#f1f5f9" opacity="0.92" />
+            <rect :x="W - PAD.right - 182" :y="PAD.top + 6" width="176" height="20" rx="4" class="prc-quad-bg prc-quad-bg-neutral" />
             <text :x="W - PAD.right - 12" :y="PAD.top + 19" text-anchor="end" class="prc-quad-text">
               {{ t('analytics.quadTopRight', { price: splitCoords.priceStr, rank: splitCoords.rankStr }) }}
             </text>
           </g>
           <g v-if="showQuadrantLabels.bl" class="prc-quad-group">
-            <rect :x="PAD.left + 6" :y="H - PAD.bottom - 26" width="176" height="20" rx="4" fill="#f1f5f9" opacity="0.92" />
+            <rect :x="PAD.left + 6" :y="H - PAD.bottom - 26" width="176" height="20" rx="4" class="prc-quad-bg prc-quad-bg-neutral" />
             <text :x="PAD.left + 12" :y="H - PAD.bottom - 13" class="prc-quad-text">
               {{ t('analytics.quadBottomLeft', { price: splitCoords.priceStr, rank: splitCoords.rankStr }) }}
             </text>
           </g>
           <g v-if="showQuadrantLabels.br" class="prc-quad-group">
-            <rect :x="W - PAD.right - 182" :y="H - PAD.bottom - 26" width="176" height="20" rx="4" fill="#fef2f2" opacity="0.9" />
+            <rect :x="W - PAD.right - 182" :y="H - PAD.bottom - 26" width="176" height="20" rx="4" class="prc-quad-bg prc-quad-bg-warn" />
             <text :x="W - PAD.right - 12" :y="H - PAD.bottom - 13" text-anchor="end" class="prc-quad-text quad-warn">
               {{ t('analytics.quadBottomRight', { price: splitCoords.priceStr, rank: splitCoords.rankStr }) }}
             </text>
@@ -657,7 +656,7 @@ const showQuadrantLabels = computed(() => {
                 :y1="pt.y"
                 :x2="pt.labelBox.x"
                 :y2="pt.labelBox.y"
-                stroke="#cbd5e1"
+                class="prc-label-leader"
                 stroke-width="1"
               />
               <rect
@@ -765,6 +764,13 @@ const showQuadrantLabels = computed(() => {
           <span>{{ activePoint.ath.trendIcon }} {{ activePoint.ath.trendText }}</span>
         </div>
       </div>
+
+      <div class="prc-legend">
+        <span class="prc-legend-item"><i class="prc-legend-dot dot-steal"></i>{{ t('analytics.legendSteal') }}</span>
+        <span class="prc-legend-item"><i class="prc-legend-dot dot-premium"></i>{{ t('analytics.legendPremium') }}</span>
+        <span class="prc-legend-item"><i class="prc-legend-dot dot-budget"></i>{{ t('analytics.legendBudget') }}</span>
+        <span class="prc-legend-item"><i class="prc-legend-dot dot-overpriced"></i>{{ t('analytics.legendOverpriced') }}</span>
+      </div>
     </div>
   </div>
 </template>
@@ -786,8 +792,9 @@ const showQuadrantLabels = computed(() => {
 .prc-meta-hint {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .prc-split-pill {
@@ -798,6 +805,9 @@ const showQuadrantLabels = computed(() => {
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 9999px;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.3;
 }
 
 .prc-tip-text {
@@ -812,6 +822,7 @@ const showQuadrantLabels = computed(() => {
   font-size: 0.76rem;
   font-weight: 700;
   padding: 6px 12px;
+  min-height: 32px;
   border-radius: 8px;
   cursor: pointer;
 }
@@ -822,7 +833,7 @@ const showQuadrantLabels = computed(() => {
   max-width: 880px;
   margin: 0 auto;
   background: var(--color-surface-subtle);
-  border-bottom: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 10px;
   padding: 12px;
 }
@@ -836,6 +847,48 @@ const showQuadrantLabels = computed(() => {
   width: 100%;
   height: auto;
   display: block;
+}
+
+.prc-best-quad-bg {
+  fill: var(--color-success-soft);
+  opacity: 0.45;
+}
+
+:global(:root[data-theme='dark']) .prc-best-quad-bg {
+  opacity: 0.28;
+}
+
+.prc-plot-border {
+  stroke: var(--color-border-strong);
+}
+
+.prc-gridline {
+  stroke: var(--color-border-subtle);
+}
+
+.prc-split-line {
+  stroke: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+.prc-quad-bg {
+  stroke-width: 1;
+  opacity: 0.92;
+}
+
+.prc-quad-bg-good {
+  fill: var(--color-success-soft);
+  stroke: var(--color-success-border);
+}
+
+.prc-quad-bg-neutral {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+}
+
+.prc-quad-bg-warn {
+  fill: var(--color-danger-soft);
+  stroke: var(--color-danger-border);
 }
 
 .prc-axis-tick {
@@ -854,15 +907,15 @@ const showQuadrantLabels = computed(() => {
 .prc-quad-text {
   font-size: 10px;
   font-weight: 700;
-  fill: #475569;
+  fill: var(--color-text-secondary);
 }
 
 .prc-quad-text.quad-good {
-  fill: #065f46;
+  fill: var(--color-success-text);
 }
 
 .prc-quad-text.quad-warn {
-  fill: #991b1b;
+  fill: var(--color-danger-text);
 }
 
 .scatter-dot-group {
@@ -870,7 +923,7 @@ const showQuadrantLabels = computed(() => {
 }
 
 .scatter-dot {
-  stroke: #ffffff;
+  stroke: var(--color-surface);
   stroke-width: 1.8;
   transition: r 0.14s ease, fill 0.14s ease;
 }
@@ -892,35 +945,83 @@ const showQuadrantLabels = computed(() => {
 }
 
 .scatter-dot.is-pinned {
-  stroke: #0f172a;
+  stroke: var(--color-text);
   stroke-width: 2.2;
 }
 
 .scatter-dot.is-active {
-  fill: #0284c7;
-  stroke: #0f172a;
+  fill: var(--color-primary);
+  stroke: var(--color-text);
   stroke-width: 2.4;
 }
 
+.prc-label-leader {
+  stroke: var(--color-border-strong);
+}
+
 .prc-label-bg {
-  fill: rgba(255, 255, 255, 0.92);
-  stroke: #cbd5e1;
+  fill: var(--color-surface);
+  opacity: 0.94;
+  stroke: var(--color-border-strong);
   stroke-width: 1;
 }
 
 .prc-label-bg.is-pinned-bg {
-  fill: #eff6ff;
-  stroke: #3b82f6;
+  fill: var(--color-info-soft);
+  stroke: var(--color-primary);
 }
 
 .prc-label-text {
   font-size: 10.5px;
   font-weight: 700;
-  fill: #1e293b;
+  fill: var(--color-text);
 }
 
 .prc-label-text.is-pinned-txt {
-  fill: #1d4ed8;
+  fill: var(--color-info-text);
+}
+
+.prc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.prc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.prc-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.prc-legend-dot.dot-steal {
+  background: #10b981;
+}
+
+.prc-legend-dot.dot-premium {
+  background: #2563eb;
+}
+
+.prc-legend-dot.dot-budget {
+  background: #64748b;
+}
+
+.prc-legend-dot.dot-overpriced {
+  background: #f59e0b;
 }
 
 /* TOOLTIP */
@@ -929,11 +1030,12 @@ const showQuadrantLabels = computed(() => {
   z-index: 30;
   min-width: 215px;
   max-width: 260px;
-  background: #0f172a;
-  color: #f8fafc;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
   border-radius: 8px;
   padding: 10px 12px;
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+  box-shadow: var(--shadow-elevated);
   pointer-events: none;
   font-size: 0.76rem;
 }
@@ -943,7 +1045,7 @@ const showQuadrantLabels = computed(() => {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid var(--color-border-subtle);
   padding-bottom: 6px;
   margin-bottom: 6px;
   font-size: 0.84rem;
@@ -951,8 +1053,8 @@ const showQuadrantLabels = computed(() => {
 
 .prc-tt-pin-badge {
   font-size: 0.68rem;
-  background: rgba(56, 189, 248, 0.22);
-  color: #7dd3fc;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
   padding: 1px 6px;
   border-radius: 4px;
   white-space: nowrap;
@@ -972,11 +1074,11 @@ const showQuadrantLabels = computed(() => {
 }
 
 .prc-tt-row > span {
-  color: #94a3b8;
+  color: var(--color-text-muted);
 }
 
 .prc-tt-row > strong {
-  color: #ffffff;
+  color: var(--color-text);
   font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
@@ -1005,13 +1107,15 @@ const showQuadrantLabels = computed(() => {
 .scatter-selected-banner {
   margin-top: 10px;
   padding: 10px 12px;
-  background: #0f172a;
-  color: #ffffff;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
   border-radius: 8px;
   font-size: 0.8rem;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  box-shadow: var(--shadow-sm);
 }
 
 .ssb-top {
@@ -1021,9 +1125,9 @@ const showQuadrantLabels = computed(() => {
 }
 
 .ssb-close-btn {
-  background: rgba(255, 255, 255, 0.15);
-  border: none;
-  color: #ffffff;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   border-radius: 4px;
   width: 24px;
   height: 24px;
@@ -1035,11 +1139,11 @@ const showQuadrantLabels = computed(() => {
   flex-wrap: wrap;
   gap: 6px 12px;
   font-size: 0.76rem;
-  color: #cbd5e1;
+  color: var(--color-text-muted);
 }
 
 .ssb-metrics strong {
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 /* MOBILE TOP VALUE LIST */
@@ -1100,7 +1204,7 @@ const showQuadrantLabels = computed(() => {
 .prc-vr-idx {
   font-size: 0.74rem;
   font-weight: 800;
-  color: #0284c7;
+  color: var(--color-info-text);
   background: var(--color-info-soft);
   padding: 1px 6px;
   border-radius: 4px;

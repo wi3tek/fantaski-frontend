@@ -90,6 +90,7 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
   const editingPackageName = ref('')
   const savedPackages = ref<AthletePackage[]>([])
   const showPackageDrawer = ref(false)
+  const justSavedPackageId = ref<string | null>(null)
   const pricesMap = ref<Record<string, number>>({})
 
   const savedScope =
@@ -99,12 +100,29 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
   const isSyncingEsmInline = ref(false)
   const esmActionMessage = ref('')
   let esmMessageTimer: ReturnType<typeof setTimeout> | null = null
+  let justSavedTimer: ReturnType<typeof setTimeout> | null = null
 
   const clearEsmMessageTimer = () => {
     if (esmMessageTimer) {
       clearTimeout(esmMessageTimer)
       esmMessageTimer = null
     }
+  }
+
+  const clearJustSavedTimer = () => {
+    if (justSavedTimer) {
+      clearTimeout(justSavedTimer)
+      justSavedTimer = null
+    }
+  }
+
+  const markJustSaved = (id: string) => {
+    clearJustSavedTimer()
+    justSavedPackageId.value = id
+    justSavedTimer = setTimeout(() => {
+      justSavedPackageId.value = null
+      justSavedTimer = null
+    }, 4500)
   }
 
   const fetchPrices = async () => {
@@ -259,6 +277,8 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     savePackagesToStorage()
     newPackageName.value = ''
     showPackageDrawer.value = true
+    markJustSaved(newPkg.id)
+    showToast(t('sessionDetail.pkgSavedToast', { name }), 'success')
   }
 
   const applyPackageToSelection = (athletes: string[]) => {
@@ -293,6 +313,7 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
         athletes: [...selectedAthletes.value],
       }
       savePackagesToStorage()
+      markJustSaved(current.id)
       showToast(t('sessionDetail.pkgUpdatedToast'), 'success')
     }
     editingPackageId.value = null
@@ -302,12 +323,19 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
 
   const deletePackage = (id: string) => {
     if (!auth.isPro.value) return
+    const target = savedPackages.value.find((p) => p.id === id)
+    if (!target) return
     savedPackages.value = savedPackages.value.filter((p) => p.id !== id)
     if (editingPackageId.value === id) {
       editingPackageId.value = null
       editingPackageName.value = ''
     }
+    if (justSavedPackageId.value === id) {
+      justSavedPackageId.value = null
+      clearJustSavedTimer()
+    }
     savePackagesToStorage()
+    showToast(t('sessionDetail.pkgDeletedToast', { name: target.name }), 'info')
   }
 
   // --- Integracja z esmManager ---
@@ -497,6 +525,7 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
 
   const cleanupPackages = () => {
     clearEsmMessageTimer()
+    clearJustSavedTimer()
   }
 
   return {
@@ -510,6 +539,7 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     editingPackageName,
     savedPackages,
     showPackageDrawer,
+    justSavedPackageId,
     pricesMap,
     esmStatus,
     esmSquadScope,

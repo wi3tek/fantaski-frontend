@@ -5,6 +5,7 @@ import SkiLoader from '@/components/SkiLoader.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
 import MediaStatsModal from '@/components/MediaStatsModal.vue'
+import SquadComparatorFloating from '@/components/SquadComparatorFloating.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
@@ -202,7 +203,6 @@ const codexInput = ref('')
 const activeCodexOverride = ref<string | null>(null)
 const optionsOpen = ref(false)
 const menuTab = ref<'tools' | 'info' | 'judges'>('tools')
-const showSquadTools = ref(false)
 
 const openHamburgerTab = (tab: 'tools' | 'info' | 'judges') => {
   menuTab.value = tab
@@ -271,6 +271,7 @@ const {
   editingPackageId,
   editingPackageName,
   showPackageDrawer,
+  justSavedPackageId,
   esmStatus,
   esmSquadScope,
   isSyncingEsmInline,
@@ -1349,14 +1350,9 @@ const displayedEntries = computed<LiveEntry[]>(() => {
   return list
 })
 
-const openComparisonDrawer = async () => {
-  showSquadTools.value = true
+const openComparatorFromMenu = () => {
   showPackageDrawer.value = true
-  await nextTick()
-  const drawerEl = document.getElementById('live-squad-drawer')
-  if (drawerEl) {
-    drawerEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
+  optionsOpen.value = false
 }
 
 watch(
@@ -1393,7 +1389,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="live-page" :class="{ 'has-floating-bar': selectedAthletes.length > 0 }">
+  <div class="live-page" :class="{ 'has-floating-bar': !isIdleView && liveEntries.length > 0 }">
     <div v-if="fetchError" class="live-error-banner">
       <span>⚠️ {{ fetchError }}</span>
       <button type="button" class="btn-retry-inline" @click="handleManualRefresh">
@@ -1413,26 +1409,6 @@ onUnmounted(() => {
         <div class="live-topbar-controls">
           <button
             type="button"
-            class="btn-live-icon"
-            :disabled="isRefreshing"
-            :title="t('live.refreshNow')"
-            :aria-label="t('live.refreshNow')"
-            @click="handleManualRefresh"
-          >
-            <span :class="{ spin: isRefreshing }" aria-hidden="true">↻</span>
-          </button>
-          <button
-            type="button"
-            class="btn-live-icon"
-            :class="{ active: !autoRefresh }"
-            :title="autoRefresh ? t('live.pauseAutoRefresh') : t('live.resumeAutoRefresh')"
-            :aria-label="autoRefresh ? t('live.pauseAutoRefresh') : t('live.resumeAutoRefresh')"
-            @click="autoRefresh = !autoRefresh"
-          >
-            <span aria-hidden="true">{{ autoRefresh ? '⏸' : '▶' }}</span>
-          </button>
-          <button
-            type="button"
             class="btn-live-burger"
             :class="{ open: optionsOpen }"
             :aria-expanded="optionsOpen"
@@ -1447,6 +1423,26 @@ onUnmounted(() => {
 
       <!-- ZWINIĘTY PANEL MENU HAMBURGER (IDLE) -->
       <div v-if="optionsOpen" class="live-options-drawer in-panel">
+        <div class="lo-row lo-idle-actions">
+          <button
+            type="button"
+            class="lo-chip-btn"
+            :disabled="isRefreshing"
+            @click="handleManualRefresh"
+          >
+            <span :class="{ spin: isRefreshing }" aria-hidden="true">↻</span>
+            <span>{{ t('live.refreshNow') }}</span>
+          </button>
+          <button
+            type="button"
+            class="lo-chip-btn"
+            :class="{ active: !autoRefresh }"
+            @click="autoRefresh = !autoRefresh"
+          >
+            <span aria-hidden="true">{{ autoRefresh ? '⏸' : '▶' }}</span>
+            <span>{{ autoRefresh ? t('live.pauseAutoRefresh') : t('live.resumeAutoRefresh') }}</span>
+          </button>
+        </div>
         <div class="lo-row">
           <label class="auto-refresh-toggle">
             <input type="checkbox" v-model="autoRefresh" />
@@ -1492,11 +1488,7 @@ onUnmounted(() => {
         </details>
       </div>
 
-      <div class="idle-icon" aria-hidden="true">📡</div>
-      <h2>{{ snapshot && !snapshot.enabled ? t('live.disabledTitle') : t('live.idleTitle') }}</h2>
-      <p class="idle-sub">
-        {{ snapshot && !snapshot.enabled ? t('live.disabledSub') : t('live.idleSub') }}
-      </p>
+      <h2 class="idle-title">{{ snapshot && !snapshot.enabled ? t('live.disabledTitle') : t('live.idleTitle') }}</h2>
 
       <div v-if="upcomingSession" class="idle-next-event">
         <span class="idle-next-eyebrow">{{ t('live.nextEventLabel') }}</span>
@@ -1520,10 +1512,12 @@ onUnmounted(() => {
         <div
           v-if="upcomingSession.date || upcomingSession.time || upcomingPrelimInfo || upcomingPrelimHintLabel"
           class="idle-next-meta"
-          :class="{ 'is-pair': Boolean(upcomingSession.date && upcomingSession.time) }"
         >
           <span v-if="upcomingSession.date" class="idle-meta-chip tabular-nums">
             📅 {{ formatShortDate(upcomingSession.date) }}
+          </span>
+          <span v-if="upcomingSession.time" class="idle-meta-chip tabular-nums">
+            🕒 {{ upcomingSession.time }}
           </span>
           <span v-if="upcomingPrelimInfo" class="idle-meta-chip is-trial tabular-nums">
             🎯
@@ -1535,9 +1529,6 @@ onUnmounted(() => {
           </span>
           <span v-else-if="upcomingPrelimHintLabel" class="idle-meta-chip is-prelim-note">
             ℹ️ {{ upcomingPrelimHintLabel }}
-          </span>
-          <span v-if="upcomingSession.time" class="idle-meta-chip tabular-nums">
-            🕒 {{ upcomingSession.time }}
           </span>
         </div>
         <div v-if="upcomingCountdownText" class="idle-countdown-box">
@@ -1552,15 +1543,6 @@ onUnmounted(() => {
           </span>
           <strong class="idle-countdown-value font-mono">{{ upcomingCountdownText }}</strong>
         </div>
-      </div>
-
-      <div class="idle-actions">
-        <RouterLink to="/sessions" class="btn-idle-primary">
-          {{ t('live.goToSessions') }}
-        </RouterLink>
-        <button type="button" class="btn-idle-secondary" @click="handleManualRefresh">
-          {{ t('live.refreshNow') }}
-        </button>
       </div>
     </section>
 
@@ -1688,10 +1670,11 @@ onUnmounted(() => {
             </label>
 
             <button
+              v-if="liveEntries.length > 0"
               type="button"
               class="lo-chip-btn"
-              :class="{ active: showSquadTools }"
-              @click="showSquadTools = !showSquadTools"
+              :class="{ active: showPackageDrawer }"
+              @click="openComparatorFromMenu"
             >
               {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
             </button>
@@ -2023,10 +2006,11 @@ onUnmounted(() => {
             </label>
 
             <button
+              v-if="liveEntries.length > 0"
               type="button"
               class="lo-chip-btn"
-              :class="{ active: showSquadTools }"
-              @click="showSquadTools = !showSquadTools"
+              :class="{ active: showPackageDrawer }"
+              @click="openComparatorFromMenu"
             >
               {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
             </button>
@@ -2293,310 +2277,6 @@ onUnmounted(() => {
 
       <!-- KOMUNIKATY JURY PRZENIESIONE DO MENU ☰ (aby nie obciążać widoku głównego) -->
 
-      <!-- WSPÓŁDZIELONA PORÓWNYWARKA SKŁADÓW — domyślnie ukryta, otwierana z menu ☰ lub paska „Porównaj” -->
-      <section v-if="showSquadTools" id="live-squad-drawer" class="smart-package-hub">
-        <div class="hub-main-bar">
-          <div class="hub-left">
-            <div class="hub-title">
-              <span>🎿</span>
-              <strong>{{ t('sessionDetail.squadCompTitle') }}</strong>
-            </div>
-            <div
-              class="selection-pill"
-              :class="{ active: selectedAthletes.length > 0, full: selectedAthletes.length >= 8 }"
-            >
-              <span class="dots-meter">
-                <span
-                  v-for="i in 8"
-                  :key="i"
-                  class="dot"
-                  :class="{ filled: i <= selectedAthletes.length }"
-                ></span>
-              </span>
-              <span class="count-text">{{ selectedAthletes.length }}/8</span>
-            </div>
-          </div>
-
-          <div class="hub-center">
-            <div v-if="selectedAthletes.length > 0" class="active-score">
-              <span class="score-caption">{{ activeScoreUnit }}:</span>
-              <span class="score-val">+{{ formatPtsValue(currentSelectionPoints) }}</span>
-              <span v-if="currentSelectionPrice > 0" class="score-price">
-                ({{ t('common.cost') }}: {{ currentSelectionPrice.toFixed(1) }})
-              </span>
-            </div>
-            <span v-else class="hub-hint">
-              {{ t('sessionDetail.hintPick') }}
-            </span>
-          </div>
-
-          <div class="hub-right">
-            <button
-              v-if="allComparisonSquads.length > 0"
-              type="button"
-              class="btn-toggle-drawer"
-              :class="{ open: showPackageDrawer }"
-              @click="showPackageDrawer = !showPackageDrawer"
-            >
-              {{ t('sessionDetail.compareBtn', { count: allComparisonSquads.length }) }}
-              <span class="arrow-icon">{{ showPackageDrawer ? '▴' : '▾' }}</span>
-            </button>
-            <RouterLink
-              v-else-if="auth.hasEsm.value && !esmStatus?.connected"
-              to="/profile"
-              class="btn-esm-connect-link"
-            >
-              {{ t('sessionDetail.esmInProfile') }}
-            </RouterLink>
-            <button
-              v-if="selectedAthletes.length > 0"
-              type="button"
-              class="btn-clear-micro"
-              @click="clearSelection"
-            >
-              ✕ {{ t('common.clear') }}
-            </button>
-          </div>
-        </div>
-
-        <div v-if="selectedAthletes.length > 0" class="selection-detail-strip">
-          <div class="selected-chips-scroll">
-            <span v-for="athName in selectedAthletes" :key="athName" class="athlete-micro-chip">
-              <span class="chip-name">{{ athName }}</span>
-              <span v-if="getAthletePriceByName(athName) != null" class="chip-price">
-                {{ getAthletePriceByName(athName)!.toFixed(1) }}
-              </span>
-              <strong class="chip-pts">+{{ formatPtsValue(getAthletePts(athName)) }}</strong>
-              <button
-                type="button"
-                class="chip-x"
-                :title="t('sessionDetail.removeFromSquad')"
-                @click="toggleAthlete(athName)"
-              >
-                ✕
-              </button>
-            </span>
-          </div>
-
-          <div v-if="auth.isPro.value" class="quick-save-form">
-            <template v-if="editingPackageId">
-              <input
-                v-model="editingPackageName"
-                type="text"
-                :placeholder="t('sessionDetail.squadNamePh')"
-                class="save-input-compact"
-                @keyup.enter="saveEditedPackage"
-                @keyup.escape="cancelEditPackage"
-              />
-              <button type="button" class="btn-save-compact" @click="saveEditedPackage">
-                {{ t('sessionDetail.saveEditedSquad') }}
-              </button>
-              <button
-                type="button"
-                class="btn-clear-micro"
-                :title="t('sessionDetail.cancelEditSquad')"
-                @click="cancelEditPackage"
-              >
-                ✕
-              </button>
-            </template>
-            <template v-else>
-              <input
-                v-model="newPackageName"
-                type="text"
-                :placeholder="t('sessionDetail.squadNamePh')"
-                class="save-input-compact"
-                @keyup.enter="saveCurrentPackage"
-              />
-              <button type="button" class="btn-save-compact" @click="saveCurrentPackage">
-                {{ t('sessionDetail.saveAsSquad') }}
-              </button>
-            </template>
-          </div>
-        </div>
-
-        <div v-if="showPackageDrawer && allComparisonSquads.length > 0" class="drawer-content">
-          <div class="drawer-header drawer-header-flex">
-            <div>
-              <span class="drawer-title">
-                {{ t('live.drawerTitle', { place: displayEventPlace || '' }) }}
-              </span>
-              <small class="drawer-subtitle">
-                {{ auth.hasEsm.value ? t('live.drawerSub') : t('live.drawerSubNoEsm') }}
-              </small>
-            </div>
-            <div v-if="hasEsmTeams" class="drawer-esm-controls">
-              <div class="esm-scope-switch" :title="t('sessionDetail.scopeTitle')">
-                <button
-                  type="button"
-                  class="scope-btn"
-                  :class="{ active: esmSquadScope === 'starters' }"
-                  @click="setEsmSquadScope('starters')"
-                >
-                  {{ t('sessionDetail.starters4') }}
-                </button>
-                <button
-                  type="button"
-                  class="scope-btn"
-                  :class="{ active: esmSquadScope === 'all' }"
-                  @click="setEsmSquadScope('all')"
-                >
-                  {{ t('sessionDetail.all8') }}
-                </button>
-              </div>
-              <button
-                type="button"
-                class="btn-esm-action"
-                :disabled="isSyncingEsmInline"
-                @click="syncEsmInline"
-              >
-                {{ isSyncingEsmInline ? `⏳ ${t('common.refreshing')}` : t('sessionDetail.refreshEsm') }}
-              </button>
-            </div>
-          </div>
-
-          <p v-if="esmActionMessage" class="esm-action-msg">{{ esmActionMessage }}</p>
-
-          <div class="packages-compact-grid">
-            <div
-              v-for="sq in allComparisonSquads"
-              :key="sq.id"
-              class="pkg-compact-card"
-              :class="{
-                'is-leader': calcPackagePoints(sq.athletes) === bestPackagePoints && bestPackagePoints > 0,
-                'is-editing': editingPackageId === sq.id,
-              }"
-            >
-              <div class="card-top">
-                <template v-if="editingPackageId === sq.id">
-                  <input
-                    v-model="editingPackageName"
-                    type="text"
-                    class="pkg-edit-input"
-                    :placeholder="t('sessionDetail.squadNamePh')"
-                    @keyup.enter="saveEditedPackage"
-                    @keyup.escape="cancelEditPackage"
-                  />
-                  <div class="card-corner-actions">
-                    <button
-                      type="button"
-                      class="btn-apply-micro btn-save-edit-micro"
-                      :title="t('sessionDetail.saveEditedSquad')"
-                      @click="saveEditedPackage"
-                    >
-                      💾
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-delete-micro"
-                      :title="t('sessionDetail.cancelEditSquad')"
-                      @click="cancelEditPackage"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </template>
-                <template v-else>
-                  <div class="title-with-actions">
-                    <span class="squad-origin-tag">{{ sq.badge }}</span>
-                    <strong class="pkg-label">{{ sq.name }}</strong>
-                  </div>
-                  <div class="card-corner-actions">
-                    <button
-                      type="button"
-                      class="btn-apply-micro"
-                      @click="applyPackageToSelection(sq.athletes)"
-                    >
-                      {{ t('sessionDetail.showInTable') }}
-                    </button>
-                    <button
-                      v-if="sq.removable"
-                      type="button"
-                      class="btn-edit-micro"
-                      :title="t('sessionDetail.editSquadTitle')"
-                      @click="startEditPackage(sq)"
-                    >
-                      ✏️
-                    </button>
-                    <button
-                      v-if="sq.removable"
-                      type="button"
-                      class="btn-delete-micro"
-                      :title="t('sessionDetail.delSquadTitle')"
-                      @click="deletePackage(sq.id)"
-                    >
-                      🗑️
-                    </button>
-                  </div>
-                </template>
-              </div>
-
-              <div class="card-score-row">
-                <div class="score-cluster">
-                  <span class="pts-big">
-                    +{{ formatPtsValue(calcPackagePoints(editingPackageId === sq.id ? selectedAthletes : sq.athletes)) }}
-                  </span>
-                  <span class="pts-unit">{{ activeScoreUnit }}</span>
-                </div>
-                <div class="score-meta">
-                  <span
-                    v-if="editingPackageId !== sq.id && calcPackagePoints(sq.athletes) === bestPackagePoints && bestPackagePoints > 0"
-                    class="leader-badge"
-                  >
-                    {{ t('sessionDetail.leader') }}
-                  </span>
-                  <span
-                    v-else-if="editingPackageId !== sq.id && bestPackagePoints > calcPackagePoints(sq.athletes)"
-                    class="delta-badge"
-                  >
-                    {{ formatPtsValue(calcPackagePoints(sq.athletes) - bestPackagePoints) }} {{ t('common.pts') }}
-                  </span>
-                  <span class="count-tag">
-                    {{ formatJumpersCount((editingPackageId === sq.id ? selectedAthletes : sq.athletes).length) }}
-                  </span>
-                  <span
-                    v-if="calcPackagePrice(editingPackageId === sq.id ? selectedAthletes : sq.athletes) > 0"
-                    class="price-tag"
-                  >
-                    {{ t('common.cost') }}:
-                    {{ calcPackagePrice(editingPackageId === sq.id ? selectedAthletes : sq.athletes).toFixed(1) }}
-                  </span>
-                </div>
-              </div>
-
-              <p v-if="editingPackageId === sq.id" class="pkg-edit-hint">
-                {{ t('sessionDetail.editSquadHint') }}
-              </p>
-
-              <div class="compact-athletes-list">
-                <div
-                  v-for="ath in (editingPackageId === sq.id ? selectedAthletes : sq.athletes)"
-                  :key="ath"
-                  class="ath-pill"
-                >
-                  <span class="ath-pill-name" :title="ath">{{ ath }}</span>
-                  <span v-if="getAthletePriceByName(ath) != null" class="ath-pill-price">
-                    {{ getAthletePriceByName(ath)!.toFixed(1) }}
-                  </span>
-                  <span class="ath-pill-pts" :class="{ zero: getAthletePts(ath) === 0 }">
-                    +{{ formatPtsValue(getAthletePts(ath)) }}
-                  </span>
-                  <button
-                    v-if="editingPackageId === sq.id"
-                    type="button"
-                    class="ath-pill-remove"
-                    :title="t('sessionDetail.removeFromSquad')"
-                    @click="toggleAthlete(ath)"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <!-- LEKKA TABELA WYNIKÓW LIVE (desktop: pełne kolumny, mobile 360px: ultra-czysta 5-kolumnowa lista) -->
       <section class="live-results-card lite">
         <div class="at-tabs-row">
@@ -2689,6 +2369,7 @@ onUnmounted(() => {
               <span v-else-if="isEntryNext(athlete)" class="live-state-pill is-next compact">{{ t('live.statusNext') }}</span>
               <span v-if="athlete.eliminated" class="elim-badge">{{ t('live.eliminatedR1Tag') }}</span>
               <span v-if="isEsmStarter(athlete)" class="esm-dot-mini" :title="t('sessionDetail.esmStarterTitle')">★</span>
+              <span v-if="isAthleteSelected(athlete.name)" class="amt-selected-mark" aria-hidden="true">✓</span>
             </span>
             <span class="amt-nsa">
               <CountryFlag v-if="athlete.country" :code="athlete.country" size="xs" />
@@ -2727,12 +2408,12 @@ onUnmounted(() => {
           <table class="results-table fis-table sj-table">
             <thead>
             <tr>
-              <th v-if="showSquadTools" class="th-pkg" :title="t('sessionDetail.thPkgTitle')">📦</th>
+              <th class="th-pkg" :title="t('sessionDetail.thPkgTitle')">📦</th>
               <th class="th-rank sj-rank">{{ fisTab === 'startlist' ? t('live.thStartOrder') : t('sessionDetail.thRank') }}</th>
               <th class="th-bib sj-num">{{ t('sessionDetail.thBib') }}</th>
               <th class="th-name">{{ t('sessionDetail.thName') }}</th>
               <th class="th-country sj-center">{{ t('common.country') }}</th>
-              <th v-if="showSquadTools" class="th-price sj-num">{{ t('common.price') }}</th>
+              <th v-if="auth.hasEsm.value" class="th-price sj-num">{{ t('common.price') }}</th>
               <th v-if="fisTab === 'ranking' || fisTab === 'speed'" class="th-num">{{ t('live.speed') }}</th>
               <th v-if="fisTab === 'ranking' || fisTab === 'distance'" class="th-num">{{ t('live.wind') }}</th>
               <th v-if="fisTab === 'ranking'" class="th-num">{{ t('live.gate') }}</th>
@@ -2756,7 +2437,7 @@ onUnmounted(() => {
               >
                 {{ t('live.colRankChange') }}
               </th>
-              <th v-if="hasCompetitionPoints && showSquadTools" class="th-points sj-num">{{ t('sessionDetail.thWcPts') }}</th>
+              <th v-if="hasCompetitionPoints" class="th-points sj-num">{{ t('sessionDetail.thWcPts') }}</th>
             </tr>
             </thead>
             <tbody>
@@ -2776,7 +2457,7 @@ onUnmounted(() => {
                 }"
               @click="toggleAthlete(athlete.name)"
             >
-              <td v-if="showSquadTools" class="td-pkg" @click.stop>
+              <td class="td-pkg" @click.stop>
                 <input
                   type="checkbox"
                   :checked="isAthleteSelected(athlete.name)"
@@ -2855,7 +2536,7 @@ onUnmounted(() => {
                 <CountryFlag v-if="athlete.country" :code="athlete.country" size="sm" />
                 <span v-else class="dim-dash">-</span>
               </td>
-              <td v-if="showSquadTools" class="td-price sj-num">
+              <td v-if="auth.hasEsm.value" class="td-price sj-num">
                   <span v-if="getAthletePrice(athlete) != null" class="price-clean">
                     {{ getAthletePrice(athlete)!.toFixed(1) }}
                   </span>
@@ -2943,7 +2624,7 @@ onUnmounted(() => {
                 </span>
                 <span v-else class="dim-dash">-</span>
               </td>
-              <td v-if="hasCompetitionPoints && showSquadTools" class="td-points font-mono">
+              <td v-if="hasCompetitionPoints" class="td-points font-mono">
                   <span
                     class="comp-pts-chip"
                     :class="{ active: (athlete.competition_points || 0) > 0 }"
@@ -2958,29 +2639,43 @@ onUnmounted(() => {
       </section>
     </template>
 
-    <!-- PŁYWAJĄCY PASEK SUMY PKT / CENY -->
-    <div v-if="selectedAthletes.length > 0 && !isIdleView" class="floating-squad-bar" role="region" :aria-label="t('sessionDetail.squadCompTitle')">
-      <div class="fsb-stats">
-        <span class="fsb-count">{{ selectedAthletes.length }}/8</span>
-        <span class="fsb-pts">+{{ formatPtsValue(currentSelectionPoints) }} {{ activeScoreUnit }}</span>
-        <span v-if="currentSelectionPrice > 0" class="fsb-price">
-          {{ t('common.cost') }}: {{ currentSelectionPrice.toFixed(1) }}
-        </span>
-      </div>
-      <div class="fsb-actions">
-        <button
-          v-if="allComparisonSquads.length > 0"
-          type="button"
-          class="fsb-btn primary"
-          @click="openComparisonDrawer"
-        >
-          {{ t('live.floatingCompare') }}
-        </button>
-        <button type="button" class="fsb-btn ghost" @click="clearSelection">
-          {{ t('common.clear') }}
-        </button>
-      </div>
-    </div>
+    <!-- PŁYWAJĄCY WIDGET PORÓWNYWARKI SKŁADÓW -->
+    <SquadComparatorFloating
+      v-model:open="showPackageDrawer"
+      v-model:new-package-name="newPackageName"
+      v-model:editing-package-name="editingPackageName"
+      :visible="!isIdleView && liveEntries.length > 0"
+      :selected-athletes="selectedAthletes"
+      :editing-package-id="editingPackageId"
+      :just-saved-package-id="justSavedPackageId"
+      :esm-status="esmStatus"
+      :esm-squad-scope="esmSquadScope"
+      :is-syncing-esm-inline="isSyncingEsmInline"
+      :esm-action-message="esmActionMessage"
+      :current-selection-price="currentSelectionPrice"
+      :current-selection-points="currentSelectionPoints"
+      :best-package-points="bestPackagePoints"
+      :has-esm-teams="hasEsmTeams"
+      :all-comparison-squads="allComparisonSquads"
+      :get-athlete-price-by-name="getAthletePriceByName"
+      :calc-package-price="calcPackagePrice"
+      :get-athlete-pts="getAthletePts"
+      :calc-package-points="calcPackagePoints"
+      :score-unit="activeScoreUnit"
+      :format-points="formatPtsValue"
+      :drawer-title="t('live.drawerTitle', { place: displayEventPlace || '' })"
+      :drawer-subtitle="auth.hasEsm.value ? t('live.drawerSub') : t('live.drawerSubNoEsm')"
+      @toggle-athlete="toggleAthlete"
+      @clear-selection="clearSelection"
+      @save-package="saveCurrentPackage"
+      @apply-squad="applyPackageToSelection"
+      @start-edit="startEditPackage"
+      @cancel-edit="cancelEditPackage"
+      @save-edit="saveEditedPackage"
+      @delete-squad="deletePackage"
+      @set-scope="setEsmSquadScope"
+      @sync-esm="syncEsmInline"
+    />
 
     <TcsKoModal
       :open="Boolean(koModalTarget)"
@@ -3341,33 +3036,28 @@ onUnmounted(() => {
 /* IDLE CARD */
 .live-idle-card {
   background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-border);
   border-radius: 12px;
-  padding: 36px 24px;
+  padding: 16px 16px 20px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 12px;
   box-shadow: var(--shadow-card);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
 }
 
-.idle-icon {
-  font-size: 2.6rem;
-}
-
-.live-idle-card h2 {
-  margin: 0;
-  font-size: 1.35rem;
+.live-idle-card h2,
+.idle-title {
+  margin: 4px 0 0;
+  font-size: clamp(1.1rem, 2.8vw, 1.3rem);
   color: var(--color-text);
-}
-
-.idle-sub {
-  margin: 0;
-  color: var(--color-text-muted);
-  max-width: 540px;
-  font-size: 0.92rem;
-  line-height: 1.5;
+  line-height: 1.25;
 }
 
 .idle-next-event {
@@ -3435,18 +3125,10 @@ onUnmounted(() => {
   display: flex;
   justify-content: center;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-top: 6px;
-}
-
-.idle-next-meta.is-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 100%;
-  max-width: 280px;
-  margin-left: auto;
-  margin-right: auto;
 }
 
 .idle-countdown-box {
@@ -3499,11 +3181,15 @@ onUnmounted(() => {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   color: var(--color-text);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   padding: 5px 10px;
   border-radius: 999px;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  overflow-wrap: break-word;
 }
 
 .idle-meta-chip.is-trial {
@@ -4154,545 +3840,6 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-/* PORÓWNYWARKA SKŁADÓW */
-.smart-package-hub {
-  background: #0f172a;
-  border: 1px solid #334155;
-  border-radius: 10px;
-  color: #ffffff;
-  overflow: hidden;
-  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.2);
-}
-
-.hub-main-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 16px;
-  background: #1e293b;
-  border-bottom: 1px solid #334155;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.hub-left,
-.hub-center,
-.hub-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.hub-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.94rem;
-  color: #38bdf8;
-}
-
-.selection-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: #0f172a;
-  padding: 3px 8px;
-  border-radius: 12px;
-  border: 1px solid #334155;
-}
-
-.selection-pill.active {
-  border-color: #38bdf8;
-}
-
-.selection-pill.full {
-  border-color: #f59e0b;
-}
-
-.dots-meter {
-  display: flex;
-  gap: 3px;
-}
-
-.dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #475569;
-}
-
-.dot.filled {
-  background: #38bdf8;
-}
-
-.selection-pill.full .dot.filled {
-  background: #f59e0b;
-}
-
-.count-text {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #cbd5e1;
-}
-
-.active-score {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  background: #0f172a;
-  padding: 4px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(56, 189, 248, 0.3);
-}
-
-.score-caption {
-  font-size: 0.72rem;
-  color: #94a3b8;
-  text-transform: uppercase;
-}
-
-.score-val {
-  font-size: 1.1rem;
-  font-weight: 800;
-  color: #38bdf8;
-}
-
-.score-price {
-  font-size: 0.78rem;
-  color: #cbd5e1;
-}
-
-.hub-hint {
-  color: #94a3b8;
-  font-size: 0.8rem;
-}
-
-.btn-toggle-drawer {
-  background: #0284c7;
-  color: #ffffff;
-  border: none;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.btn-toggle-drawer:hover,
-.btn-toggle-drawer.open {
-  background: #0369a1;
-}
-
-.btn-esm-connect-link {
-  border: 1px solid #38bdf8;
-  background: rgba(56, 189, 248, 0.14);
-  color: #bae6fd;
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 6px;
-  text-decoration: none;
-}
-
-.btn-clear-micro {
-  background: none;
-  border: 1px solid #475569;
-  color: #94a3b8;
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 0.76rem;
-  cursor: pointer;
-}
-
-.btn-clear-micro:hover {
-  color: #f87171;
-  border-color: #f87171;
-}
-
-.selection-detail-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 16px;
-  background: #0b132b;
-  border-bottom: 1px solid #1e293b;
-  flex-wrap: wrap;
-}
-
-.selected-chips-scroll {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  flex: 1;
-}
-
-.athlete-micro-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: #1e293b;
-  border: 1px solid #334155;
-  color: #e2e8f0;
-  padding: 3px 8px;
-  border-radius: 12px;
-  font-size: 0.78rem;
-}
-
-.chip-name {
-  max-width: 130px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chip-price {
-  color: #94a3b8;
-  font-size: 0.74rem;
-}
-
-.chip-pts {
-  color: #38bdf8;
-}
-
-.chip-x {
-  background: none;
-  border: none;
-  color: #94a3b8;
-  cursor: pointer;
-  padding: 0 1px;
-}
-
-.quick-save-form {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.save-input-compact {
-  background: #1e293b;
-  border: 1px solid #475569;
-  border-radius: 4px;
-  color: #ffffff;
-  padding: 5px 9px;
-  font-size: 0.8rem;
-  min-width: 170px;
-}
-
-.btn-save-compact {
-  background: #10b981;
-  color: #064e3b;
-  font-weight: 700;
-  border: none;
-  padding: 5px 10px;
-  border-radius: 4px;
-  font-size: 0.8rem;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.drawer-content {
-  padding: 14px 16px;
-}
-
-.drawer-header-flex {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.drawer-title {
-  display: block;
-  font-weight: 700;
-  color: #e2e8f0;
-  font-size: 0.9rem;
-}
-
-.drawer-subtitle {
-  color: #94a3b8;
-  font-size: 0.78rem;
-}
-
-.drawer-esm-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.esm-scope-switch {
-  display: inline-flex;
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 8px;
-  padding: 2px;
-  gap: 2px;
-}
-
-.scope-btn {
-  border: none;
-  background: transparent;
-  color: #cbd5e1;
-  font-size: 0.76rem;
-  font-weight: 700;
-  padding: 4px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.scope-btn.active {
-  background: #0284c7;
-  color: #ffffff;
-}
-
-.btn-esm-action {
-  border: 1px solid #38bdf8;
-  background: rgba(56, 189, 248, 0.14);
-  color: #e0f2fe;
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.esm-action-msg {
-  margin: 0 0 10px;
-  font-size: 0.82rem;
-  color: #bae6fd;
-  background: rgba(2, 132, 199, 0.25);
-  padding: 6px 10px;
-  border-radius: 6px;
-}
-
-.packages-compact-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 12px;
-}
-
-.pkg-compact-card {
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 6px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.pkg-compact-card.is-leader {
-  border-color: #eab308;
-  background: linear-gradient(180deg, rgba(234, 179, 8, 0.1) 0%, #1e293b 100%);
-}
-
-.card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.title-with-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.squad-origin-tag {
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: #334155;
-  color: #e2e8f0;
-  white-space: nowrap;
-}
-
-.pkg-label {
-  color: #38bdf8;
-  font-size: 0.86rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.card-corner-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.btn-apply-micro {
-  background: #334155;
-  color: #e2e8f0;
-  border: none;
-  padding: 3px 7px;
-  border-radius: 4px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.btn-delete-micro {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 0.82rem;
-}
-
-.btn-edit-micro {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 0.8rem;
-  opacity: 0.8;
-}
-
-.btn-edit-micro:hover {
-  opacity: 1;
-}
-
-.btn-save-edit-micro {
-  background: #2563eb;
-  color: #ffffff;
-}
-
-.pkg-compact-card.is-editing {
-  border: 1px solid #3b82f6;
-}
-
-.pkg-edit-input {
-  flex: 1;
-  min-width: 0;
-  background: #0f172a;
-  color: #f8fafc;
-  border: 1px solid #475569;
-  border-radius: 4px;
-  padding: 3px 7px;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.pkg-edit-hint {
-  margin: 2px 0 0;
-  font-size: 0.72rem;
-  color: #93c5fd;
-  line-height: 1.3;
-}
-
-.ath-pill-remove {
-  background: none;
-  border: none;
-  color: #94a3b8;
-  cursor: pointer;
-  font-size: 0.78rem;
-  padding: 0 2px;
-}
-
-.ath-pill-remove:hover {
-  color: #f87171;
-}
-
-.card-score-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #0f172a;
-  padding: 6px 10px;
-  border-radius: 4px;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.score-cluster {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.pts-big {
-  font-size: 1.2rem;
-  font-weight: 800;
-  color: #22c55e;
-}
-
-.pts-unit {
-  font-size: 0.74rem;
-  color: #94a3b8;
-}
-
-.score-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.leader-badge {
-  background: rgba(234, 179, 8, 0.2);
-  color: #facc15;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.delta-badge,
-.count-tag,
-.price-tag {
-  font-size: 0.74rem;
-  color: #94a3b8;
-}
-
-.compact-athletes-list {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  max-height: 150px;
-  overflow-y: auto;
-}
-
-.ath-pill {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.76rem;
-  padding: 3px 6px;
-  background: #0f172a;
-  border-radius: 3px;
-  gap: 6px;
-}
-
-.ath-pill-name {
-  color: #cbd5e1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 1;
-}
-
-.ath-pill-price {
-  color: #94a3b8;
-}
-
-.ath-pill-pts {
-  color: #22c55e;
-  font-weight: 700;
-}
-
-.ath-pill-pts.zero {
-  color: #64748b;
-  font-weight: 400;
-}
-
 /* TABELA WYNIKÓW */
 .live-results-card {
   background: var(--color-surface);
@@ -5039,77 +4186,18 @@ onUnmounted(() => {
   color: var(--color-text);
 }
 
-/* FLOATING BOTTOM BAR */
-.floating-squad-bar {
-  position: fixed;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  z-index: 9500;
-  display: flex;
+.amt-selected-mark {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  background: #0f172a;
-  color: #f8fafc;
-  border: 1px solid #38bdf8;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
   border-radius: 999px;
-  padding: 8px 14px;
-  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.35);
-  max-width: calc(100vw - 24px);
-}
-
-.fsb-stats {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.84rem;
-  white-space: nowrap;
-}
-
-.fsb-count {
-  background: #1e293b;
-  color: #38bdf8;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
-.fsb-pts {
-  font-weight: 800;
-  color: #22c55e;
-}
-
-.fsb-price {
-  color: #cbd5e1;
-  font-size: 0.78rem;
-}
-
-.fsb-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.fsb-btn {
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.fsb-btn.primary {
-  background: #0284c7;
+  background: var(--color-primary);
   color: #ffffff;
-  border: none;
-}
-
-.fsb-btn.ghost {
-  background: transparent;
-  color: #cbd5e1;
-  border: 1px solid #475569;
+  font-size: 0.64rem;
+  font-weight: 800;
+  flex-shrink: 0;
 }
 
 /* RESPONSYWNOŚĆ */
@@ -5173,28 +4261,6 @@ onUnmounted(() => {
   .lwh-cd-unit {
     flex: 1 1 0;
     justify-content: center;
-  }
-
-  .floating-squad-bar {
-    left: 10px;
-    right: 10px;
-    transform: none;
-    border-radius: 14px;
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-
-  .fsb-price {
-    display: none;
-  }
-
-  .quick-save-form {
-    width: 100%;
-  }
-
-  .save-input-compact {
-    flex: 1;
-    min-width: 0;
   }
 }
 
@@ -6058,30 +5124,49 @@ tr.row-on-bar:not(.row-selected) td:first-child {
 }
 
 .btn-live-burger {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 8px;
-  border: 1px solid var(--color-primary);
-  background: var(--color-primary);
-  color: #fff;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: filter 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-live-burger:hover,
 .btn-live-burger.open {
-  filter: brightness(1.08);
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 .btn-live-burger.is-hero {
-  background: rgba(56, 189, 248, 0.22);
-  border-color: rgba(56, 189, 248, 0.5);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--color-hero-border);
+  color: var(--color-hero-text);
+}
+
+.lo-idle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lo-idle-actions .lo-chip-btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.lo-chip-btn.active {
+  border-color: var(--color-warning);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
 }
 
 .tb-jury-pill {

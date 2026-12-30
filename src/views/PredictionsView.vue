@@ -62,6 +62,28 @@ interface OfficialStartListResponse {
   athletes: OfficialStartListAthlete[]
 }
 
+interface SeasonStartlistCompetition {
+  session_id: string
+  date: string
+  time?: string
+  title: string
+  hill_size?: number | null
+  hill_type?: string
+  athletes_count: number
+}
+
+interface SeasonStartlistWeekend {
+  weekend_key: string
+  event_id?: string
+  place: string
+  country?: string
+  min_date: string
+  max_date: string
+  weekend_session_id: string
+  weekend_count: number
+  competitions: SeasonStartlistCompetition[]
+}
+
 interface AthleteProfile {
   code: string
   icon: string
@@ -229,6 +251,8 @@ const applyUpcomingCompetition = async () => {
   if (data.date) selectedDate.value = data.date
   if (data.time) selectedTime.value = data.time
   selectedCompetitionType.value = isPkMode.value ? 'COC' : (data.competition_type || 'WC')
+  selectedStartListSource.value = 'auto'
+  historicalSourceLabel.value = ''
   await fetchOfficialStartList()
 }
 
@@ -326,6 +350,8 @@ const applyCalendarEvent = async (ev: any) => {
   }
 
   showCalendarModal.value = false
+  selectedStartListSource.value = 'auto'
+  historicalSourceLabel.value = ''
   await Promise.all([fetchWeatherForecast(), fetchOfficialStartList()])
 }
 
@@ -339,13 +365,17 @@ const showLegendModal = ref(false)
 const expandedPredRow = ref<string | null>(null)
 const isTableFullScreen = ref(false)
 
-// --- Stan Listy Zakwalifikowanych z QUA ---
+// --- Stan Listy Zakwalifikowanych z QUA oraz historycznych list sezonu ---
 const officialStartList = ref<OfficialStartListResponse>({
   found: false,
   source_label: '',
   count: 0,
   athletes: [],
 })
+const seasonStartlists = ref<SeasonStartlistWeekend[]>([])
+const selectedStartListSource = ref<string>('auto')
+const historicalSourceLabel = ref<string>('')
+const isLoadingSeasonStartlists = ref(false)
 const isFetchingStartList = ref(false)
 const useOfficialStartList = ref(false)
 let startListRequestSeq = 0
@@ -529,11 +559,15 @@ const switchPredictionMode = async (mode: 'WC' | 'COC') => {
     sortOrder.value = 'asc'
     currentPreset.value = 'priced'
     officialStartList.value = { found: false, source_label: '', count: 0, athletes: [] }
+    seasonStartlists.value = []
+    selectedStartListSource.value = 'auto'
+    historicalSourceLabel.value = ''
     useOfficialStartList.value = false
 
     await Promise.all([
       fetchUpcomingCompetition(),
       fetchAvailableAthletes(),
+      fetchSeasonStartlists(),
     ])
     await Promise.all([
       fetchWeatherForecast(),
@@ -564,17 +598,104 @@ const removeAthlete = (fisCode: string | number) => {
   })
 }
 
-const currentPreset = ref<'official' | 'priced' | 'scored' | 'top30' | 'pol' | 'clear' | 'custom'>('priced')
+const currentPreset = ref<'official' | 'historical' | 'priced' | 'scored' | 'top30' | 'pol' | 'clear' | 'custom'>('priced')
 const scoredCount = computed(() => availableAthletes.value.filter(a => a.scored_current_season === true).length)
+
+const formatWeekendSourceGroup = (wk: SeasonStartlistWeekend): string => {
+  const span =
+    wk.max_date && wk.min_date && wk.max_date !== wk.min_date
+      ? `${wk.min_date} – ${wk.max_date}`
+      : wk.min_date || wk.max_date || ''
+  return span ? `${wk.place} (${span})` : wk.place
+}
+
+const formatCompSourceOpt = (wk: SeasonStartlistWeekend, comp: SeasonStartlistCompetition): string => {
+  const hs = comp.hill_size ? `HS${comp.hill_size}` : ''
+  const titlePart = hs || comp.title || ''
+  return t('pred.startListSourceCompOpt', {
+    date: comp.date,
+    place: wk.place,
+    extra: titlePart ? ` · ${titlePart}` : '',
+    count: comp.athletes_count,
+  })
+}
+
+const fetchSeasonStartlists = async () => {
+  const mode = predictionMode.value
+  isLoadingSeasonStartlists.value = true
+  try {
+    const data = await api.get<{ weekends?: SeasonStartlistWeekend[] }>(
+      `/prediction/season-startlists?category=${encodeURIComponent(mode)}`
+    )
+    if (predictionMode.value !== mode) return
+    seasonStartlists.value = Array.isArray(data?.weekends) ? data.weekends : []
+  } catch (e) {
+    console.warn('Nie udało się pobrać listy weekendów sezonu:', e)
+    if (predictionMode.value === mode) {
+      seasonStartlists.value = []
+    }
+  } finally {
+    if (predictionMode.value === mode) {
+      isLoadingSeasonStartlists.value = false
+    }
+  }
+}
 
 const applyOfficialStartList = () => {
   if (!officialStartList.value.found || officialStartList.value.athletes.length === 0) return
+  selectedStartListSource.value = 'auto'
+  historicalSourceLabel.value = ''
   currentPreset.value = 'official'
   useOfficialStartList.value = true
   selectedFisCodes.value = officialStartList.value.athletes.map(a => String(a.fis_code))
 }
 
+const resetStartListSourceToAuto = async () => {
+  selectedStartListSource.value = 'auto'
+  historicalSourceLabel.value = ''
+  await fetchOfficialStartList()
+}
+
+const onStartListSourceChange = async () => {
+  const val = selectedStartListSource.value
+  if (!val || val === 'auto') {
+    await resetStartListSourceToAuto()
+    return
+  }
+  const sepIdx = val.indexOf(':')
+  if (sepIdx <= 0) return
+  const sourceMode = val.slice(0, sepIdx)
+  const sessionId = val.slice(sepIdx + 1)
+  if (!sessionId || (sourceMode !== 'weekend' && sourceMode !== 'competition')) return
+
+  const reqId = ++startListRequestSeq
+  isFetchingStartList.value = true
+  useOfficialStartList.value = false
+  try {
+    const data = await api.get<OfficialStartListResponse>(
+      `/prediction/start-list?source_session_id=${encodeURIComponent(sessionId)}&source_mode=${encodeURIComponent(sourceMode)}&competition_type=${encodeURIComponent(predictionMode.value)}`
+    )
+    if (reqId !== startListRequestSeq) return
+
+    if (data && data.found && Array.isArray(data.athletes) && data.athletes.length > 0) {
+      selectedFisCodes.value = data.athletes.map(a => String(a.fis_code))
+      currentPreset.value = 'historical'
+      historicalSourceLabel.value = data.source_label || ''
+    } else {
+      historicalSourceLabel.value = ''
+    }
+  } catch (e) {
+    if (reqId !== startListRequestSeq) return
+    console.warn('Nie udało się wczytać historycznej listy startowej:', e)
+  } finally {
+    if (reqId === startListRequestSeq) {
+      isFetchingStartList.value = false
+    }
+  }
+}
+
 const onToggleOfficialStartList = () => {
+  if (selectedStartListSource.value !== 'auto') return
   if (!officialStartList.value.found) {
     useOfficialStartList.value = false
     return
@@ -587,6 +708,9 @@ const onToggleOfficialStartList = () => {
 }
 
 const fetchOfficialStartList = async () => {
+  if (selectedStartListSource.value !== 'auto') {
+    return
+  }
   const place = (currentHill.value.place || '').trim()
   const dateStr = (selectedDate.value || '').trim()
   const compType = (selectedCompetitionType.value || 'WC').trim()
@@ -612,9 +736,11 @@ const fetchOfficialStartList = async () => {
         count: data.count || data.athletes.length,
         athletes: data.athletes,
       }
-      useOfficialStartList.value = true
-      selectedFisCodes.value = data.athletes.map(a => String(a.fis_code))
-      currentPreset.value = 'official'
+      if (selectedStartListSource.value === 'auto') {
+        useOfficialStartList.value = true
+        selectedFisCodes.value = data.athletes.map(a => String(a.fis_code))
+        currentPreset.value = 'official'
+      }
     } else {
       officialStartList.value = { found: false, source_label: '', count: 0, athletes: [] }
       useOfficialStartList.value = false
@@ -638,6 +764,7 @@ const fetchOfficialStartList = async () => {
 }
 
 const scheduleFetchOfficialStartList = () => {
+  if (selectedStartListSource.value !== 'auto') return
   if (startListDebounceTimer) clearTimeout(startListDebounceTimer)
   startListDebounceTimer = setTimeout(() => {
     fetchOfficialStartList()
@@ -646,6 +773,8 @@ const scheduleFetchOfficialStartList = () => {
 
 // Presety listy startowej
 const applyAthletePreset = (preset: 'priced' | 'scored' | 'top30' | 'pol' | 'clear') => {
+  selectedStartListSource.value = 'auto'
+  historicalSourceLabel.value = ''
   currentPreset.value = preset
   useOfficialStartList.value = false
   if (preset === 'priced') {
@@ -1105,6 +1234,7 @@ onMounted(async () => {
       fetchHills(),
       fetchUpcomingCompetition(),
       fetchAvailableAthletes(),
+      fetchSeasonStartlists(),
       fetchModelInfo(),
     ])
     await Promise.all([
@@ -1321,7 +1451,7 @@ onMounted(async () => {
               <div class="start-list-info">
                 <span class="sl-title">{{ t('pred.rosterTitle') }}</span>
                 <strong class="sl-count">{{ selectedFisCodes.length }}</strong>
-                <span class="sl-badge">{{ currentPreset === 'official' ? t('pred.badgeOfficial') : (currentPreset === 'scored' ? t('pred.presetScored') : (currentPreset === 'priced' ? t('pred.badgePriced') : (currentPreset === 'top30' ? 'TOP 30' : (currentPreset === 'pol' ? t('pred.badgePol') : t('pred.badgeCustom'))))) }}</span>
+                <span class="sl-badge">{{ currentPreset === 'official' ? t('pred.badgeOfficial') : (currentPreset === 'historical' ? t('pred.badgeHistorical') : (currentPreset === 'scored' ? t('pred.presetScored') : (currentPreset === 'priced' ? t('pred.badgePriced') : (currentPreset === 'top30' ? 'TOP 30' : (currentPreset === 'pol' ? t('pred.badgePol') : t('pred.badgeCustom')))))) }}</span>
               </div>
               <div class="quick-preset-pills">
                 <button
@@ -1350,36 +1480,97 @@ onMounted(async () => {
                 {{ showStartListManager ? t('common.collapse') : t('pred.rosterPickOpen') }}
               </button>
 
-              <!-- Przełącznik oficjalnej listy startowej FIS (PDF) -->
+              <!-- Zintegrowany wybór źródła listy startowej (Auto QUA + historyczne weekendy/konkursy sezonu) -->
               <div class="official-sl-row">
-                <label class="official-sl-toggle" :class="{ disabled: !officialStartList.found }">
-                  <input
-                    v-model="useOfficialStartList"
-                    type="checkbox"
-                    :disabled="!officialStartList.found || isFetchingStartList"
-                    @change="onToggleOfficialStartList"
-                  />
-                  <span>{{ t('pred.officialStartListToggle') }}</span>
-                </label>
-
-                <span v-if="isFetchingStartList" class="official-sl-hint">
-                  {{ t('pred.officialStartListChecking') }}
-                </span>
-                <template v-else-if="officialStartList.found">
-                  <span class="official-sl-badge">
-                    {{ t('pred.officialStartListBadge', { count: officialStartList.count, source: officialStartList.source_label }) }}
-                  </span>
-                  <button
-                    type="button"
-                    class="official-sl-load-btn"
-                    @click="applyOfficialStartList"
+                <div class="sl-source-control">
+                  <label class="sl-source-label" for="startListSourceSelect">
+                    {{ t('pred.startListSourceLabel') }}
+                  </label>
+                  <select
+                    id="startListSourceSelect"
+                    v-model="selectedStartListSource"
+                    class="custom-select sl-source-select"
+                    :disabled="isFetchingStartList"
+                    @change="onStartListSourceChange"
                   >
-                    {{ t('pred.officialStartListLoadBtn') }}
-                  </button>
-                </template>
-                <span v-else class="official-sl-hint">
-                  {{ isPkMode ? t('pred.officialStartListMissingPk') : t('pred.officialStartListMissing') }}
-                </span>
+                    <option value="auto">
+                      {{
+                        officialStartList.found
+                          ? t('pred.startListSourceAutoFound', {
+                              count: officialStartList.count,
+                              source: officialStartList.source_label,
+                            })
+                          : t('pred.startListSourceAutoEmpty')
+                      }}
+                    </option>
+                    <optgroup
+                      v-for="wk in seasonStartlists"
+                      :key="wk.weekend_key"
+                      :label="formatWeekendSourceGroup(wk)"
+                    >
+                      <option
+                        v-if="wk.weekend_count > 0 && wk.weekend_session_id"
+                        :value="`weekend:${wk.weekend_session_id}`"
+                      >
+                        {{ t('pred.startListSourceWeekendOpt', { place: wk.place, count: wk.weekend_count }) }}
+                      </option>
+                      <option
+                        v-for="comp in wk.competitions"
+                        :key="comp.session_id"
+                        :value="`competition:${comp.session_id}`"
+                      >
+                        {{ formatCompSourceOpt(wk, comp) }}
+                      </option>
+                    </optgroup>
+                  </select>
+                </div>
+
+                <div class="sl-source-status-row">
+                  <label
+                    v-if="selectedStartListSource === 'auto'"
+                    class="official-sl-toggle"
+                    :class="{ disabled: !officialStartList.found }"
+                  >
+                    <input
+                      v-model="useOfficialStartList"
+                      type="checkbox"
+                      :disabled="!officialStartList.found || isFetchingStartList"
+                      @change="onToggleOfficialStartList"
+                    />
+                    <span>{{ t('pred.officialStartListToggle') }}</span>
+                  </label>
+
+                  <span v-if="isFetchingStartList" class="official-sl-hint">
+                    {{ t('pred.officialStartListChecking') }}
+                  </span>
+                  <template v-else-if="selectedStartListSource !== 'auto' && historicalSourceLabel">
+                    <span class="official-sl-badge">
+                      {{ t('pred.startListLoadedBadge', { count: selectedFisCodes.length, source: historicalSourceLabel }) }}
+                    </span>
+                    <button
+                      type="button"
+                      class="official-sl-load-btn"
+                      @click="resetStartListSourceToAuto"
+                    >
+                      {{ t('pred.startListBackToAuto') }}
+                    </button>
+                  </template>
+                  <template v-else-if="officialStartList.found">
+                    <span class="official-sl-badge">
+                      {{ t('pred.officialStartListBadge', { count: officialStartList.count, source: officialStartList.source_label }) }}
+                    </span>
+                    <button
+                      type="button"
+                      class="official-sl-load-btn"
+                      @click="applyOfficialStartList"
+                    >
+                      {{ t('pred.officialStartListLoadBtn') }}
+                    </button>
+                  </template>
+                  <span v-else class="official-sl-hint">
+                    {{ isPkMode ? t('pred.officialStartListMissingPk') : t('pred.officialStartListMissing') }}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -2774,11 +2965,36 @@ onMounted(async () => {
 .official-sl-row {
   flex: 1 0 100%;
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.sl-source-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sl-source-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.sl-source-select {
+  width: 100%;
+  font-size: 0.83rem;
+  padding: 7px 10px;
+}
+
+.sl-source-status-row {
+  display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border);
 }
 
 .official-sl-manager-box {

@@ -23,6 +23,8 @@ const props = withDefaults(
   },
 )
 
+const emit = defineEmits(['widen-filters', 'reset-to-wc'])
+
 const sortKey = ref<string>(auth.hasEsm.value ? 'pointsPerPrice' : 'avgRank')
 const sortOrder = ref<'asc' | 'desc'>(auth.hasEsm.value ? 'desc' : 'asc')
 const expandedAthlete = ref<string | null>(null)
@@ -199,7 +201,7 @@ const hasActiveFilters = computed(() => {
     searchQuery.value.trim() !== '' ||
     filterOnlyPriced.value ||
     filterOnlyScoring.value ||
-    filterMinJumps.value !== props.defaultMinJumps ||
+    filterMinJumps.value !== 1 ||
     filterAchievement.value !== 'all'
   )
 })
@@ -208,7 +210,7 @@ const resetFilters = () => {
   searchQuery.value = ''
   filterOnlyPriced.value = false
   filterOnlyScoring.value = false
-  filterMinJumps.value = props.defaultMinJumps
+  filterMinJumps.value = 1
   filterAchievement.value = 'all'
 }
 
@@ -489,6 +491,33 @@ const rawAthleteAnalytics = computed<AthleteStat[]>(() => {
   })
 })
 
+const athletesWithDataCount = computed(
+  () => rawAthleteAnalytics.value.filter((a) => a.hasData && a.jumpCount > 0).length,
+)
+
+const hasPricedChartData = computed(() =>
+  filteredAnalytics.value.some((a) => a.hasData && a.price),
+)
+
+watch(
+  rawAthleteAnalytics,
+  (list) => {
+    const maxJumps = list.reduce((mx, a) => Math.max(mx, a.jumpCount), 0)
+    if (maxJumps > 0 && filterMinJumps.value > maxJumps) {
+      filterMinJumps.value = 1
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  () => props.defaultMinJumps,
+  (nextDefault) => {
+    const maxJumps = rawAthleteAnalytics.value.reduce((mx, a) => Math.max(mx, a.jumpCount), 0)
+    filterMinJumps.value = maxJumps > 0 && nextDefault > maxJumps ? 1 : nextDefault
+  },
+)
+
 // Filtrowanie i sortowanie listy zawodników
 const filteredAnalytics = computed<AthleteStat[]>(() => {
   let list = rawAthleteAnalytics.value
@@ -634,9 +663,20 @@ const emptyRowColspan = computed(() => {
       <div class="card-header">
         <div class="header-badge-row">
           <span class="math-badge">{{ t('analytics.mathBadge') }}</span>
+          <span class="coverage-badge">
+            {{ t('analytics.coverageSummary', { withData: athletesWithDataCount, total: rawAthleteAnalytics.length }) }}
+          </span>
           <span v-if="currentHillType" class="hill-filter-badge">
             {{ t('common.hill') }}: <strong>{{ currentHillType }}</strong>
           </span>
+          <button
+            v-if="athletesWithDataCount === 0 || athletesWithDataCount < rawAthleteAnalytics.length * 0.5"
+            type="button"
+            class="widen-inline-btn"
+            @click="emit('widen-filters')"
+          >
+            {{ t('analytics.widenInlineBtn') }}
+          </button>
         </div>
         <h3>{{ t('analytics.title') }}</h3>
         <p class="subtitle">
@@ -824,8 +864,16 @@ const emptyRowColspan = computed(() => {
 
       <!-- KARTY ANALITYCZNE NA MOBILCE (<= 768px / landscape) -->
       <div class="analytics-mobile-list mobile-only">
-        <div v-if="filteredAnalytics.length === 0" class="no-data-msg">
-          {{ t('analytics.noMatching') }}
+        <div v-if="filteredAnalytics.length === 0" class="analytics-empty-box">
+          <p class="no-data-msg-text">{{ t('analytics.noMatching') }}</p>
+          <div class="analytics-empty-actions">
+            <button v-if="hasActiveFilters" type="button" class="btn-ae-primary" @click="resetFilters">
+              {{ t('analytics.resetTableFilters') }}
+            </button>
+            <button type="button" class="btn-ae-secondary" @click="emit('widen-filters')">
+              {{ t('analytics.widenInlineBtn') }}
+            </button>
+          </div>
         </div>
 
         <div
@@ -1166,7 +1214,17 @@ const emptyRowColspan = computed(() => {
             <template v-if="filteredAnalytics.length === 0">
               <tr>
                 <td :colspan="tableColspan" class="no-data-msg">
-                  {{ t('analytics.noMatching') }}
+                  <div class="analytics-empty-box">
+                    <p class="no-data-msg-text">{{ t('analytics.noMatching') }}</p>
+                    <div class="analytics-empty-actions">
+                      <button v-if="hasActiveFilters" type="button" class="btn-ae-primary" @click="resetFilters">
+                        {{ t('analytics.resetTableFilters') }}
+                      </button>
+                      <button type="button" class="btn-ae-secondary" @click="emit('widen-filters')">
+                        {{ t('analytics.widenInlineBtn') }}
+                      </button>
+                    </div>
+                  </div>
                 </td>
               </tr>
             </template>
@@ -1441,19 +1499,35 @@ const emptyRowColspan = computed(() => {
     <div
       v-if="
         auth.hasEsm.value &&
-        filteredAnalytics.some((a) => a.hasData && a.price) &&
+        rawAthleteAnalytics.length > 0 &&
         props.activeSection !== 'ranking'
       "
       class="card analytics-card scatter-card"
       :style="props.activeSection === 'all' ? 'margin-top: 25px' : ''"
     >
       <div class="card-header">
+        <div class="header-badge-row">
+          <span class="coverage-badge">
+            {{ t('analytics.coverageSummary', { withData: athletesWithDataCount, total: rawAthleteAnalytics.length }) }}
+          </span>
+        </div>
         <h2>{{ t('analytics.scatterTitle') }}</h2>
         <p class="subtitle">{{ t('analytics.scatterSub') }}</p>
       </div>
 
-      <div class="scatter-container">
+      <div v-if="hasPricedChartData" class="scatter-container">
         <PriceVsRankChart :athletes="filteredAnalytics" />
+      </div>
+      <div v-else class="analytics-empty-box">
+        <p class="no-data-msg-text">{{ t('analytics.chartEmptyMsg') }}</p>
+        <div class="analytics-empty-actions">
+          <button v-if="hasActiveFilters" type="button" class="btn-ae-primary" @click="resetFilters">
+            {{ t('analytics.resetTableFilters') }}
+          </button>
+          <button type="button" class="btn-ae-secondary" @click="emit('widen-filters')">
+            {{ t('analytics.widenInlineBtn') }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -1496,6 +1570,90 @@ const emptyRowColspan = computed(() => {
   font-size: 0.74rem;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
+}
+
+.coverage-badge {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.widen-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.widen-inline-btn:hover {
+  border-color: var(--color-primary);
+}
+
+.analytics-empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 12px;
+  text-align: center;
+}
+
+.no-data-msg-text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.86rem;
+  font-style: normal;
+}
+
+.analytics-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-ae-primary {
+  background: var(--color-primary);
+  color: #ffffff;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:global(:root[data-theme='dark']) .btn-ae-primary {
+  color: #0b1220;
+}
+
+.btn-ae-secondary {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-ae-secondary:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 /* LIDERZY STATYSTYCZNI GRID */
@@ -1714,7 +1872,7 @@ const emptyRowColspan = computed(() => {
   background: transparent;
   border: none;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--color-text-muted);
   cursor: pointer;
   padding: 0 4px;
 }
@@ -1781,7 +1939,7 @@ const emptyRowColspan = computed(() => {
 .btn-reset-filters {
   background: var(--color-danger-soft);
   color: var(--color-danger-text);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--color-danger-border);
   border-radius: 4px;
   padding: 3px 8px;
   font-size: 0.72rem;
@@ -1791,7 +1949,8 @@ const emptyRowColspan = computed(() => {
 }
 
 .btn-reset-filters:hover {
-  background: #fca5a5;
+  background: var(--color-danger);
+  color: var(--color-surface);
 }
 
 /* TABELA */
@@ -1861,7 +2020,7 @@ const emptyRowColspan = computed(() => {
 
 .expansion-chevron {
   font-size: 0.7rem;
-  color: #94a3b8;
+  color: var(--color-text-muted);
   margin-right: 4px;
 }
 
@@ -2027,13 +2186,14 @@ const emptyRowColspan = computed(() => {
 }
 
 .text-null {
-  color: #cbd5e1;
+  color: var(--color-text-muted);
+  opacity: 0.6;
 }
 
 .no-data-msg {
   text-align: center;
-  color: #94a3b8;
-  padding: 24px !important;
+  color: var(--color-text-muted);
+  padding: 20px !important;
   font-style: italic;
 }
 
@@ -2087,7 +2247,7 @@ const emptyRowColspan = computed(() => {
 }
 
 .guide-line {
-  stroke: #e2e8f0;
+  stroke: var(--color-border-strong);
   stroke-dasharray: 4;
 }
 
@@ -2324,8 +2484,8 @@ const emptyRowColspan = computed(() => {
   }
   .mac-switch-btn.active {
     background: var(--color-surface);
-    color: #0284c7;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    color: var(--color-primary);
+    box-shadow: var(--shadow-sm);
   }
   .analytics-mobile-list {
     flex-direction: column;
@@ -2477,7 +2637,7 @@ const emptyRowColspan = computed(() => {
   }
   .btn-close-chart {
     background: var(--color-info-soft);
-    border: 1px solid #93c5fd;
+    border: 1px solid var(--color-info-border);
     color: var(--color-info-text);
     border-radius: 5px;
     padding: 2px 8px;
@@ -2491,7 +2651,7 @@ const emptyRowColspan = computed(() => {
     left: 0;
     z-index: 8;
     background: var(--color-surface);
-    box-shadow: 4px 0 6px -2px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--table-sticky-shadow);
     min-width: 145px;
   }
   .analytics-table th:first-child {
@@ -2511,7 +2671,7 @@ const emptyRowColspan = computed(() => {
     width: 100%;
     padding: 6px 10px;
     border-radius: 7px;
-    border: 1px solid #bae6fd;
+    border: 1px solid var(--color-info-border);
     background: var(--color-info-soft);
     color: var(--color-info-text);
     font-size: 0.74rem;

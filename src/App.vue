@@ -2148,7 +2148,8 @@ onUnmounted(() => {
     bottom: 0;
     z-index: 900;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     align-items: stretch;
     background: var(--color-bottom-nav-bg);
     backdrop-filter: blur(16px);

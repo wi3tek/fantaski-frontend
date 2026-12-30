@@ -920,8 +920,10 @@ onUnmounted(() => {
 .quick-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
-  padding: 0.4rem 0.75rem;
+  min-height: 34px;
+  padding: 0.4rem 0.78rem;
   border-radius: 999px;
   background: var(--color-surface);
   border: 1px solid var(--color-border-subtle);
@@ -929,6 +931,7 @@ onUnmounted(() => {
   font-size: 0.8rem;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
   box-shadow: var(--shadow-card);
   transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
@@ -998,6 +1001,7 @@ onUnmounted(() => {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-hero-muted);
+  white-space: nowrap;
 }
 
 .hero-live-pill {
@@ -1012,6 +1016,8 @@ onUnmounted(() => {
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.07em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .live-dot {
@@ -1044,6 +1050,8 @@ onUnmounted(() => {
   color: var(--color-hero-text);
   font-size: 0.76rem;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .hero-grid {
@@ -1346,12 +1354,15 @@ onUnmounted(() => {
   border-radius: 6px;
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .session-date {
   font-size: 0.78rem;
   font-weight: 500;
   color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 .session-submeta {
@@ -1371,6 +1382,8 @@ onUnmounted(() => {
   border-radius: 999px;
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .type-pill-comp {
@@ -1740,12 +1753,16 @@ a.sheet-athlete-link:hover {
 }
 
 .status-pill {
+  display: inline-flex;
+  align-items: center;
   font-size: 0.67rem;
   font-weight: 700;
-  padding: 0.16rem 0.5rem;
+  padding: 0.18rem 0.52rem;
   border-radius: 999px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .pill-amber {
@@ -1781,6 +1798,7 @@ a.sheet-athlete-link:hover {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
   margin-top: 0.75rem;
+  align-items: stretch;
 }
 
 .esm-starters-grid {

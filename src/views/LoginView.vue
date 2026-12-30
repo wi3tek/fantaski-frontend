@@ -233,6 +233,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   padding: 20px 8px;
+  box-sizing: border-box;
 }
 
 .welcome-grid {
@@ -245,12 +246,12 @@ onMounted(() => {
 }
 
 .showcase-panel {
-  background: linear-gradient(155deg, #0f172a 0%, #172554 100%);
-  color: #f8fafc;
+  background: var(--color-hero-bg);
+  color: var(--color-hero-text);
   border-radius: 18px;
   padding: 30px 28px;
-  border: 1px solid #1e3a8a;
-  box-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.35);
+  border: 1px solid var(--color-hero-border);
+  box-shadow: var(--shadow-elevated);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -258,7 +259,9 @@ onMounted(() => {
 }
 
 .showcase-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   align-self: flex-start;
   background: rgba(56, 189, 248, 0.16);
   border: 1px solid rgba(56, 189, 248, 0.4);
@@ -266,8 +269,9 @@ onMounted(() => {
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.08em;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .showcase-panel h1 {
@@ -290,18 +294,21 @@ onMounted(() => {
 
 .features-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: stretch;
 }
 
 .feature-card {
   background: rgba(15, 23, 42, 0.55);
   border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: 12px;
-  padding: 13px;
+  padding: 14px;
   display: flex;
   gap: 10px;
   align-items: flex-start;
+  height: 100%;
+  box-sizing: border-box;
 }
 
 .f-icon {
@@ -346,13 +353,18 @@ onMounted(() => {
 }
 
 .shortcut-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.2);
   color: #e2e8f0;
-  padding: 6px 11px;
+  padding: 7px 12px;
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 600;
+  white-space: nowrap;
   transition: background 0.15s;
 }
 
@@ -553,8 +565,14 @@ onMounted(() => {
 }
 
 @media (max-width: 900px) {
+  .welcome-login-page {
+    min-height: auto;
+    align-items: stretch;
+    padding: 8px 0 12px;
+  }
   .welcome-grid {
     grid-template-columns: 1fr;
+    gap: 16px;
   }
   .showcase-panel,
   .login-card {
@@ -565,6 +583,14 @@ onMounted(() => {
 @media (max-width: 560px) {
   .features-grid {
     grid-template-columns: 1fr;
+  }
+  .shortcut-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .login-card {
+    margin-bottom: 8px;
   }
 }
 </style>

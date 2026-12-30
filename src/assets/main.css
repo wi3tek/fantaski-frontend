@@ -909,18 +909,33 @@ table.sj-table.sj-sticky-first tbody tr:hover td:first-child {
     body,
     #app,
     * {
-        scrollbar-width: none;
-        -ms-overflow-style: none;
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
     }
 
     html::-webkit-scrollbar,
     body::-webkit-scrollbar,
     #app::-webkit-scrollbar,
     *::-webkit-scrollbar {
-        display: none;
-        width: 0;
-        height: 0;
-        background: transparent;
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        background: transparent !important;
+        -webkit-appearance: none !important;
+    }
+
+    html::-webkit-scrollbar-thumb,
+    body::-webkit-scrollbar-thumb,
+    #app::-webkit-scrollbar-thumb,
+    *::-webkit-scrollbar-thumb,
+    html::-webkit-scrollbar-track,
+    body::-webkit-scrollbar-track,
+    #app::-webkit-scrollbar-track,
+    *::-webkit-scrollbar-track {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        background: transparent !important;
     }
 }
 

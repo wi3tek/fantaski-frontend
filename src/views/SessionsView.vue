@@ -83,6 +83,7 @@ const loadingMore = ref(false)
 const errorMessage = ref<string | null>(null)
 
 // Filtry
+const filtersExpanded = ref(false)
 const filters = ref({
   date_from: '',
   date_to: '',
@@ -93,14 +94,30 @@ const filters = ref({
 })
 const hasMoreSessions = ref(false)
 
-const hasActiveFilters = computed(() =>
-  Boolean(
-    filters.value.date_from ||
-      filters.value.date_to ||
-      filters.value.session_type ||
-      filters.value.category,
-  ),
-)
+const activeFiltersCount = computed(() => {
+  let count = 0
+  if (filters.value.date_from) count++
+  if (filters.value.date_to) count++
+  if (filters.value.session_type) count++
+  if (filters.value.category) count++
+  return count
+})
+
+const hasActiveFilters = computed(() => activeFiltersCount.value > 0)
+
+const isEmptyTournamentAggregate = (s: SessionLight): boolean => {
+  if (s.has_results) return false
+  const placeLow = String(s.event_place || '').trim().toLowerCase()
+  const countryUp = String(s.event_country || '').trim().toUpperCase()
+  if (
+    placeLow.includes('four hills') ||
+    placeLow.includes('czterech skoczni') ||
+    placeLow.includes('vierschanzentournee')
+  ) {
+    return true
+  }
+  return countryUp === 'FIS' && !placeLow
+}
 
 const getWarsawOffsetIso = (deltaDays: number): string => {
   try {
@@ -166,8 +183,11 @@ const fetchSessions = async (append = false) => {
     const payload = hasActiveFilters.value
       ? { ...filters.value }
       : { ...filters.value, date_to: getWarsawOffsetIso(7) }
-    const data: SessionLight[] = await api.post('/stats/sessions', payload)
-    hasMoreSessions.value = Array.isArray(data) && data.length >= filters.value.limit
+    const rawData: SessionLight[] = await api.post('/stats/sessions', payload)
+    hasMoreSessions.value = Array.isArray(rawData) && rawData.length >= filters.value.limit
+    const data = Array.isArray(rawData)
+      ? rawData.filter((s) => !isEmptyTournamentAggregate(s))
+      : []
     if (append) {
       sessions.value = [...sessions.value, ...data]
     } else {
@@ -538,8 +558,55 @@ onMounted(() => {
       </RouterLink>
     </div>
 
-    <!-- KOMPAKTOWY PASEK FILTRÓW -->
-    <div class="filters-toolbar">
+    <!-- KOMPAKTOWY PASEK STEROWANIA + ZWIJANE FILTRY -->
+    <div class="sessions-controls-bar">
+      <div class="view-split-pills">
+        <button
+          type="button"
+          class="split-pill-btn"
+          :class="{ active: sessionListMode === 'grouped' }"
+          @click="sessionListMode = 'grouped'"
+        >
+          {{ t('sessions.weekendView') }}
+        </button>
+        <button
+          type="button"
+          class="split-pill-btn"
+          :class="{ active: sessionListMode === 'flat' }"
+          @click="sessionListMode = 'flat'"
+        >
+          {{ t('sessions.flatView') }}
+        </button>
+      </div>
+
+      <div class="controls-right-actions">
+        <button
+          v-if="hasActiveFilters"
+          type="button"
+          class="btn-clear-sm"
+          :title="t('sessions.resetFiltersTitle')"
+          @click="clearFilters"
+        >
+          <AppIcon name="x" :size="13" />
+          <span>{{ t('common.clear') }}</span>
+        </button>
+        <button
+          type="button"
+          class="btn-filters-toggle"
+          :class="{ active: filtersExpanded || hasActiveFilters }"
+          :aria-expanded="filtersExpanded"
+          @click="filtersExpanded = !filtersExpanded"
+        >
+          <AppIcon name="sliders" :size="14" />
+          <span>{{ t('sessions.filtersBtn') }}</span>
+          <span v-if="activeFiltersCount > 0" class="filters-count-badge">
+            {{ activeFiltersCount }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div v-if="filtersExpanded" class="filters-toolbar">
       <div class="filter-item">
         <label>{{ t('sessions.dateFrom') }}</label>
         <input
@@ -583,31 +650,6 @@ onMounted(() => {
           <option value="WSC">{{ formatCategory('WSC') }} (WSC)</option>
           <option value="SFWC">{{ formatCategory('SFWC') }} (SFWC)</option>
         </select>
-      </div>
-
-      <div class="filter-item filter-actions">
-        <div class="view-split-pills">
-          <button
-            type="button"
-            class="split-pill-btn"
-            :class="{ active: sessionListMode === 'grouped' }"
-            @click="sessionListMode = 'grouped'"
-          >
-            {{ t('sessions.weekendView') }}
-          </button>
-          <button
-            type="button"
-            class="split-pill-btn"
-            :class="{ active: sessionListMode === 'flat' }"
-            @click="sessionListMode = 'flat'"
-          >
-            {{ t('sessions.flatView') }}
-          </button>
-        </div>
-        <button @click="clearFilters" class="btn-clear-sm" :title="t('sessions.resetFiltersTitle')">
-          <AppIcon name="x" :size="13" />
-          <span>{{ t('common.clear') }}</span>
-        </button>
       </div>
     </div>
 
@@ -981,15 +1023,78 @@ onMounted(() => {
   background: var(--color-primary-soft);
 }
 
-/* Pasek filtrów */
-.filters-toolbar {
+/* Pasek sterowania i zwijane filtry */
+.sessions-controls-bar {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.controls-right-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-filters-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.82em;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 33px;
+  transition: all 0.15s ease;
+}
+
+.btn-filters-toggle:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.btn-filters-toggle.active {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.filters-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 0.78em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+:global([data-theme="dark"]) .filters-count-badge {
+  color: var(--color-bg);
+}
+
+.filters-toolbar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   background: var(--color-surface-subtle);
   padding: 12px 14px;
+  border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
-  margin-bottom: 18px;
-  flex-wrap: wrap;
+  margin-bottom: 14px;
   align-items: flex-end;
 }
 
@@ -997,8 +1102,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  flex: 1 1 150px;
-  min-width: 130px;
+  min-width: 0;
 }
 
 .filter-item label {
@@ -1583,6 +1687,31 @@ select.filter-input-sm {
   .page {
     padding: 12px;
   }
+  .sessions-controls-bar {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .view-split-pills {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 34px;
+  }
+  .split-pill-btn {
+    min-height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    padding: 4px 8px;
+    font-size: 0.78rem;
+  }
+  .btn-filters-toggle,
+  .btn-clear-sm {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 0.78rem;
+  }
   .filters-toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1598,35 +1727,6 @@ select.filter-input-sm {
   .filter-input-sm {
     font-size: 0.82rem;
     min-height: 36px;
-  }
-  .filter-actions {
-    grid-column: 1 / -1;
-    width: 100%;
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .view-split-pills {
-    flex: 1 1 auto;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    min-height: 36px;
-  }
-  .split-pill-btn {
-    min-height: 32px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    white-space: nowrap;
-    padding: 4px 8px;
-    font-size: 0.78rem;
-  }
-  .btn-clear-sm {
-    flex: 0 0 auto;
-    height: 36px;
-    padding: 0 12px;
-    font-size: 0.78rem;
   }
   .wg-header {
     flex-direction: column;

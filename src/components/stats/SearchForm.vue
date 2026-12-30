@@ -399,7 +399,7 @@ const applyQuickPreset = (preset: 'wc' | 'flying' | 'individual' | 'recent') => 
     localForm.value.hill_type = localForm.value.hill_type === 'FLYING' ? '' : 'FLYING'
   } else if (preset === 'individual') {
     localForm.value.session_type =
-      localForm.value.session_type === 'INDIVIDUAL' ? '' : 'INDIVIDUAL'
+      localForm.value.session_type === 'COMPETITION' ? '' : 'COMPETITION'
   } else if (preset === 'recent') {
     localForm.value.limit = localForm.value.limit === 5 ? 10 : 5
   }
@@ -433,10 +433,17 @@ const submitSearch = () => {
     const inRange = props.athletesWithPrices.filter(
       (a) => a.price >= localPriceMin.value && a.price <= localPriceMax.value,
     )
-    finalNames =
+    const picked =
       localNames.value.length > 0
-        ? inRange.filter((a) => localNames.value.includes(a.name)).map((a) => a.name)
-        : inRange.map((a) => a.name)
+        ? inRange.filter((a) => localNames.value.includes(a.name))
+        : inRange
+    const sorted = [...picked].sort(
+      (a, b) => Number(b.price ?? -1) - Number(a.price ?? -1) || a.name.localeCompare(b.name),
+    )
+    finalNames =
+      !auth.isPro.value && localNames.value.length === 0 && sorted.length > 2
+        ? sorted.slice(0, 2).map((a) => a.name)
+        : sorted.map((a) => a.name)
     if (finalNames.length === 0) {
       notice.showNotice({
         title: t('searchForm.errPriceTitle'),
@@ -591,6 +598,13 @@ const submitSearch = () => {
           </span>
         </div>
 
+        <p
+          v-if="!auth.isPro.value && matchedInPriceRange.length > 2 && localNames.length === 0"
+          class="price-free-note"
+        >
+          {{ t('searchForm.priceFreePreviewNote') }}
+        </p>
+
         <div class="sf-price-sliders">
           <div class="slider-group">
             <div class="slider-header">
@@ -741,7 +755,7 @@ const submitSearch = () => {
           <button
             type="button"
             class="preset-chip"
-            :class="{ active: localForm.session_type === 'INDIVIDUAL' }"
+            :class="{ active: localForm.session_type === 'COMPETITION' }"
             @click="applyQuickPreset('individual')"
           >
             {{ t('searchForm.presetComp') }}
@@ -1145,6 +1159,17 @@ const submitSearch = () => {
 .price-live-warn {
   font-weight: 700;
   font-size: 0.78rem;
+}
+
+.price-free-note {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.76rem;
+  line-height: 1.35;
 }
 
 .sf-price-sliders {

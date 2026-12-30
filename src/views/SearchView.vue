@@ -12,7 +12,7 @@ import { useI18n } from '@/i18n'
 
 const auth = useAuth()
 const notice = useNotice()
-const { t, formatLocaleDate } = useI18n()
+const { t, formatLocaleDate, formatHillType, formatCategory, formatSessionType } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -171,8 +171,22 @@ const syncStateFromUrl = async () => {
     searchForm.value.limit = q.limit ? parseInt(q.limit as string) : 10
     if (q.priceMode === 'true' && auth.hasEsm.value) {
       priceMode.value = true
-      if (q.priceMin) priceMin.value = parseFloat(q.priceMin as string)
-      if (q.priceMax) priceMax.value = parseFloat(q.priceMax as string)
+      if (q.priceMin !== undefined && q.priceMin !== '') {
+        priceMin.value = parseFloat(q.priceMin as string)
+      } else if (athletesWithPrices.value.length > 0) {
+        const prices = athletesWithPrices.value
+          .map((a) => Number(a.price))
+          .filter((p) => Number.isFinite(p) && p > 0)
+        if (prices.length > 0) priceMin.value = Math.floor(Math.min(...prices) * 10) / 10
+      }
+      if (q.priceMax !== undefined && q.priceMax !== '') {
+        priceMax.value = parseFloat(q.priceMax as string)
+      } else if (athletesWithPrices.value.length > 0) {
+        const prices = athletesWithPrices.value
+          .map((a) => Number(a.price))
+          .filter((p) => Number.isFinite(p) && p > 0)
+        if (prices.length > 0) priceMax.value = Math.ceil(Math.max(...prices) * 10) / 10
+      }
     }
     if (q.onlyCommon === 'true') onlyCommon.value = true
     if (q.hideEmptyAthletes === 'true') hideEmptyAthletes.value = true
@@ -221,6 +235,36 @@ watch(
   { deep: true },
 )
 
+const getNamesInPriceRange = (): string[] => {
+  const min = Number(priceMin.value)
+  const max = Number(priceMax.value)
+  const inRange = athletesWithPrices.value.filter((a) => {
+    const p = Number(a.price)
+    return Number.isFinite(p) && p >= min && p <= max
+  })
+  const filtered =
+    selectedNames.value.length > 0
+      ? inRange.filter((a) => selectedNames.value.includes(a.name))
+      : inRange
+  const sorted = [...filtered].sort(
+    (a, b) => Number(b.price ?? -1) - Number(a.price ?? -1) || a.name.localeCompare(b.name),
+  )
+  const namesList = sorted.map((a) => a.name)
+  if (!auth.isPro.value && namesList.length > 2) {
+    return namesList.slice(0, 2)
+  }
+  return namesList
+}
+
+const getTargetNamesForRetry = (): string[] => {
+  if (priceMode.value && auth.hasEsm.value) {
+    const rangeNames = getNamesInPriceRange()
+    if (rangeNames.length > 0) return rangeNames
+  }
+  if (selectedNames.value.length > 0) return selectedNames.value
+  return searchedNames.value
+}
+
 // Reagowanie na bezpośrednie nawigacje z parametrami zawodnika (np. z AthleteDetailView lub AthletesView)
 watch(
   () => [route.query.fis_code, route.query.name],
@@ -241,6 +285,27 @@ watch(
   },
 )
 
+watch(
+  () => route.query.priceMode,
+  async (nextMode) => {
+    if (isSyncingFromUrl.value) return
+    if (nextMode === 'true' && auth.hasEsm.value && !priceMode.value) {
+      await fetchAthletesWithPrices()
+      await syncStateFromUrl()
+      await nextTick()
+      const autoNames = getNamesInPriceRange()
+      if (autoNames.length > 0) {
+        const payload = Object.fromEntries(
+          Object.entries(searchForm.value).filter(([_, v]) =>
+            Array.isArray(v) ? v.length > 0 : v !== '' && v !== null,
+          ),
+        )
+        performSearch(payload, autoNames)
+      }
+    }
+  },
+)
+
 // --- FETCH WYNIKÓW ---
 const performSearch = async (payload: any, finalNames: string[]) => {
   if (!auth.isPro.value && finalNames.length > 2) {
@@ -252,9 +317,19 @@ const performSearch = async (payload: any, finalNames: string[]) => {
     return
   }
 
+  const matchingFisCodes = finalNames
+    .map((name) => athletesWithPrices.value.find((a) => a.name === name)?.fis_code)
+    .filter((code): code is number => typeof code === 'number' && Number.isFinite(code))
+
+  const basePayload = {
+    ...payload,
+    names: finalNames,
+    ...(matchingFisCodes.length > 0 ? { fis_codes: matchingFisCodes } : {}),
+  }
+
   const safePayload = !auth.isPro.value
-    ? { ...payload, names: finalNames, limit: Math.min(Number(payload.limit || 10), 10) }
-    : { ...payload, names: finalNames }
+    ? { ...basePayload, limit: Math.min(Number(payload.limit || 10), 10) }
+    : basePayload
 
   searchedNames.value = finalNames
   excludedNames.value = []
@@ -334,11 +409,76 @@ const groupedRows = computed(() => {
     row.minRank = Math.min(...jumps.map((j) => j.jump_rank).filter((v) => v != null))
     row.maxRank = Math.max(...jumps.map((j) => j.jump_rank).filter((v) => v != null))
   })
-  return rows.sort((a, b) => new Date(b.meta.date).getTime() - new Date(a.meta.date).getTime())
+  return rows.sort((a, b) => {
+    const dateDiff = String(b.meta.date || '').localeCompare(String(a.meta.date || ''))
+    if (dateDiff !== 0) return dateDiff
+    const timeDiff = String(b.meta.time || '').localeCompare(String(a.meta.time || ''))
+    if (timeDiff !== 0) return timeDiff
+    return Number(b.meta.round || 0) - Number(a.meta.round || 0)
+  })
+})
+
+const activeNarrowFiltersSummary = computed(() => {
+  const chips: string[] = []
+  if (searchForm.value.place) {
+    chips.push(t('searchForm.chipPlace', { place: searchForm.value.place }))
+  }
+  if (searchForm.value.hill_type) {
+    chips.push(
+      t('searchForm.chipHill', {
+        hill: formatHillType(String(searchForm.value.hill_type), undefined, true),
+      }),
+    )
+  }
+  if (searchForm.value.category && searchForm.value.category.length > 0) {
+    chips.push(
+      t('searchForm.chipCycle', {
+        cycle: searchForm.value.category.map((c: string) => formatCategory(String(c))).join(', '),
+      }),
+    )
+  }
+  if (searchForm.value.session_type) {
+    chips.push(
+      t('searchForm.chipSession', {
+        session: formatSessionType(String(searchForm.value.session_type)),
+      }),
+    )
+  }
+  if (searchForm.value.date_from || searchForm.value.date_to) {
+    chips.push(
+      t('searchForm.chipDates', {
+        from: searchForm.value.date_from || '...',
+        to: searchForm.value.date_to || '...',
+      }),
+    )
+  }
+  if (searchForm.value.limit) {
+    chips.push(t('searchForm.chipLimit', { limit: searchForm.value.limit }))
+  }
+  return chips
 })
 
 // --- AKCJE SZYBKIEGO RESETU / SUGIESTII ---
+const widenFiltersAndRetry = () => {
+  const targetNames = getTargetNamesForRetry()
+  if (targetNames.length === 0) return
+  const nextLimit = auth.isPro.value ? Math.max(Number(searchForm.value.limit || 10), 40) : 10
+  searchForm.value = {
+    place: '',
+    hill_type: '',
+    category: [],
+    session_type: '',
+    date_from: '',
+    date_to: '',
+    limit: nextLimit,
+  }
+  performSearch({ limit: nextLimit }, targetNames)
+}
+
 const resetToWorldCup = () => {
+  const targetNames = getTargetNamesForRetry()
+  if (targetNames.length === 0) return
+  const nextLimit = auth.isPro.value ? 20 : 10
   searchForm.value = {
     place: '',
     hill_type: '',
@@ -346,13 +486,14 @@ const resetToWorldCup = () => {
     session_type: '',
     date_from: '',
     date_to: '',
-    limit: 20,
+    limit: nextLimit,
   }
-  const payload = { category: ['WC'], limit: 20 }
-  performSearch(payload, selectedNames.value)
+  performSearch({ category: ['WC'], limit: nextLimit }, targetNames)
 }
 
 const clearAllCriteriaAndRetry = () => {
+  const targetNames = getTargetNamesForRetry()
+  if (targetNames.length === 0) return
   searchForm.value = {
     place: '',
     hill_type: '',
@@ -362,8 +503,7 @@ const clearAllCriteriaAndRetry = () => {
     date_to: '',
     limit: 10,
   }
-  const payload = { limit: 10 }
-  performSearch(payload, selectedNames.value)
+  performSearch({ limit: 10 }, targetNames)
 }
 
 // --- INICJALIZACJA ---
@@ -386,14 +526,20 @@ onMounted(async () => {
   if (names) availableNames.value = names
 
   await syncStateFromUrl()
+  await nextTick()
 
-  if (selectedNames.value.length > 0 || (priceMode.value && auth.hasEsm.value)) {
-    const payload = Object.fromEntries(
-      Object.entries(searchForm.value).filter(([_, v]) =>
-        Array.isArray(v) ? v.length > 0 : v !== '' && v !== null,
-      ),
-    )
-    // Wywołaj search od razu bez zatrzymywania, by nie spowalniać ładowania UI
+  const payload = Object.fromEntries(
+    Object.entries(searchForm.value).filter(([_, v]) =>
+      Array.isArray(v) ? v.length > 0 : v !== '' && v !== null,
+    ),
+  )
+
+  if (priceMode.value && auth.hasEsm.value) {
+    const autoNames = getNamesInPriceRange()
+    if (autoNames.length > 0) {
+      performSearch(payload, autoNames)
+    }
+  } else if (selectedNames.value.length > 0) {
     performSearch(payload, selectedNames.value)
   }
 })
@@ -479,6 +625,8 @@ onMounted(async () => {
         :currentHillType="searchForm.hill_type"
         :defaultMinJumps="priceMode && auth.hasEsm.value ? 3 : 1"
         :activeSection="activeResultTab === 'chart' ? 'chart' : 'ranking'"
+        @widen-filters="widenFiltersAndRetry"
+        @reset-to-wc="resetToWorldCup"
       />
     </div>
 
@@ -492,8 +640,20 @@ onMounted(async () => {
       <p class="empty-desc">
         {{ t('search.emptyDesc') }}
       </p>
+      <div v-if="activeNarrowFiltersSummary.length > 0" class="empty-active-filters">
+        <span
+          v-for="chip in activeNarrowFiltersSummary"
+          :key="chip"
+          class="empty-filter-chip"
+        >
+          {{ chip }}
+        </span>
+      </div>
       <div class="empty-actions">
-        <button type="button" class="btn-preset-action" @click="resetToWorldCup">
+        <button type="button" class="btn-preset-action" @click="widenFiltersAndRetry">
+          {{ auth.isPro.value ? t('search.widenFiltersPro') : t('search.widenFiltersBasic') }}
+        </button>
+        <button type="button" class="btn-reset-action" @click="resetToWorldCup">
           {{ t('search.resetWc') }}
         </button>
         <button type="button" class="btn-reset-action" @click="clearAllCriteriaAndRetry">
@@ -630,8 +790,26 @@ onMounted(async () => {
   font-size: 0.92rem;
   color: var(--color-text-muted);
   max-width: 500px;
-  margin: 0 0 24px 0;
+  margin: 0 0 16px 0;
   line-height: 1.5;
+}
+
+.empty-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.empty-filter-chip {
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 9999px;
 }
 
 .empty-actions {
