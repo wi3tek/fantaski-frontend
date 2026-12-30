@@ -260,7 +260,7 @@ const resolvedCountry = computed(() => {
                   <th class="ko-col-name">{{ t('sessions.koThJumper') }}</th>
                   <th class="ko-col-num ko-col-dist">{{ t('sessions.koThDist') }}</th>
                   <th class="ko-col-num ko-col-pts">{{ t('sessions.koThPts') }}</th>
-                  <th v-if="auth.hasEsm.value" class="ko-col-num ko-hide-xs">{{ t('sessions.koThEsm') }}</th>
+                  <th v-if="auth.hasEsm.value" class="ko-col-num ko-col-esm ko-hide-xs" :title="t('common.priceEsmHint')">{{ t('sessions.koThEsm') }}</th>
                   <th class="ko-col-form ko-hide-sm">{{ t('sessions.koThForm') }}</th>
                 </tr>
               </thead>
@@ -600,6 +600,11 @@ const resolvedCountry = computed(() => {
 .ko-col-num {
   text-align: right !important;
   width: 72px;
+}
+
+.ko-col-esm {
+  width: 84px;
+  white-space: nowrap;
 }
 
 .ko-col-form {

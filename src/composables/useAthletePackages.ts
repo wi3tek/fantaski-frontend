@@ -97,6 +97,9 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     typeof window !== 'undefined' ? localStorage.getItem(ESM_SCOPE_STORAGE_KEY) : null
   const esmStatus = ref<EsmStatusResponse | null>(null)
   const esmSquadScope = ref<'starters' | 'all'>(savedScope === 'all' ? 'all' : 'starters')
+  // Domyślnie po wejściu na widok NIE podświetlamy składu ESM w tabeli.
+  // Aktywuje się opcjonalnie z pływającego menu porównywarki (toggle lub wybór własnego składu ESM).
+  const showEsmHighlight = ref(false)
   const isSyncingEsmInline = ref(false)
   const esmActionMessage = ref('')
   let esmMessageTimer: ReturnType<typeof setTimeout> | null = null
@@ -249,6 +252,7 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
 
   const clearSelection = () => {
     selectedAthletes.value = []
+    showEsmHighlight.value = false
   }
 
   const customSavedPackages = computed(() =>
@@ -281,8 +285,36 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     showToast(t('sessionDetail.pkgSavedToast', { name }), 'success')
   }
 
-  const applyPackageToSelection = (athletes: string[]) => {
+  const applyPackageToSelection = (athletes: string[], squadId?: string) => {
     selectedAthletes.value = [...athletes.slice(0, maxSelected)]
+    if (squadId && squadId.startsWith('esm_my_')) {
+      showEsmHighlight.value = true
+    }
+  }
+
+  const removeSquadFromSelection = (athletes: string[], squadId?: string) => {
+    const toRemove = new Set(athletes.map((name) => normalizeAthName(name)).filter(Boolean))
+    if (toRemove.size > 0) {
+      selectedAthletes.value = selectedAthletes.value.filter(
+        (name) => !toRemove.has(normalizeAthName(name)),
+      )
+    }
+    if (squadId && squadId.startsWith('esm_my_')) {
+      showEsmHighlight.value = false
+    }
+  }
+
+  const isSquadApplied = (athletes: string[]): boolean => {
+    const normalizedSquad = Array.from(
+      new Set(athletes.map((name) => normalizeAthName(name)).filter(Boolean)),
+    )
+    if (normalizedSquad.length === 0) return false
+    const selectedSet = new Set(selectedAthletes.value.map((name) => normalizeAthName(name)))
+    return normalizedSquad.every((name) => selectedSet.has(name))
+  }
+
+  const toggleEsmHighlight = () => {
+    showEsmHighlight.value = !showEsmHighlight.value
   }
 
   const startEditPackage = (pkg: { id: string; name: string; athletes: string[] }) => {
@@ -405,19 +437,29 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     return { codes, names }
   })
 
-  const isEsmStarter = (athlete: any): boolean => {
+  const isEsmStarterRaw = (athlete: any): boolean => {
     if (athlete?.fis_code != null && esmStarterLookup.value.codes.has(Number(athlete.fis_code))) {
       return true
     }
     return esmStarterLookup.value.names.has(normalizeAthName(athlete?.name))
   }
 
-  const isEsmBench = (athlete: any): boolean => {
-    if (isEsmStarter(athlete)) return false
+  const isEsmBenchRaw = (athlete: any): boolean => {
+    if (isEsmStarterRaw(athlete)) return false
     if (athlete?.fis_code != null && esmBenchLookup.value.codes.has(Number(athlete.fis_code))) {
       return true
     }
     return esmBenchLookup.value.names.has(normalizeAthName(athlete?.name))
+  }
+
+  const isEsmStarter = (athlete: any): boolean => {
+    if (!showEsmHighlight.value) return false
+    return isEsmStarterRaw(athlete)
+  }
+
+  const isEsmBench = (athlete: any): boolean => {
+    if (!showEsmHighlight.value) return false
+    return isEsmBenchRaw(athlete)
   }
 
   const setEsmSquadScope = (scope: 'starters' | 'all') => {
@@ -543,6 +585,7 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     pricesMap,
     esmStatus,
     esmSquadScope,
+    showEsmHighlight,
     isSyncingEsmInline,
     esmActionMessage,
     // computed
@@ -567,12 +610,15 @@ export function useAthletePackages(options: UseAthletePackagesOptions) {
     clearSelection,
     saveCurrentPackage,
     applyPackageToSelection,
+    removeSquadFromSelection,
+    isSquadApplied,
     startEditPackage,
     cancelEditPackage,
     saveEditedPackage,
     deletePackage,
     isEsmStarter,
     isEsmBench,
+    toggleEsmHighlight,
     setEsmSquadScope,
     fetchEsmStatus,
     syncEsmInline,

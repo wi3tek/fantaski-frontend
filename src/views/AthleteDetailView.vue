@@ -154,7 +154,12 @@ const loadAthleteData = async (fisCodeRaw: string | string[] | undefined) => {
 
     if (engineRes.status === 'fulfilled' && engineRes.value && engineRes.value.ok) {
       enginePriceData.value = await engineRes.value.json()
-      selectedPriceTab.value = enginePriceData.value?.default_tier ?? null
+      selectedPriceTab.value =
+        auth.hasEsm.value && athlete.value?.price != null
+          ? 'ESM'
+          : (enginePriceData.value?.default_tier ?? null)
+    } else if (auth.hasEsm.value && athlete.value?.price != null) {
+      selectedPriceTab.value = 'ESM'
     }
   } catch (e) {
     console.error('Error loading athlete detail:', e)
@@ -207,12 +212,25 @@ const activeEngineTierForKpi = computed<EngineTier | null>(() => {
   return null
 })
 
+const enginePriceRef = computed<{ tier: EngineTier; value: number } | null>(() => {
+  const tier = activeEngineTierForKpi.value
+  if (!tier) return null
+  const curr = enginePriceData.value?.series?.[tier]?.summary?.current_price
+  if (curr == null || !Number.isFinite(Number(curr))) return null
+  return { tier, value: Number(curr) }
+})
+
 const headerPriceInfo = computed<{
+  label: string
   value: number
   delta: number | null
+  source: 'ESM' | EngineTier
   hint: string
+  engineRef: { tier: EngineTier; value: number } | null
 } | null>(() => {
-  if (selectedPriceTab.value === 'ESM' && auth.hasEsm.value && athlete.value?.price != null) {
+  // Dla kont z podpiętym ESM głównym KPI jest zawsze cena ESM (jeśli istnieje dla skoczka),
+  // a obok/poniżej pokazujemy jawną wycenę FantaSKI WC/COC/FC (jeśli jest w engine-price-history).
+  if (auth.hasEsm.value && athlete.value?.price != null) {
     const esmDelta =
       typeof athlete.value.price_delta === 'number' && Number.isFinite(athlete.value.price_delta)
         ? athlete.value.price_delta
@@ -220,9 +238,12 @@ const headerPriceInfo = computed<{
           ? Number((Number(athlete.value.price) - Number(athlete.value.previous_price)).toFixed(1))
           : null
     return {
+      label: t('athleteDetail.kpi.priceEsmLabel'),
       value: Number(athlete.value.price),
       delta: esmDelta,
+      source: 'ESM',
       hint: t('athleteDetail.kpi.priceHintEsm'),
+      engineRef: enginePriceRef.value,
     }
   }
 
@@ -242,24 +263,13 @@ const headerPriceInfo = computed<{
             ? t('athleteDetail.enginePriceHistory.tierFc')
             : t('athleteDetail.enginePriceHistory.tierCoc')
       return {
+        label: t('athleteDetail.kpi.priceEngineLabel', { tier }),
         value: Number(curr),
         delta: lastDelta,
+        source: tier,
         hint: t('athleteDetail.kpi.priceHintTier', { tier: tierLabel }),
+        engineRef: null,
       }
-    }
-  }
-
-  if (auth.hasEsm.value && athlete.value?.price != null) {
-    const esmDelta =
-      typeof athlete.value.price_delta === 'number' && Number.isFinite(athlete.value.price_delta)
-        ? athlete.value.price_delta
-        : athlete.value.previous_price != null
-          ? Number((Number(athlete.value.price) - Number(athlete.value.previous_price)).toFixed(1))
-          : null
-    return {
-      value: Number(athlete.value.price),
-      delta: esmDelta,
-      hint: t('athleteDetail.kpi.priceHintEsm'),
     }
   }
 
@@ -499,12 +509,26 @@ const formatPoints = (val: number | string | null | undefined): string => {
 
           <StatCard
             v-if="showPrice && headerPriceInfo"
-            :label="t('athleteDetail.fantasyPrice')"
+            :label="headerPriceInfo.label"
             :value="headerPriceInfo.value.toFixed(1)"
             :delta="formattedPriceDelta"
           >
             <template #footer>
-              {{ headerPriceInfo.hint }}
+              <div class="kpi-price-footer">
+                <span
+                  class="kpi-source-tag"
+                  :class="headerPriceInfo.source === 'ESM' ? 'is-esm' : 'is-engine'"
+                >
+                  {{ headerPriceInfo.source === 'ESM' ? 'ESM' : `FantaSKI ${headerPriceInfo.source}` }}
+                </span>
+                <span v-if="headerPriceInfo.engineRef" class="kpi-engine-ref tabular-nums">
+                  <span class="kpi-engine-ref-label">
+                    {{ t('athleteDetail.kpi.priceEngineRef', { tier: headerPriceInfo.engineRef.tier }) }}
+                  </span>
+                  <strong>{{ headerPriceInfo.engineRef.value.toFixed(1) }}</strong>
+                </span>
+                <span v-else>{{ headerPriceInfo.hint }}</span>
+              </div>
             </template>
           </StatCard>
         </div>
@@ -883,6 +907,49 @@ const formatPoints = (val: number | string | null | undefined): string => {
 
 .kpi-grid-4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.kpi-price-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kpi-source-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+}
+
+.kpi-source-tag.is-esm {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+}
+
+.kpi-source-tag.is-engine {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  border: 1px solid var(--color-info-border);
+}
+
+.kpi-engine-ref {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 0.74rem;
+  color: var(--color-text-secondary);
+}
+
+.kpi-engine-ref strong {
+  color: var(--color-text);
+  font-weight: 700;
 }
 
 .form-row {

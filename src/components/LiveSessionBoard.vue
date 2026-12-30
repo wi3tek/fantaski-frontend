@@ -4,12 +4,24 @@ import CountryFlag from '@/components/CountryFlag.vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
+import TcsKoPairPopover, {
+  type TcsKoPopoverAnchor,
+  type TcsKoSessionJumperResult,
+} from '@/components/TcsKoPairPopover.vue'
 import MediaStatsModal from '@/components/MediaStatsModal.vue'
 import SquadComparatorFloating from '@/components/SquadComparatorFloating.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import { useAthletePackages } from '@/composables/useAthletePackages'
+import {
+  useTcsKoPairings,
+  normalizeFisCode,
+  normalizeKoName,
+  type TcsKoContext,
+  type TcsKoJumper,
+  type TcsKoPairLookup,
+} from '@/composables/useTcsKoPairings'
 
 const props = withDefaults(
   defineProps<{
@@ -274,6 +286,7 @@ const {
   justSavedPackageId,
   esmStatus,
   esmSquadScope,
+  showEsmHighlight,
   isSyncingEsmInline,
   esmActionMessage,
   currentSelectionPrice,
@@ -291,12 +304,14 @@ const {
   clearSelection,
   saveCurrentPackage,
   applyPackageToSelection,
+  removeSquadFromSelection,
   startEditPackage,
   cancelEditPackage,
   saveEditedPackage,
   deletePackage,
   isEsmStarter,
   isEsmBench,
+  toggleEsmHighlight,
   setEsmSquadScope,
   syncEsmInline,
   initPackages,
@@ -1043,6 +1058,180 @@ const openKoModalFromLive = () => {
   }
 }
 
+const tcsKoContext = computed<TcsKoContext | null>(() => {
+  if (isCodexOverrideActive.value) return null
+  const s = resolvedLiveSession.value
+  if (!s) return null
+  return {
+    place: s.event_place || displayEventPlace.value || null,
+    country: s.event_country || displayEventCountry.value || null,
+    date: s.date || displayEventDate.value || null,
+    season: s.season || null,
+    eventId: s.event_id || null,
+    categoryCode: s.category_code || null,
+    sessionType: s.session_type || null,
+    roundCode: snapshot.value?.round_code || s.round_code || null,
+    compType: s.type || null,
+    title: s.title || null,
+    gender: snapshot.value?.raceinfo?.gender || null,
+    isTeam: Boolean(snapshot.value?.raceinfo?.team),
+    isTcsKo: Boolean(s.is_tcs_ko),
+    tournamentTag: s.tournament_tag || null,
+  }
+})
+
+const { findPairForAthlete: findKoPairForAthlete } = useTcsKoPairings(tcsKoContext)
+
+const koPopoverState = ref<{
+  open: boolean
+  lookup: TcsKoPairLookup | null
+  anchor: TcsKoPopoverAnchor | null
+  athleteKey: string
+}>({
+  open: false,
+  lookup: null,
+  anchor: null,
+  athleteKey: '',
+})
+
+const getKoAthleteKey = (entry: { fis_code?: string | number | null; name?: string | null }): string =>
+  normalizeFisCode(entry?.fis_code) || normalizeKoName(entry?.name)
+
+const isActiveKoPopoverEntry = (entry: LiveEntry): boolean =>
+  koPopoverState.value.open && koPopoverState.value.athleteKey === getKoAthleteKey(entry)
+
+const closeKoPairPopover = () => {
+  koPopoverState.value = { open: false, lookup: null, anchor: null, athleteKey: '' }
+}
+
+const openKoPairPopover = (entry: LiveEntry, event: MouseEvent) => {
+  const lookup = findKoPairForAthlete(entry)
+  if (!lookup) return
+  const key = getKoAthleteKey(entry)
+  if (koPopoverState.value.open && koPopoverState.value.athleteKey === key) {
+    closeKoPairPopover()
+    return
+  }
+  const el = event.currentTarget as HTMLElement | null
+  const rect = el?.getBoundingClientRect()
+  koPopoverState.value = {
+    open: true,
+    lookup,
+    anchor: rect
+      ? {
+          top: rect.top,
+          left: rect.left,
+          bottom: rect.bottom,
+          right: rect.right,
+          width: rect.width,
+          height: rect.height,
+        }
+      : null,
+    athleteKey: key,
+  }
+}
+
+const openFullKoModalFromPopover = () => {
+  closeKoPairPopover()
+  openKoModalFromLive()
+}
+
+const isLiveTrialRound = computed(() => {
+  const rc = String(snapshot.value?.round_code || '').trim().toLowerCase()
+  const st = String(resolvedLiveSession.value?.session_type || '').trim().toUpperCase()
+  return rc === 'tr' || rc === 'trial' || st === 'TRIAL'
+})
+
+const isLiveTrainingRound = computed(() => {
+  const rc = String(snapshot.value?.round_code || '').trim().toLowerCase()
+  const st = String(resolvedLiveSession.value?.session_type || '').trim().toUpperCase()
+  return ['t1', 't2', 't3', 't4'].includes(rc) || st === 'TRAINING'
+})
+
+const koPopoverContextLabel = computed(() => {
+  if (isLiveTrialRound.value) return t('sessions.koPairTrialContext')
+  if (isLiveTrainingRound.value) return t('sessions.koPairTrainingContext')
+  return t('sessions.koPairCompContext')
+})
+
+const koPopoverDuelRoundLabel = computed(() => {
+  if (isLiveTrialRound.value) return t('sessions.koPairTrialContext')
+  if (isLiveTrainingRound.value) return t('sessions.koPairTrainingContext')
+  return t('sessions.koPairRound1Context')
+})
+
+const liveEntriesIndex = computed(() => {
+  const byFis = new Map<string, LiveEntry>()
+  const byName = new Map<string, LiveEntry>()
+  for (const e of liveEntries.value) {
+    const fc = normalizeFisCode(e.fis_code)
+    if (fc && !byFis.has(fc)) byFis.set(fc, e)
+    const norm = normalizeKoName(e.name)
+    if (norm && !byName.has(norm)) byName.set(norm, e)
+  }
+  return { byFis, byName }
+})
+
+const resolveLiveKoJumperResult = (jumper: TcsKoJumper): TcsKoSessionJumperResult => {
+  const { byFis, byName } = liveEntriesIndex.value
+  const fc = normalizeFisCode(jumper.fis_code)
+  const entry = (fc ? byFis.get(fc) : null) || byName.get(normalizeKoName(jumper.name))
+
+  const sessionStillActive =
+    isLivePollingState.value || (props.embedded && snapshot.value?.state === 'IDLE')
+
+  if (!entry) {
+    return { state: sessionStillActive ? 'waiting' : 'none' }
+  }
+
+  const statusStr = String(entry.status || '').trim()
+  const statusUp = statusStr.toUpperCase()
+  const isNonOkStatus = Boolean(
+    statusUp && !['OK', 'CLASSIFIED', 'FIN', 'Q', 'QUALIFIED'].includes(statusUp),
+  )
+  if (isNonOkStatus) {
+    return { state: 'status', statusLabel: statusStr }
+  }
+
+  if (isEntryOnBar(entry)) {
+    return { state: 'on_bar' }
+  }
+
+  const jumps = Array.isArray(entry.jumps) ? entry.jumps : []
+  const j0 = jumps[0] || null
+  const duelPoints =
+    j0?.points != null
+      ? Number(j0.points)
+      : jumps.length <= 1 && entry.total_points != null
+        ? Number(entry.total_points)
+        : null
+  const distance = j0?.distance != null ? Number(j0.distance) : null
+  const totalPoints = entry.total_points != null ? Number(entry.total_points) : null
+  const rank =
+    entry.rank != null && entry.rank > 0
+      ? Number(entry.rank)
+      : j0?.rank != null && j0.rank > 0
+        ? Number(j0.rank)
+        : null
+
+  if (distance != null || duelPoints != null || totalPoints != null) {
+    return {
+      state: 'jumped',
+      rank,
+      distance,
+      duelPoints,
+      totalPoints,
+      eliminated: Boolean(entry.eliminated),
+    }
+  }
+
+  if (isEntryNext(entry)) {
+    return { state: 'next' }
+  }
+
+  return { state: sessionStillActive || !allJumpersFinished.value ? 'waiting' : 'none' }
+}
+
 const formatSigned = (val?: number | null, digits = 1): string => {
   if (val == null || Number.isNaN(Number(val))) return ''
   const n = Number(val)
@@ -1359,6 +1548,7 @@ watch(
   () => props.sessionId,
   (nextSid, prevSid) => {
     if (nextSid !== prevSid && !isUnmounted) {
+      closeKoPairPopover()
       snapshot.value = null
       fetchLiveSnapshot({ silent: false })
     }
@@ -2365,6 +2555,18 @@ onUnmounted(() => {
                 <strong class="ath-surname">{{ splitJumperName(athlete.name).surname }}</strong>
                 <template v-if="splitJumperName(athlete.name).given"> {{ splitJumperName(athlete.name).given }}</template>
               </span>
+              <button
+                v-if="findKoPairForAthlete(athlete)"
+                type="button"
+                class="ko-pair-btn compact"
+                :class="{ active: isActiveKoPopoverEntry(athlete) }"
+                data-ko-pair-trigger="true"
+                :title="t('sessions.koShowPairTitle')"
+                :aria-label="t('sessions.koShowPairAria', { name: athlete.name })"
+                @click.stop="openKoPairPopover(athlete, $event)"
+              >
+                <AppIcon name="swords" :size="12" />
+              </button>
               <span v-if="isEntryOnBar(athlete)" class="live-state-pill is-onbar compact">{{ t('live.statusOnBar') }}</span>
               <span v-else-if="isEntryNext(athlete)" class="live-state-pill is-next compact">{{ t('live.statusNext') }}</span>
               <span v-if="athlete.eliminated" class="elim-badge">{{ t('live.eliminatedR1Tag') }}</span>
@@ -2413,7 +2615,7 @@ onUnmounted(() => {
               <th class="th-bib sj-num">{{ t('sessionDetail.thBib') }}</th>
               <th class="th-name">{{ t('sessionDetail.thName') }}</th>
               <th class="th-country sj-center">{{ t('common.country') }}</th>
-              <th v-if="auth.hasEsm.value" class="th-price sj-num">{{ t('common.price') }}</th>
+              <th v-if="auth.hasEsm.value" class="th-price sj-num" :title="t('common.priceEsmHint')">{{ t('common.priceEsm') }}</th>
               <th v-if="fisTab === 'ranking' || fisTab === 'speed'" class="th-num">{{ t('live.speed') }}</th>
               <th v-if="fisTab === 'ranking' || fisTab === 'distance'" class="th-num">{{ t('live.wind') }}</th>
               <th v-if="fisTab === 'ranking'" class="th-num">{{ t('live.gate') }}</th>
@@ -2486,51 +2688,65 @@ onUnmounted(() => {
                 <span class="bib-clean">{{ athlete.bib ?? '-' }}</span>
               </td>
               <td class="td-name">
-                <RouterLink
-                  v-if="athlete.fis_code"
-                  :to="`/athletes/${athlete.fis_code}`"
-                  class="athlete-link"
-                  @click.stop
-                >
-                  <strong class="ath-surname">{{ splitJumperName(athlete.name).surname }}</strong>
-                  <template v-if="splitJumperName(athlete.name).given"> {{ splitJumperName(athlete.name).given }}</template>
-                </RouterLink>
-                <span v-else class="athlete-name-plain">
-                  <strong class="ath-surname">{{ splitJumperName(athlete.name).surname }}</strong>
-                  <template v-if="splitJumperName(athlete.name).given"> {{ splitJumperName(athlete.name).given }}</template>
-                </span>
-                <span v-if="isEntryOnBar(athlete)" class="live-state-pill is-onbar">
-                  {{ t('live.statusOnBar') }}
-                </span>
-                <span v-else-if="isEntryNext(athlete)" class="live-state-pill is-next">
-                  {{ t('live.statusNext') }}
-                </span>
-                <span v-else-if="isEntryFinished(athlete)" class="live-state-pill is-done">
-                  {{ t('live.statusFinished') }}
-                </span>
-                <span v-if="athlete.eliminated" class="elim-badge">
-                  {{ t('live.eliminatedR1Tag') }}
-                </span>
-                <span
-                  v-if="athlete.status && athlete.status !== 'OK' && athlete.status !== 'Classified'"
-                  class="status-dns"
-                >
-                    {{ athlete.status }}
+                <div class="td-name-inner">
+                  <RouterLink
+                    v-if="athlete.fis_code"
+                    :to="`/athletes/${athlete.fis_code}`"
+                    class="athlete-link"
+                    @click.stop
+                  >
+                    <strong class="ath-surname">{{ splitJumperName(athlete.name).surname }}</strong>
+                    <template v-if="splitJumperName(athlete.name).given"> {{ splitJumperName(athlete.name).given }}</template>
+                  </RouterLink>
+                  <span v-else class="athlete-name-plain">
+                    <strong class="ath-surname">{{ splitJumperName(athlete.name).surname }}</strong>
+                    <template v-if="splitJumperName(athlete.name).given"> {{ splitJumperName(athlete.name).given }}</template>
                   </span>
-                <span
-                  v-if="isEsmStarter(athlete)"
-                  class="sj-micro-tag esm-tag-inline"
-                  :title="t('sessionDetail.esmStarterTitle')"
-                >
-                    {{ t('sessionDetail.esmShort') }}
+                  <button
+                    v-if="findKoPairForAthlete(athlete)"
+                    type="button"
+                    class="ko-pair-btn"
+                    :class="{ active: isActiveKoPopoverEntry(athlete) }"
+                    data-ko-pair-trigger="true"
+                    :title="t('sessions.koShowPairTitle')"
+                    :aria-label="t('sessions.koShowPairAria', { name: athlete.name })"
+                    @click.stop="openKoPairPopover(athlete, $event)"
+                  >
+                    <AppIcon name="swords" :size="13" />
+                  </button>
+                  <span v-if="isEntryOnBar(athlete)" class="live-state-pill is-onbar">
+                    {{ t('live.statusOnBar') }}
                   </span>
-                <span
-                  v-else-if="isEsmBench(athlete)"
-                  class="sj-micro-tag esm-tag-inline muted"
-                  :title="t('sessionDetail.esmBenchTitle')"
-                >
-                    {{ t('sessionDetail.esmBenchShort') }}
+                  <span v-else-if="isEntryNext(athlete)" class="live-state-pill is-next">
+                    {{ t('live.statusNext') }}
                   </span>
+                  <span v-else-if="isEntryFinished(athlete)" class="live-state-pill is-done">
+                    {{ t('live.statusFinished') }}
+                  </span>
+                  <span v-if="athlete.eliminated" class="elim-badge">
+                    {{ t('live.eliminatedR1Tag') }}
+                  </span>
+                  <span
+                    v-if="athlete.status && athlete.status !== 'OK' && athlete.status !== 'Classified'"
+                    class="status-dns"
+                  >
+                      {{ athlete.status }}
+                    </span>
+                  <span
+                    v-if="isEsmStarter(athlete)"
+                    class="sj-micro-tag esm-tag-inline"
+                    :title="t('sessionDetail.esmStarterTitle')"
+                  >
+                      {{ t('sessionDetail.esmShort') }}
+                    </span>
+                  <span
+                    v-else-if="isEsmBench(athlete)"
+                    class="sj-micro-tag esm-tag-inline muted"
+                    :title="t('sessionDetail.esmBenchTitle')"
+                  >
+                      {{ t('sessionDetail.esmBenchShort') }}
+                    </span>
+                </div>
               </td>
               <td class="td-country sj-center">
                 <CountryFlag v-if="athlete.country" :code="athlete.country" size="sm" />
@@ -2650,6 +2866,7 @@ onUnmounted(() => {
       :just-saved-package-id="justSavedPackageId"
       :esm-status="esmStatus"
       :esm-squad-scope="esmSquadScope"
+      :show-esm-highlight="showEsmHighlight"
       :is-syncing-esm-inline="isSyncingEsmInline"
       :esm-action-message="esmActionMessage"
       :current-selection-price="currentSelectionPrice"
@@ -2669,6 +2886,8 @@ onUnmounted(() => {
       @clear-selection="clearSelection"
       @save-package="saveCurrentPackage"
       @apply-squad="applyPackageToSelection"
+      @unselect-squad="removeSquadFromSelection"
+      @toggle-esm-highlight="toggleEsmHighlight"
       @start-edit="startEditPackage"
       @cancel-edit="cancelEditPackage"
       @save-edit="saveEditedPackage"
@@ -2681,6 +2900,17 @@ onUnmounted(() => {
       :open="Boolean(koModalTarget)"
       :target="koModalTarget"
       @close="koModalTarget = null"
+    />
+
+    <TcsKoPairPopover
+      :open="koPopoverState.open"
+      :pair-lookup="koPopoverState.lookup"
+      :anchor-rect="koPopoverState.anchor"
+      :session-context-label="koPopoverContextLabel"
+      :duel-round-label="koPopoverDuelRoundLabel"
+      :resolve-jumper-result="resolveLiveKoJumperResult"
+      @close="closeKoPairPopover"
+      @open-full-modal="openFullKoModalFromPopover"
     />
 
     <MediaStatsModal
@@ -5593,5 +5823,40 @@ tr.row-on-bar:not(.row-selected) td:first-child {
   .live-results-card.lite {
     padding: 8px 8px;
   }
+}
+
+.td-name-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.ko-pair-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.ko-pair-btn.compact {
+  width: 19px;
+  height: 19px;
+}
+
+.ko-pair-btn:hover,
+.ko-pair-btn.active {
+  background: var(--color-primary-soft);
+  border-color: var(--color-border);
+  color: var(--color-primary);
 }
 </style>

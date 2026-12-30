@@ -17,6 +17,7 @@ const props = withDefaults(
     justSavedPackageId?: string | null
     esmStatus: EsmStatusResponse | null
     esmSquadScope: 'starters' | 'all'
+    showEsmHighlight?: boolean
     isSyncingEsmInline: boolean
     esmActionMessage: string
     currentSelectionPrice: number
@@ -39,6 +40,7 @@ const props = withDefaults(
   {
     visible: true,
     justSavedPackageId: null,
+    showEsmHighlight: false,
     scoreUnit: '',
     showPoints: true,
     maxSelected: 8,
@@ -52,7 +54,9 @@ const emit = defineEmits<{
   toggleAthlete: [name: string]
   clearSelection: []
   savePackage: []
-  applySquad: [athletes: string[]]
+  applySquad: [athletes: string[], squadId?: string]
+  unselectSquad: [athletes: string[], squadId?: string]
+  toggleEsmHighlight: []
   startEdit: [squad: ComparisonSquadCard]
   cancelEdit: []
   saveEdit: []
@@ -69,6 +73,24 @@ const isPillPulsing = ref(false)
 let pulseTimer: ReturnType<typeof setTimeout> | null = null
 
 const unitLabel = computed(() => props.scoreUnit || t('common.ptsWc'))
+
+const normalizeName = (name?: string | null): string =>
+  (name || '').trim().replace(/\s+/g, ' ').toUpperCase()
+
+const selectedNamesSet = computed(
+  () => new Set(props.selectedAthletes.map((name) => normalizeName(name)).filter(Boolean)),
+)
+
+const isMyEsmSquad = (sq: ComparisonSquadCard): boolean => sq.id.startsWith('esm_my_')
+
+const isSquadApplied = (sq: ComparisonSquadCard): boolean => {
+  const names = Array.from(new Set(sq.athletes.map((name) => normalizeName(name)).filter(Boolean)))
+  if (names.length === 0) return false
+  return names.every((name) => selectedNamesSet.value.has(name))
+}
+
+const isSquadActiveInTable = (sq: ComparisonSquadCard): boolean =>
+  isSquadApplied(sq) || (Boolean(props.showEsmHighlight) && isMyEsmSquad(sq))
 
 const formatPts = (pts: number): string => {
   if (props.formatPoints) return props.formatPoints(pts)
@@ -180,8 +202,8 @@ onBeforeUnmount(() => {
             <span v-if="selectedAthletes.length > 0 && showPoints" class="scf-header-pts tabular-nums">
               +{{ formatPts(currentSelectionPoints) }} {{ unitLabel }}
             </span>
-            <span v-if="selectedAthletes.length > 0 && currentSelectionPrice > 0" class="scf-header-price tabular-nums">
-              {{ currentSelectionPrice.toFixed(1) }}
+            <span v-if="selectedAthletes.length > 0 && currentSelectionPrice > 0" class="scf-header-price tabular-nums" :title="t('common.priceEsmHint')">
+              ESM {{ currentSelectionPrice.toFixed(1) }}
             </span>
           </div>
 
@@ -239,8 +261,8 @@ onBeforeUnmount(() => {
                   <span v-if="showPoints" class="scf-metric-chip pts tabular-nums">
                     +{{ formatPts(currentSelectionPoints) }} {{ unitLabel }}
                   </span>
-                  <span v-if="currentSelectionPrice > 0" class="scf-metric-chip price tabular-nums">
-                    {{ t('common.cost') }}: {{ currentSelectionPrice.toFixed(1) }}
+                  <span v-if="currentSelectionPrice > 0" class="scf-metric-chip price tabular-nums" :title="t('common.priceEsmHint')">
+                    {{ t('common.priceEsm') }}: {{ currentSelectionPrice.toFixed(1) }}
                   </span>
                 </div>
                 <button
@@ -344,6 +366,17 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
                 <button
+                  v-if="esmStatus?.my_team"
+                  type="button"
+                  class="scf-btn-esm-hl"
+                  :class="{ active: showEsmHighlight }"
+                  :aria-pressed="showEsmHighlight"
+                  :title="t('sessionDetail.highlightEsmTitle')"
+                  @click="emit('toggleEsmHighlight')"
+                >
+                  <span>{{ showEsmHighlight ? '★ ' + t('sessionDetail.highlightEsmOff') : '☆ ' + t('sessionDetail.highlightEsmOn') }}</span>
+                </button>
+                <button
                   type="button"
                   class="scf-btn-esm-sync"
                   :disabled="isSyncingEsmInline"
@@ -369,6 +402,7 @@ onBeforeUnmount(() => {
                     showPoints &&
                     bestPackagePoints > 0 &&
                     calcPackagePoints(sq.athletes) === bestPackagePoints,
+                  'is-applied': editingPackageId !== sq.id && isSquadActiveInTable(sq),
                   'is-editing': editingPackageId === sq.id,
                   'is-just-saved': justSavedPackageId === sq.id,
                 }"
@@ -413,31 +447,28 @@ onBeforeUnmount(() => {
                     </div>
                     <div class="scf-card-actions">
                       <button
+                        v-if="!isSquadActiveInTable(sq)"
                         type="button"
                         class="scf-btn-mini"
                         :title="t('sessionDetail.showInTableTitle')"
-                        @click="emit('applySquad', sq.athletes)"
+                        @click="emit('applySquad', sq.athletes, sq.id)"
                       >
                         {{ t('sessionDetail.showInTable') }}
                       </button>
-                      <button
-                        v-if="sq.removable"
-                        type="button"
-                        class="scf-btn-icon"
-                        :title="t('sessionDetail.editSquadTitle')"
-                        @click="emit('startEdit', sq)"
-                      >
-                        ✏️
-                      </button>
-                      <button
-                        v-if="sq.removable"
-                        type="button"
-                        class="scf-btn-icon danger"
-                        :title="t('sessionDetail.delSquadTitle')"
-                        @click="emit('deleteSquad', sq.id)"
-                      >
-                        🗑️
-                      </button>
+                      <template v-else>
+                        <span class="scf-applied-pill">
+                          ✓ {{ t('sessionDetail.squadInTable') }}
+                        </span>
+                        <button
+                          type="button"
+                          class="scf-btn-unselect"
+                          :title="t('sessionDetail.unselectSquadTitle')"
+                          :aria-label="t('sessionDetail.unselectSquadAria')"
+                          @click="emit('unselectSquad', sq.athletes, sq.id)"
+                        >
+                          ✕
+                        </button>
+                      </template>
                     </div>
                   </template>
                 </div>
@@ -519,6 +550,28 @@ onBeforeUnmount(() => {
                       ✕
                     </button>
                   </span>
+                </div>
+
+                <!-- Oddzielony pasek zarządzania zapisaną paczką (edycja / trwałe usunięcie) -->
+                <div v-if="sq.removable && editingPackageId !== sq.id" class="scf-card-footer">
+                  <button
+                    type="button"
+                    class="scf-footer-btn"
+                    :title="t('sessionDetail.editSquadTitle')"
+                    @click="emit('startEdit', sq)"
+                  >
+                    <span>✏️</span>
+                    <span>{{ t('sessionDetail.editSquadShort') }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="scf-footer-btn danger"
+                    :title="t('sessionDetail.delSquadTitle')"
+                    @click="emit('deleteSquad', sq.id)"
+                  >
+                    <span>🗑️</span>
+                    <span>{{ t('sessionDetail.delSquadPermanent') }}</span>
+                  </button>
                 </div>
               </article>
             </div>
@@ -1183,6 +1236,35 @@ onBeforeUnmount(() => {
   color: #ffffff;
 }
 
+.scf-btn-esm-hl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.scf-btn-esm-hl:hover {
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
+.scf-btn-esm-hl.active {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
 .scf-btn-esm-sync {
   display: inline-flex;
   align-items: center;
@@ -1237,6 +1319,12 @@ onBeforeUnmount(() => {
   border-color: var(--color-warning-border);
   background: var(--color-surface);
   box-shadow: inset 3px 0 0 var(--color-warning);
+}
+
+.scf-card.is-applied {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+  box-shadow: inset 3px 0 0 var(--color-primary);
 }
 
 .scf-card.is-editing {
@@ -1336,6 +1424,84 @@ onBeforeUnmount(() => {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: #ffffff;
+}
+
+.scf-applied-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-primary);
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.scf-btn-unselect {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.scf-btn-unselect:hover {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger-text);
+}
+
+.scf-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--color-border);
+}
+
+.scf-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.scf-footer-btn:hover {
+  background: var(--color-border-subtle);
+  color: var(--color-text);
+}
+
+.scf-footer-btn.danger:hover {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger-text);
 }
 
 .scf-btn-icon {

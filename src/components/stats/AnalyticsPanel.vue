@@ -695,7 +695,7 @@ const emptyRowColspan = computed(() => {
           <div class="insight-body">
             <h4 class="insight-name">{{ statisticalLeaders.mostEfficient.name }}</h4>
             <div class="insight-meta">
-              <span class="insight-tag">{{ t('common.price') }}: {{ Number(statisticalLeaders.mostEfficient.price).toFixed(1) }}</span>
+              <span class="insight-tag" :title="t('common.priceEsmHint')">{{ t('common.priceEsm') }}: {{ Number(statisticalLeaders.mostEfficient.price).toFixed(1) }}</span>
               <span class="insight-tag">{{ t('analytics.avgPtsShort') }}: {{ statisticalLeaders.mostEfficient.avgPoints.toFixed(1) }}</span>
               <span class="insight-tag">{{ t('analytics.avgPosShort') }}: {{ statisticalLeaders.mostEfficient.avgRank?.toFixed(1) }}</span>
             </div>
@@ -891,8 +891,8 @@ const emptyRowColspan = computed(() => {
                 }}</span>
                 <strong class="amc-athlete-name">{{ stat.name }}</strong>
               </div>
-              <span v-if="auth.hasEsm.value && stat.price != null" class="amc-price-tag tabular-nums">
-                {{ Number(stat.price).toFixed(1) }}
+              <span v-if="auth.hasEsm.value && stat.price != null" class="amc-price-tag tabular-nums" :title="t('common.priceEsmHint')">
+                ESM {{ Number(stat.price).toFixed(1) }}
               </span>
             </div>
             <div class="amc-badges-row">

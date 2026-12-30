@@ -10,6 +10,20 @@ import { useI18n } from '@/i18n'
 import { useAthletePackages } from '@/composables/useAthletePackages'
 import { useTableDensity } from '@/composables/useTableDensity'
 import SquadComparatorFloating from '@/components/SquadComparatorFloating.vue'
+import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
+import TcsKoPairPopover, {
+  type TcsKoPopoverAnchor,
+  type TcsKoSessionJumperResult,
+  type TcsKoSessionTab,
+} from '@/components/TcsKoPairPopover.vue'
+import {
+  useTcsKoPairings,
+  normalizeFisCode,
+  normalizeKoName,
+  type TcsKoContext,
+  type TcsKoJumper,
+  type TcsKoPairLookup,
+} from '@/composables/useTcsKoPairings'
 
 interface WeekendCell {
   session_id: string
@@ -163,6 +177,219 @@ const activePopover = ref<{
 // Modal zbiorczy wszystkich skoków zawodnika w weekendzie
 const activeAthleteModal = ref<WeekendAthlete | null>(null)
 
+// TCS K.O. podgląd pary + pełny modal
+const koTarget = ref<TcsKoTarget | null>(null)
+const koContext = computed<TcsKoContext | null>(() => {
+  const s = summary.value
+  if (!s) return null
+  const firstTitle = s.columns.find((c) => c.title)?.title || null
+  return {
+    place: s.place || null,
+    country: s.country || null,
+    date: s.date_range?.max || s.date_range?.min || null,
+    season: s.season || null,
+    eventId: s.event_id || null,
+    categoryCode: s.category_code || null,
+    title: firstTitle,
+  }
+})
+
+const { response: koResponse, findPairForAthlete: findKoPairForAthlete } =
+  useTcsKoPairings(koContext)
+
+interface KoWeekendOverlaySession {
+  key: string
+  label: string
+  duelRoundLabel: string
+  jumpCol: WeekendColumn
+  totalCol?: WeekendColumn | null
+}
+
+const koOverlaySessions = computed<KoWeekendOverlaySession[]>(() => {
+  const cols = summary.value?.columns || []
+  const out: KoWeekendOverlaySession[] = []
+  const quaDate = String(koResponse.value?.qua_date || '').slice(0, 10)
+
+  const compGroupKeys = Array.from(
+    new Set(cols.filter((c) => c.group_type === 'COMPETITION').map((c) => c.group_key)),
+  )
+  for (const gk of compGroupKeys) {
+    const grpCols = cols.filter((c) => c.group_key === gk)
+    const r1Col =
+      grpCols.find((c) => c.sub_type === 'jump' && c.round_index === 1) ||
+      grpCols.find((c) => c.sub_type === 'jump')
+    if (!r1Col) continue
+    const totalCol = grpCols.find((c) => c.sub_type === 'total') || null
+    out.push({
+      key: gk,
+      label: formatGroupLabel(r1Col),
+      duelRoundLabel: t('sessions.koPairRound1Context'),
+      jumpCol: r1Col,
+      totalCol,
+    })
+  }
+
+  const trialCols = cols.filter((c) => c.group_type === 'TRIAL' && c.sub_type === 'jump')
+  for (const tc of trialCols) {
+    out.push({
+      key: tc.key,
+      label: trialCols.length > 1 ? formatSubColLabel(tc) : t('sessions.koPairTrialContext'),
+      duelRoundLabel: t('sessions.koPairTrialContext'),
+      jumpCol: tc,
+      totalCol: null,
+    })
+  }
+
+  if (out.length === 0) {
+    const postQuaTrainings = cols.filter(
+      (c) =>
+        c.group_type === 'TRAINING' &&
+        c.sub_type === 'jump' &&
+        (!quaDate || !c.date || String(c.date).slice(0, 10) >= quaDate),
+    )
+    for (const tr of postQuaTrainings) {
+      out.push({
+        key: tr.key,
+        label: `${t('sessions.koPairTrainingContext')} (${formatSubColLabel(tr)})`,
+        duelRoundLabel: t('sessions.koPairTrainingContext'),
+        jumpCol: tr,
+        totalCol: null,
+      })
+    }
+  }
+
+  return out
+})
+
+const selectedKoOverlayKey = ref('')
+
+const activeKoOverlay = computed<KoWeekendOverlaySession | null>(() => {
+  const list = koOverlaySessions.value
+  if (list.length === 0) return null
+  const found = list.find((s) => s.key === selectedKoOverlayKey.value)
+  return found || list[0] || null
+})
+
+const koOverlayTabs = computed<TcsKoSessionTab[]>(() =>
+  koOverlaySessions.value.map((s) => ({ key: s.key, label: s.label })),
+)
+
+const koPopoverState = ref<{
+  open: boolean
+  lookup: TcsKoPairLookup | null
+  anchor: TcsKoPopoverAnchor | null
+  athleteKey: string
+}>({
+  open: false,
+  lookup: null,
+  anchor: null,
+  athleteKey: '',
+})
+
+const getKoAthleteKey = (ath: WeekendAthlete): string =>
+  normalizeFisCode(ath.fis_code) || normalizeKoName(ath.name)
+
+const isActiveKoPopoverAthlete = (ath: WeekendAthlete): boolean =>
+  koPopoverState.value.open && koPopoverState.value.athleteKey === getKoAthleteKey(ath)
+
+const closeKoPairPopover = () => {
+  koPopoverState.value = { open: false, lookup: null, anchor: null, athleteKey: '' }
+}
+
+const openKoPairPopover = (ath: WeekendAthlete, event: MouseEvent) => {
+  const lookup = findKoPairForAthlete(ath)
+  if (!lookup) return
+  const key = getKoAthleteKey(ath)
+  if (koPopoverState.value.open && koPopoverState.value.athleteKey === key) {
+    closeKoPairPopover()
+    return
+  }
+  const el = event.currentTarget as HTMLElement | null
+  const rect = el?.getBoundingClientRect()
+  if (!selectedKoOverlayKey.value && koOverlaySessions.value.length > 0) {
+    selectedKoOverlayKey.value = koOverlaySessions.value[0]!.key
+  }
+  koPopoverState.value = {
+    open: true,
+    lookup,
+    anchor: rect
+      ? {
+          top: rect.top,
+          left: rect.left,
+          bottom: rect.bottom,
+          right: rect.right,
+          width: rect.width,
+          height: rect.height,
+        }
+      : null,
+    athleteKey: key,
+  }
+}
+
+const openFullKoModalFromPopover = () => {
+  closeKoPairPopover()
+  const s = summary.value
+  if (!s) return
+  koTarget.value = {
+    place: s.place || null,
+    country: s.country || null,
+    date: s.date_range?.max || s.date_range?.min || null,
+    season: s.season || null,
+    event_id: s.event_id || null,
+  }
+}
+
+const weekendAthletesIndex = computed(() => {
+  const byFis = new Map<string, WeekendAthlete>()
+  const byName = new Map<string, WeekendAthlete>()
+  for (const ath of summary.value?.athletes || []) {
+    const fc = normalizeFisCode(ath.fis_code)
+    if (fc && !byFis.has(fc)) byFis.set(fc, ath)
+    const norm = normalizeKoName(ath.name)
+    if (norm && !byName.has(norm)) byName.set(norm, ath)
+  }
+  return { byFis, byName }
+})
+
+const resolveWeekendKoJumperResult = (jumper: TcsKoJumper): TcsKoSessionJumperResult => {
+  const overlay = activeKoOverlay.value
+  if (!overlay) return { state: 'none' }
+
+  const { byFis, byName } = weekendAthletesIndex.value
+  const fc = normalizeFisCode(jumper.fis_code)
+  const ath = (fc ? byFis.get(fc) : null) || byName.get(normalizeKoName(jumper.name))
+  if (!ath) return { state: 'none' }
+
+  const jCell = ath.cells[overlay.jumpCol.key]
+  const tCell = overlay.totalCol ? ath.cells[overlay.totalCol.key] : undefined
+  if (!jCell && !tCell) return { state: 'none' }
+
+  const distance = jCell?.distance != null ? Number(jCell.distance) : null
+  const duelPoints = jCell?.points != null ? Number(jCell.points) : null
+  const totalPoints = tCell?.points != null ? Number(tCell.points) : null
+  const effRank =
+    tCell?.rank && tCell.rank > 0
+      ? Number(tCell.rank)
+      : jCell?.rank && jCell.rank > 0
+        ? Number(jCell.rank)
+        : (jumpColumnEffectiveRanks.value[overlay.jumpCol.key]?.[ath.key] ?? null)
+
+  if (distance == null && duelPoints == null && totalPoints == null) {
+    if (jCell?.status && isNonScoringStatus(jCell.status)) {
+      return { state: 'status', statusLabel: jCell.status }
+    }
+    return { state: 'none' }
+  }
+
+  return {
+    state: 'jumped',
+    rank: effRank,
+    distance,
+    duelPoints,
+    totalPoints,
+  }
+}
+
 // Reużywalna logika składów / ESM (suma punktów z całego weekendu!)
 const athletesList = computed<WeekendAthlete[]>(() => summary.value?.athletes || [])
 const {
@@ -174,6 +401,7 @@ const {
   justSavedPackageId,
   esmStatus,
   esmSquadScope,
+  showEsmHighlight,
   isSyncingEsmInline,
   esmActionMessage,
   currentSelectionPrice,
@@ -191,12 +419,14 @@ const {
   clearSelection,
   saveCurrentPackage,
   applyPackageToSelection,
+  removeSquadFromSelection,
   startEditPackage,
   cancelEditPackage,
   saveEditedPackage,
   deletePackage,
   isEsmStarter,
   isEsmBench,
+  toggleEsmHighlight,
   setEsmSquadScope,
   syncEsmInline,
   initPackages,
@@ -665,7 +895,9 @@ const filteredAndSortedAthletes = computed<WeekendAthlete[]>(() => {
     if (cFilter && String(ath.country || '').toUpperCase() !== cFilter) return false
     if (quickFilter.value === 'scoring' && !isScoringAthlete(ath)) return false
     if (quickFilter.value === 'squad') {
-      const match = isAthleteSelected(ath.name) || isEsmStarter(ath) || isEsmBench(ath)
+      const match =
+        isAthleteSelected(ath.name) ||
+        (showEsmHighlight.value && (isEsmStarter(ath) || isEsmBench(ath)))
       if (!match) return false
     }
     if (topN > 0) {
@@ -918,6 +1150,8 @@ const seasonDisplayLabel = computed(() => {
 })
 
 watch([eventKey, categoryParam], () => {
+  closeKoPairPopover()
+  selectedKoOverlayKey.value = ''
   sortKey.value = '__weekend_wc__'
   sortDir.value = 'desc'
   topSessionFilter.value = 0
@@ -1303,20 +1537,34 @@ onUnmounted(() => {
                     <div class="ath-sub-line">
                       <CountryFlag v-if="ath.country" :code="ath.country" size="sm" />
                       <span v-if="ath.country" class="ath-country">{{ ath.country }}</span>
-                      <span v-if="getAthletePrice(ath) != null" class="ath-price">
-                        {{ Number(getAthletePrice(ath)).toFixed(1) }}
+                      <span v-if="getAthletePrice(ath) != null" class="ath-price" :title="t('common.priceEsmHint')">
+                        ESM {{ Number(getAthletePrice(ath)).toFixed(1) }}
                       </span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    class="ath-info-btn"
-                    :aria-label="t('weekend.openAthleteInfo')"
-                    :title="t('weekend.openAthleteInfo')"
-                    @click.stop="openAthleteModal(ath)"
-                  >
-                    <AppIcon name="info" :size="13" />
-                  </button>
+                  <div class="ath-row-actions">
+                    <button
+                      v-if="findKoPairForAthlete(ath)"
+                      type="button"
+                      class="ko-pair-btn"
+                      :class="{ active: isActiveKoPopoverAthlete(ath) }"
+                      data-ko-pair-trigger="true"
+                      :title="t('sessions.koShowPairTitle')"
+                      :aria-label="t('sessions.koShowPairAria', { name: ath.name })"
+                      @click.stop="openKoPairPopover(ath, $event)"
+                    >
+                      <AppIcon name="swords" :size="13" />
+                    </button>
+                    <button
+                      type="button"
+                      class="ath-info-btn"
+                      :aria-label="t('weekend.openAthleteInfo')"
+                      :title="t('weekend.openAthleteInfo')"
+                      @click.stop="openAthleteModal(ath)"
+                    >
+                      <AppIcon name="info" :size="13" />
+                    </button>
+                  </div>
                 </div>
               </td>
 
@@ -1435,6 +1683,7 @@ onUnmounted(() => {
         :just-saved-package-id="justSavedPackageId"
         :esm-status="esmStatus"
         :esm-squad-scope="esmSquadScope"
+        :show-esm-highlight="showEsmHighlight"
         :is-syncing-esm-inline="isSyncingEsmInline"
         :esm-action-message="esmActionMessage"
         :current-selection-price="currentSelectionPrice"
@@ -1456,12 +1705,33 @@ onUnmounted(() => {
         @clear-selection="clearSelection"
         @save-package="saveCurrentPackage"
         @apply-squad="applyPackageToSelection"
+        @unselect-squad="removeSquadFromSelection"
+        @toggle-esm-highlight="toggleEsmHighlight"
         @start-edit="startEditPackage"
         @cancel-edit="cancelEditPackage"
         @save-edit="saveEditedPackage"
         @delete-squad="deletePackage"
         @set-scope="setEsmSquadScope"
         @sync-esm="syncEsmInline"
+      />
+      <TcsKoPairPopover
+        :open="koPopoverState.open"
+        :pair-lookup="koPopoverState.lookup"
+        :anchor-rect="koPopoverState.anchor"
+        :session-context-label="activeKoOverlay?.label || t('sessions.koPairWeekendContext')"
+        :duel-round-label="activeKoOverlay?.duelRoundLabel || ''"
+        :resolve-jumper-result="resolveWeekendKoJumperResult"
+        :session-tabs="koOverlayTabs"
+        :active-session-tab="activeKoOverlay?.key || ''"
+        @select-session-tab="selectedKoOverlayKey = $event"
+        @close="closeKoPairPopover"
+        @open-full-modal="openFullKoModalFromPopover"
+      />
+
+      <TcsKoModal
+        :open="Boolean(koTarget)"
+        :target="koTarget"
+        @close="koTarget = null"
       />
     </template>
 
@@ -1628,8 +1898,8 @@ onUnmounted(() => {
                   size="sm"
                 />
                 <strong>{{ activeAthleteModal.name }}</strong>
-                <span v-if="getAthletePrice(activeAthleteModal) != null" class="ath-price">
-                  {{ Number(getAthletePrice(activeAthleteModal)).toFixed(1) }}
+                <span v-if="getAthletePrice(activeAthleteModal) != null" class="ath-price" :title="t('common.priceEsmHint')">
+                  ESM {{ Number(getAthletePrice(activeAthleteModal)).toFixed(1) }}
                 </span>
               </div>
               <p class="sheet-sub">{{ summary.place }} · {{ t('weekend.athleteModalSub') }}</p>
@@ -2266,6 +2536,37 @@ onUnmounted(() => {
   border-color: var(--color-border);
   color: var(--color-primary);
 }
+.ath-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.ko-pair-btn {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.ko-pair-btn:hover,
+.ko-pair-btn.active {
+  background: var(--color-primary-soft);
+  border-color: var(--color-border);
+  color: var(--color-primary);
+}
 .ath-name-line {
   display: flex;
   align-items: center;
@@ -2718,6 +3019,16 @@ onUnmounted(() => {
   .sticky-col {
     min-width: 148px;
     max-width: 168px;
+  }
+  .ath-row-actions {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .ath-info-btn,
+  .ko-pair-btn {
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
   }
   .td-data {
     min-width: 62px;

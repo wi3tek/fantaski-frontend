@@ -3,13 +3,26 @@ import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import LiveSessionBoard from '@/components/LiveSessionBoard.vue'
 import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
+import TcsKoPairPopover, {
+  type TcsKoPopoverAnchor,
+  type TcsKoSessionJumperResult,
+} from '@/components/TcsKoPairPopover.vue'
 import MediaStatsModal from '@/components/MediaStatsModal.vue'
 import SquadComparatorFloating from '@/components/SquadComparatorFloating.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
+import {
+  useTcsKoPairings,
+  normalizeFisCode,
+  normalizeKoName,
+  type TcsKoContext,
+  type TcsKoJumper,
+  type TcsKoPairLookup,
+} from '@/composables/useTcsKoPairings'
 import {
   useAthletePackages,
   type AthletePackage,
@@ -115,6 +128,95 @@ const openKoModal = () => {
   }
 }
 
+const tcsKoContext = computed<TcsKoContext | null>(() => {
+  const s = session.value
+  if (!s || !hasResults.value) return null
+  return {
+    place: s.event_place || null,
+    country: s.event_country || null,
+    date: s.date ? String(s.date).slice(0, 10) : null,
+    season: s.season || null,
+    eventId: s.event_id || null,
+    categoryCode: s.category_code || null,
+    sessionType: s.session_type || null,
+    compType: s.type || null,
+    title: s.title || null,
+    gender: s.gender || null,
+    isTcsKo: Boolean(s.is_tcs_ko),
+    tournamentTag: s.tournament_tag || null,
+  }
+})
+
+const { findPairForAthlete: findKoPairForAthlete } = useTcsKoPairings(tcsKoContext)
+
+const koPopoverState = ref<{
+  open: boolean
+  lookup: TcsKoPairLookup | null
+  anchor: TcsKoPopoverAnchor | null
+  athleteKey: string
+}>({
+  open: false,
+  lookup: null,
+  anchor: null,
+  athleteKey: '',
+})
+
+const getKoAthleteKey = (athlete: any): string =>
+  normalizeFisCode(athlete?.fis_code) || normalizeKoName(athlete?.name)
+
+const isActiveKoPopoverAthlete = (athlete: any): boolean =>
+  koPopoverState.value.open && koPopoverState.value.athleteKey === getKoAthleteKey(athlete)
+
+const closeKoPairPopover = () => {
+  koPopoverState.value = { open: false, lookup: null, anchor: null, athleteKey: '' }
+}
+
+const openKoPairPopover = (athlete: any, event: MouseEvent) => {
+  const lookup = findKoPairForAthlete(athlete)
+  if (!lookup) return
+  const key = getKoAthleteKey(athlete)
+  if (koPopoverState.value.open && koPopoverState.value.athleteKey === key) {
+    closeKoPairPopover()
+    return
+  }
+  const el = event.currentTarget as HTMLElement | null
+  const rect = el?.getBoundingClientRect()
+  koPopoverState.value = {
+    open: true,
+    lookup,
+    anchor: rect
+      ? {
+          top: rect.top,
+          left: rect.left,
+          bottom: rect.bottom,
+          right: rect.right,
+          width: rect.width,
+          height: rect.height,
+        }
+      : null,
+    athleteKey: key,
+  }
+}
+
+const openFullKoModalFromPopover = () => {
+  closeKoPairPopover()
+  openKoModal()
+}
+
+const koPopoverContextLabel = computed(() => {
+  const st = String(session.value?.session_type || '').toUpperCase()
+  if (st === 'TRIAL') return t('sessions.koPairTrialContext')
+  if (st === 'TRAINING') return t('sessions.koPairTrainingContext')
+  return t('sessions.koPairCompContext')
+})
+
+const koPopoverDuelRoundLabel = computed(() => {
+  const st = String(session.value?.session_type || '').toUpperCase()
+  if (st === 'TRIAL') return t('sessions.koPairTrialContext')
+  if (st === 'TRAINING') return t('sessions.koPairTrainingContext')
+  return t('sessions.koPairRound1Context')
+})
+
 // ========================================================
 // --- SYSTEM PAKIETÓW ZAWODNIKÓW (WSPÓŁDZIELONY) ---
 // ========================================================
@@ -128,6 +230,7 @@ const {
   justSavedPackageId,
   esmStatus,
   esmSquadScope,
+  showEsmHighlight,
   isSyncingEsmInline,
   esmActionMessage,
   currentSelectionPrice,
@@ -145,12 +248,14 @@ const {
   clearSelection,
   saveCurrentPackage,
   applyPackageToSelection,
+  removeSquadFromSelection,
   startEditPackage,
   cancelEditPackage,
   saveEditedPackage,
   deletePackage,
   isEsmStarter,
   isEsmBench,
+  toggleEsmHighlight,
   setEsmSquadScope,
   syncEsmInline,
   initPackages,
@@ -239,12 +344,77 @@ const showCompetitionPointsCol = computed(() => {
   return res.some((r: any) => Number(r?.competition_points || 0) > 0)
 })
 
+const sessionResultsIndex = computed(() => {
+  const byFis = new Map<string, any>()
+  const byName = new Map<string, any>()
+  for (const r of sessionResultsList.value) {
+    const fc = normalizeFisCode(r?.fis_code)
+    if (fc && !byFis.has(fc)) byFis.set(fc, r)
+    const norm = normalizeKoName(r?.name)
+    if (norm && !byName.has(norm)) byName.set(norm, r)
+  }
+  return { byFis, byName }
+})
+
+const resolveSessionKoJumperResult = (jumper: TcsKoJumper): TcsKoSessionJumperResult => {
+  const { byFis, byName } = sessionResultsIndex.value
+  const fc = normalizeFisCode(jumper.fis_code)
+  const row = (fc ? byFis.get(fc) : null) || byName.get(normalizeKoName(jumper.name))
+  if (!row) return { state: 'none' }
+
+  const statusStr = String(row.status || '').trim()
+  const statusUp = statusStr.toUpperCase()
+  const isNonOkStatus = Boolean(
+    statusUp && !['CLASSIFIED', 'OK', 'FIN', 'Q', 'QUALIFIED'].includes(statusUp),
+  )
+
+  const jumps = Array.isArray(row.jumps) ? row.jumps : []
+  const j0 = jumps[0] || null
+  const st = String(session.value?.session_type || '').toUpperCase()
+  const isComp = st === 'COMPETITION' || !st
+
+  const duelPoints =
+    j0?.points != null
+      ? Number(j0.points)
+      : jumps.length <= 1 && row.total_points != null
+        ? Number(row.total_points)
+        : null
+  const distance = j0?.distance != null ? Number(j0.distance) : null
+  const rank =
+    row.rank != null && Number(row.rank) > 0
+      ? Number(row.rank)
+      : j0?.rank != null && Number(j0.rank) > 0
+        ? Number(j0.rank)
+        : null
+  const totalPoints = row.total_points != null ? Number(row.total_points) : null
+
+  if (distance == null && duelPoints == null && totalPoints == null) {
+    if (isNonOkStatus) {
+      return { state: 'status', statusLabel: statusStr }
+    }
+    if (j0?.status) {
+      return { state: 'status', statusLabel: String(j0.status) }
+    }
+    return { state: 'none' }
+  }
+
+  return {
+    state: 'jumped',
+    rank,
+    distance,
+    duelPoints,
+    totalPoints,
+    eliminated: isComp && jumps.length === 1 && maxRoundsCount.value >= 2,
+  }
+}
+
 const toggleExpandedRow = (key: string) => {
   expandedSessionRow.value = expandedSessionRow.value === key ? null : key
 }
 
 watch(sessionId, (nextId, prevId) => {
   if (nextId && nextId !== prevId) {
+    closeKoPairPopover()
     session.value = null
     fetchDetails()
   }
@@ -497,15 +667,29 @@ onUnmounted(() => {
 
                 <CountryFlag v-if="athlete.country" :code="athlete.country" size="sm" />
                 <div class="smr-name-wrap">
-                  <RouterLink
-                    v-if="athlete.fis_code"
-                    :to="`/athletes/${athlete.fis_code}`"
-                    class="athlete-link smr-name"
-                    @click.stop
-                  >
-                    {{ athlete.name }}
-                  </RouterLink>
-                  <span v-else class="athlete-name-plain smr-name">{{ athlete.name }}</span>
+                  <div class="smr-name-row">
+                    <RouterLink
+                      v-if="athlete.fis_code"
+                      :to="`/athletes/${athlete.fis_code}`"
+                      class="athlete-link smr-name"
+                      @click.stop
+                    >
+                      {{ athlete.name }}
+                    </RouterLink>
+                    <span v-else class="athlete-name-plain smr-name">{{ athlete.name }}</span>
+                    <button
+                      v-if="findKoPairForAthlete(athlete)"
+                      type="button"
+                      class="ko-pair-btn compact"
+                      :class="{ active: isActiveKoPopoverAthlete(athlete) }"
+                      data-ko-pair-trigger="true"
+                      :title="t('sessions.koShowPairTitle')"
+                      :aria-label="t('sessions.koShowPairAria', { name: athlete.name })"
+                      @click.stop="openKoPairPopover(athlete, $event)"
+                    >
+                      <AppIcon name="swords" :size="12" />
+                    </button>
+                  </div>
                   <div class="smr-tags">
                     <span v-if="athlete.bib" class="bib-tag">{{ t('sessionDetail.thBib') }} {{ athlete.bib }}</span>
                     <span v-if="athlete.status && athlete.status !== 'Classified'" class="status-dns">
@@ -518,8 +702,8 @@ onUnmounted(() => {
               </div>
 
               <div class="smr-right">
-                <span v-if="getAthletePrice(athlete) != null" class="price-chip">
-                  {{ getAthletePrice(athlete)!.toFixed(1) }}
+                <span v-if="getAthletePrice(athlete) != null" class="price-chip" :title="t('common.priceEsmHint')">
+                  ESM {{ getAthletePrice(athlete)!.toFixed(1) }}
                 </span>
                 <span
                   v-if="athlete.competition_points > 0"
@@ -574,7 +758,7 @@ onUnmounted(() => {
                 <th class="th-rank">{{ t('sessionDetail.thRank') }}</th>
                 <th class="th-bib">{{ t('sessionDetail.thBib') }}</th>
                 <th class="th-name">{{ t('sessionDetail.thName') }}</th>
-                <th class="th-price sj-num">{{ t('common.price') }}</th>
+                <th class="th-price sj-num" :title="t('common.priceEsmHint')">{{ t('common.priceEsm') }}</th>
                 <th class="th-country">{{ t('common.country') }}</th>
                 <th v-for="rNum in maxRoundsCount" :key="rNum" class="th-jump">
                   {{ (session.session_type === 'TRAINING' || session.session_type === 'TRIAL') ? `${t('common.jump')} ${rNum}` : `${t('common.round')} ${rNum}` }}
@@ -624,32 +808,46 @@ onUnmounted(() => {
 
                 <!-- Imię i Nazwisko -->
                 <td class="td-name">
-                  <RouterLink
-                    v-if="athlete.fis_code"
-                    :to="`/athletes/${athlete.fis_code}`"
-                    class="athlete-link"
-                    @click.stop
-                  >
-                    {{ athlete.name }}
-                  </RouterLink>
-                  <span v-else class="athlete-name-plain">{{ athlete.name }}</span>
-                  <span v-if="athlete.status && athlete.status !== 'Classified'" class="status-dns">
-                    {{ athlete.status }}
-                  </span>
-                  <span
-                    v-if="isEsmStarter(athlete)"
-                    class="sj-micro-tag esm-tag-inline"
-                    :title="t('sessionDetail.esmStarterTitle')"
-                  >
-                    {{ t('sessionDetail.esmShort') }}
-                  </span>
-                  <span
-                    v-else-if="isEsmBench(athlete)"
-                    class="sj-micro-tag esm-tag-inline muted"
-                    :title="t('sessionDetail.esmBenchTitle')"
-                  >
-                    {{ t('sessionDetail.esmBenchShort') }}
-                  </span>
+                  <div class="td-name-inner">
+                    <RouterLink
+                      v-if="athlete.fis_code"
+                      :to="`/athletes/${athlete.fis_code}`"
+                      class="athlete-link"
+                      @click.stop
+                    >
+                      {{ athlete.name }}
+                    </RouterLink>
+                    <span v-else class="athlete-name-plain">{{ athlete.name }}</span>
+                    <button
+                      v-if="findKoPairForAthlete(athlete)"
+                      type="button"
+                      class="ko-pair-btn"
+                      :class="{ active: isActiveKoPopoverAthlete(athlete) }"
+                      data-ko-pair-trigger="true"
+                      :title="t('sessions.koShowPairTitle')"
+                      :aria-label="t('sessions.koShowPairAria', { name: athlete.name })"
+                      @click.stop="openKoPairPopover(athlete, $event)"
+                    >
+                      <AppIcon name="swords" :size="13" />
+                    </button>
+                    <span v-if="athlete.status && athlete.status !== 'Classified'" class="status-dns">
+                      {{ athlete.status }}
+                    </span>
+                    <span
+                      v-if="isEsmStarter(athlete)"
+                      class="sj-micro-tag esm-tag-inline"
+                      :title="t('sessionDetail.esmStarterTitle')"
+                    >
+                      {{ t('sessionDetail.esmShort') }}
+                    </span>
+                    <span
+                      v-else-if="isEsmBench(athlete)"
+                      class="sj-micro-tag esm-tag-inline muted"
+                      :title="t('sessionDetail.esmBenchTitle')"
+                    >
+                      {{ t('sessionDetail.esmBenchShort') }}
+                    </span>
+                  </div>
                 </td>
 
                 <!-- Cena ESM -->
@@ -711,6 +909,7 @@ onUnmounted(() => {
         :just-saved-package-id="justSavedPackageId"
         :esm-status="esmStatus"
         :esm-squad-scope="esmSquadScope"
+        :show-esm-highlight="showEsmHighlight"
         :is-syncing-esm-inline="isSyncingEsmInline"
         :esm-action-message="esmActionMessage"
         :current-selection-price="currentSelectionPrice"
@@ -729,6 +928,8 @@ onUnmounted(() => {
         @clear-selection="clearSelection"
         @save-package="saveCurrentPackage"
         @apply-squad="applyPackageToSelection"
+        @unselect-squad="removeSquadFromSelection"
+        @toggle-esm-highlight="toggleEsmHighlight"
         @start-edit="startEditPackage"
         @cancel-edit="cancelEditPackage"
         @save-edit="saveEditedPackage"
@@ -742,6 +943,17 @@ onUnmounted(() => {
         :open="Boolean(koTarget)"
         :target="koTarget"
         @close="koTarget = null"
+      />
+
+      <TcsKoPairPopover
+        :open="koPopoverState.open"
+        :pair-lookup="koPopoverState.lookup"
+        :anchor-rect="koPopoverState.anchor"
+        :session-context-label="koPopoverContextLabel"
+        :duel-round-label="koPopoverDuelRoundLabel"
+        :resolve-jumper-result="resolveSessionKoJumperResult"
+        @close="closeKoPairPopover"
+        @open-full-modal="openFullKoModalFromPopover"
       />
 
       <MediaStatsModal
@@ -1282,6 +1494,43 @@ onUnmounted(() => {
 .athlete-link:hover {
   color: var(--color-primary);
   text-decoration: underline;
+}
+.td-name-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.ko-pair-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.ko-pair-btn.compact {
+  width: 20px;
+  height: 20px;
+}
+.ko-pair-btn:hover,
+.ko-pair-btn.active {
+  background: var(--color-primary-soft);
+  border-color: var(--color-border);
+  color: var(--color-primary);
+}
+.smr-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
 }
 .status-dns {
   margin-left: 6px;

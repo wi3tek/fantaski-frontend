@@ -579,7 +579,7 @@ onUnmounted(() => {
             <th @click="toggleSort('full_name')" class="sortable col-name">
               {{ t('athletes.thFullName') }} <span class="sort-icon">{{ sortIcon('full_name') }}</span>
             </th>
-            <th v-if="auth.hasEsm.value" class="col-price">{{ t('athletes.thPrice') }}</th>
+            <th v-if="auth.hasEsm.value" class="col-price" :title="t('common.priceEsmHint')">{{ t('athletes.thPrice') }}</th>
             <th class="col-form" :title="t('athletes.thFormTitle')">{{ t('athletes.thForm') }}</th>
             <th @click="toggleSort('birthdate')" class="sortable col-age" :title="t('athletes.thAgeTitle')">
               {{ t('athletes.thAge') }} <span class="sort-icon">{{ sortIconAge() }}</span>
@@ -701,8 +701,8 @@ onUnmounted(() => {
               </span>
             </div>
             <span v-if="auth.hasEsm.value && getAthletePrice(athlete) != null" class="price-chip-wrap amc-price-wrap">
-              <span class="price-chip">
-                {{ t('common.price') }}: {{ getAthletePrice(athlete)!.toFixed(1) }} {{ t('common.mln') }}
+              <span class="price-chip" :title="t('common.priceEsmHint')">
+                {{ t('common.priceEsm') }}: {{ getAthletePrice(athlete)!.toFixed(1) }} {{ t('common.mln') }}
               </span>
               <span
                 v-if="athlete.price_delta != null && athlete.price_delta !== 0"
