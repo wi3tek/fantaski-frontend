@@ -4276,7 +4276,7 @@ onUnmounted(() => {
   border-color: var(--color-info-border);
 }
 
-:global(:root[data-theme="dark"]) .badge-hot {
+:root[data-theme='dark'] .badge-hot {
   background: rgba(251, 146, 60, 0.18);
   color: #fdba74;
   border-color: rgba(251, 146, 60, 0.35);

@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
@@ -155,6 +156,25 @@ const formatSessionType = (raw?: string | null) => {
   return sessionTypeMap[code] || raw || t('sessions.unknown')
 }
 
+const sessionTypeFilterOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: t('sessions.allTypes') },
+  { value: 'COMPETITION', label: formatSessionType('COMPETITION') },
+  { value: 'QUA', label: formatSessionType('QUA') },
+  { value: 'TRAINING', label: formatSessionType('TRAINING') },
+  { value: 'TRIAL', label: formatSessionType('TRIAL') },
+])
+
+const categoryFilterOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: t('sessions.allRanks') },
+  { value: 'WC', label: `${formatCategory('WC')} (WC)` },
+  { value: 'GP', label: `${formatCategory('GP')} (GP)` },
+  { value: 'COC', label: `${formatCategory('COC')} (COC)` },
+  { value: 'FC', label: `${formatCategory('FC')} (FC)` },
+  { value: 'OWG', label: `${formatCategory('OWG')} (OWG)` },
+  { value: 'WSC', label: `${formatCategory('WSC')} (WSC)` },
+  { value: 'SFWC', label: `${formatCategory('SFWC')} (SFWC)` },
+])
+
 const fetchCountries = async () => {
   try {
     const data: Country[] = await api.get('/athletes/countries', { cacheTtlMs: 300000 })
@@ -223,36 +243,7 @@ const weekendFeedback = ref<{ type: 'ok' | 'err'; text: string } | null>(null)
 const koModalOpen = ref(false)
 const koModalTarget = ref<TcsKoTarget | null>(null)
 
-const TCS_VENUES = new Set([
-  'oberstdorf',
-  'garmisch-partenkirchen',
-  'garmisch partenkirchen',
-  'innsbruck',
-  'bischofshofen',
-])
-
-const isKoSession = (s: SessionLight): boolean => {
-  if (typeof s.has_ko === 'boolean') return s.has_ko
-  if (String(s.session_type || '').trim().toUpperCase() !== 'COMPETITION') return false
-  if (String(s.category_code || '').trim().toUpperCase() !== 'WC') return false
-  const compType = String(s.type || '').trim().toUpperCase()
-  const titleLow = String(s.title || '').trim().toLowerCase()
-  if (['TEAM', 'MIXED', 'MIXED_TEAM', 'SUPER_TEAM'].includes(compType)) return false
-  if (/team|mixed|duet|drużyn/.test(titleLow)) return false
-  const placeNorm = String(s.event_place || '').trim().toLowerCase()
-  if (!TCS_VENUES.has(placeNorm)) return false
-  const dateIso = String(s.date || '').trim().slice(0, 10)
-  if (dateIso.length !== 10) return false
-  let seasonYr = Number(s.season)
-  if (!Number.isFinite(seasonYr) || seasonYr <= 0) {
-    const parts = dateIso.split('-')
-    const y = Number(parts[0])
-    const m = Number(parts[1])
-    if (!Number.isFinite(y) || !Number.isFinite(m) || y <= 0 || m <= 0) return false
-    seasonYr = m >= 7 ? y + 1 : y
-  }
-  return dateIso >= `${seasonYr - 1}-12-27` && dateIso <= `${seasonYr}-01-08`
-}
+const isKoSession = (s: SessionLight): boolean => Boolean(s.has_ko)
 
 const openTcsKoModal = (s: SessionLight) => {
   koModalTarget.value = {
@@ -477,6 +468,9 @@ const hasGroupCompetitionResults = (group: { sessions: SessionLight[] }): boolea
     (s) => String(s.session_type || '').trim().toUpperCase() === 'COMPETITION' && Boolean(s.has_results),
   )
 
+const hasGroupAnyResults = (group: { sessions: SessionLight[] }): boolean =>
+  group.sessions.some((s) => Boolean(s.has_results))
+
 const toggleWeekendGroup = (key: string, idx: number, defaultExpandFirst = false) => {
   const curr = isWeekendExpanded(key, idx, defaultExpandFirst)
   expandedWeekendKeys.value[key] = !curr
@@ -629,27 +623,24 @@ onMounted(() => {
 
       <div class="filter-item">
         <label>{{ t('sessions.sessionType') }}</label>
-        <select v-model="filters.session_type" class="filter-input-sm" @change="applyFilters">
-          <option value="">{{ t('sessions.allTypes') }}</option>
-          <option value="COMPETITION">{{ formatSessionType('COMPETITION') }}</option>
-          <option value="QUA">{{ formatSessionType('QUA') }}</option>
-          <option value="TRAINING">{{ formatSessionType('TRAINING') }}</option>
-          <option value="TRIAL">{{ formatSessionType('TRIAL') }}</option>
-        </select>
+        <AppSelect
+          v-model="filters.session_type"
+          size="sm"
+          :title="t('sessions.sessionType')"
+          :options="sessionTypeFilterOptions"
+          @change="applyFilters"
+        />
       </div>
 
       <div class="filter-item">
         <label>{{ t('sessions.rankLabel') }}</label>
-        <select v-model="filters.category" class="filter-input-sm" @change="applyFilters">
-          <option value="">{{ t('sessions.allRanks') }}</option>
-          <option value="WC">{{ formatCategory('WC') }} (WC)</option>
-          <option value="GP">{{ formatCategory('GP') }} (GP)</option>
-          <option value="COC">{{ formatCategory('COC') }} (COC)</option>
-          <option value="FC">{{ formatCategory('FC') }} (FC)</option>
-          <option value="OWG">{{ formatCategory('OWG') }} (OWG)</option>
-          <option value="WSC">{{ formatCategory('WSC') }} (WSC)</option>
-          <option value="SFWC">{{ formatCategory('SFWC') }} (SFWC)</option>
-        </select>
+        <AppSelect
+          v-model="filters.category"
+          size="sm"
+          :title="t('sessions.rankLabel')"
+          :options="categoryFilterOptions"
+          @change="applyFilters"
+        />
       </div>
     </div>
 
@@ -716,7 +707,15 @@ onMounted(() => {
                       </small>
                     </div>
                   </div>
-                  <div class="wg-actions" :class="{ 'is-single': !canRefreshWeekend(grp) }" @click.stop>
+                </div>
+
+                <div v-if="isWeekendExpanded(grp.key, gIdx, sec.defaultExpandFirst)" class="wg-sessions-body">
+                  <div
+                    v-if="canRefreshWeekend(grp) || hasGroupAnyResults(grp)"
+                    class="wg-actions"
+                    :class="{ 'is-single': !(canRefreshWeekend(grp) && hasGroupAnyResults(grp)) }"
+                    @click.stop
+                  >
                     <button
                       v-if="canRefreshWeekend(grp)"
                       type="button"
@@ -729,6 +728,7 @@ onMounted(() => {
                       <span>{{ refreshingWeekendKey === grp.key ? t('sessions.refreshingWeekend') : t('sessions.refreshWeekend') }}</span>
                     </button>
                     <RouterLink
+                      v-if="hasGroupAnyResults(grp)"
                       :to="getWeekendSummaryLink(grp)"
                       class="btn-weekend-summary"
                     >
@@ -736,9 +736,7 @@ onMounted(() => {
                       <span>{{ t('sessions.weekendTableBtn') }}</span>
                     </RouterLink>
                   </div>
-                </div>
 
-                <div v-if="isWeekendExpanded(grp.key, gIdx, sec.defaultExpandFirst)" class="wg-sessions-body">
                   <div
                     v-for="s in grp.sessions"
                     :key="s._id"
@@ -1082,7 +1080,7 @@ onMounted(() => {
   font-variant-numeric: tabular-nums;
 }
 
-:global([data-theme="dark"]) .filters-count-badge {
+:root[data-theme='dark'] .filters-count-badge {
   color: var(--color-bg);
 }
 
@@ -1533,9 +1531,11 @@ select.filter-input-sm {
 .wg-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 8px;
   flex-wrap: nowrap;
-  flex-shrink: 0;
+  padding: 8px 0 6px;
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .btn-weekend-summary {
@@ -1668,8 +1668,8 @@ select.filter-input-sm {
   border-radius: var(--radius-md);
 }
 
-:global([data-theme="dark"]) .split-pill-btn.active,
-:global([data-theme="dark"]) .btn-weekend-summary {
+:root[data-theme='dark'] .split-pill-btn.active,
+:root[data-theme='dark'] .btn-weekend-summary {
   color: var(--color-bg);
 }
 
@@ -1731,7 +1731,7 @@ select.filter-input-sm {
   .wg-header {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 6px;
     padding: 11px 12px;
   }
   .wg-actions {
@@ -1741,6 +1741,7 @@ select.filter-input-sm {
     align-items: center;
     gap: 6px;
     width: 100%;
+    padding: 8px 0 6px;
   }
   .wg-actions .btn-weekend-refresh,
   .wg-actions .btn-weekend-summary {
@@ -1751,10 +1752,7 @@ select.filter-input-sm {
     min-height: 30px;
   }
   .wg-actions.is-single {
-    justify-content: stretch;
-  }
-  .wg-actions.is-single .btn-weekend-summary {
-    width: 100%;
+    justify-content: flex-end;
   }
   .wg-sessions-body .cal-session-item {
     flex-direction: column;

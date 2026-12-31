@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="55%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <radialGradient id="globe" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="32%" stop-color="#bae6fd"/>
+      <stop offset="72%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </radialGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#b45309"/>
+      <stop offset="50%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" fill="url(#bg)"/>
+  <!-- Glow -->
+  <circle cx="60" cy="50" r="38" fill="#38bdf8" opacity="0.18"/>
+  <!-- Sparkles -->
+  <path d="M26 30 L28 36 L34 38 L28 40 L26 46 L24 40 L18 38 L24 36 Z" fill="#fef08a" opacity="0.9"/>
+  <path d="M95 26 L96.5 30.5 L101 32 L96.5 33.5 L95 38 L93.5 33.5 L89 32 L93.5 30.5 Z" fill="#ffffff" opacity="0.85"/>
+  <!-- Crystal Globe -->
+  <circle cx="60" cy="50" r="27" fill="url(#globe)" stroke="#e0f2fe" stroke-width="1.8"/>
+  <!-- Facet lines -->
+  <path d="M34 50 Q60 60 86 50" stroke="#ffffff" stroke-width="1.4" fill="none" opacity="0.5"/>
+  <path d="M39 36 Q60 44 81 36" stroke="#ffffff" stroke-width="1.2" fill="none" opacity="0.45"/>
+  <path d="M60 23 Q47 50 60 77" stroke="#ffffff" stroke-width="1.4" fill="none" opacity="0.45"/>
+  <path d="M60 23 Q73 50 60 77" stroke="#ffffff" stroke-width="1.4" fill="none" opacity="0.45"/>
+  <!-- Specular highlight -->
+  <ellipse cx="49" cy="39" rx="7" ry="4.5" transform="rotate(-25 49 39)" fill="#ffffff" opacity="0.72"/>
+  <!-- Pedestal -->
+  <path d="M46 76 L74 76 L78 88 L42 88 Z" fill="url(#base)"/>
+  <rect x="34" y="88" width="52" height="10" rx="3" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+  <rect x="44" y="91.5" width="32" height="3" rx="1.5" fill="#facc15"/>
+</svg>

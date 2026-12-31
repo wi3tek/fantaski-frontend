@@ -756,7 +756,7 @@ onMounted(async () => {
   border-color: var(--color-primary);
 }
 
-:global(:root[data-theme='dark']) .results-tab-btn.active {
+:root[data-theme='dark'] .results-tab-btn.active {
   color: #0b1220;
 }
 
@@ -831,7 +831,7 @@ onMounted(async () => {
   transition: background 0.15s ease;
 }
 
-:global(:root[data-theme='dark']) .btn-preset-action {
+:root[data-theme='dark'] .btn-preset-action {
   color: #0b1220;
 }
 

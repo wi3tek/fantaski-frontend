@@ -854,7 +854,7 @@ const showQuadrantLabels = computed(() => {
   opacity: 0.45;
 }
 
-:global(:root[data-theme='dark']) .prc-best-quad-bg {
+:root[data-theme='dark'] .prc-best-quad-bg {
   opacity: 0.28;
 }
 

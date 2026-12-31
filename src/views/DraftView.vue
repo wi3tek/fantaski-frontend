@@ -8,6 +8,7 @@ import { useI18n } from '@/i18n'
 import { PICKS_COUNT_OPTIONS, SEASON_OPTIONS, useDraftUiHelpers } from '@/utils/draftUi'
 import { getCurrentFisSeason } from '@/utils/season'
 import SkiLoader from '@/components/SkiLoader.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 
 const auth = useAuth()
 const route = useRoute()
@@ -141,14 +142,49 @@ watch(
   }
 )
 
-const onCutoffCompetitionChange = (ev: Event) => {
-  const val = (ev.target as HTMLSelectElement).value
+const onCutoffCompetitionChange = (nextVal: string | number) => {
+  const val = String(nextVal)
   if (val === '__CUSTOM__') {
     createShowCustomDates.value = true
     return
   }
   createForm.value.scoring_from_date = val
 }
+
+const tournamentSelectOptions = computed<AppSelectOption[]>(() =>
+  tournamentOptions.value.map((tOpt) => ({
+    value: tOpt.code,
+    label: tOpt.label,
+  })),
+)
+
+const seasonSelectOptions = computed<AppSelectOption[]>(() =>
+  SEASON_OPTIONS.map((yr, idx) => ({
+    value: yr,
+    label: idx === 0 ? t('draft.seasonCurrent', { y: yr }) : t('draft.seasonBack', { y: yr }),
+  })),
+)
+
+const picksCountSelectOptions = computed<AppSelectOption[]>(() =>
+  PICKS_COUNT_OPTIONS.map((cnt) => ({
+    value: cnt,
+    label: cnt === 6 ? t('draft.picksDefault', { n: cnt }) : t('draft.picksOpt', { n: cnt }),
+  })),
+)
+
+const orderModeSelectOptions = computed<AppSelectOption[]>(() => [
+  { value: 'CUSTOM', label: t('draft.orderCustom') },
+  { value: 'RANDOM', label: t('draft.orderRandom') },
+])
+
+const createCutoffSelectOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: t('draft.allTournaments') },
+  ...createCutoffPreview.value.competition_options.map((opt) => ({
+    value: opt.date,
+    label: formatCutoffOptionLabel(opt),
+  })),
+  { value: '__CUSTOM__', label: t('draft.customDateOpt') },
+])
 
 const openCreateModal = async () => {
   errorMsg.value = ''
@@ -610,48 +646,44 @@ onUnmounted(() => {
             </div>
             <div class="form-group">
               <label>{{ t('draft.tournament') }}</label>
-              <select v-model="createForm.category_code" class="form-select">
-                <option v-for="tOpt in tournamentOptions" :key="tOpt.code" :value="tOpt.code">
-                  {{ tOpt.label }}
-                </option>
-              </select>
+              <AppSelect
+                v-model="createForm.category_code"
+                :title="t('draft.tournament')"
+                :options="tournamentSelectOptions"
+              />
             </div>
             <div class="form-group">
               <label>{{ t('common.season') }}</label>
-              <select v-model="createForm.season" class="form-select">
-                <option v-for="(yr, idx) in SEASON_OPTIONS" :key="yr" :value="yr">
-                  {{ idx === 0 ? t('draft.seasonCurrent', { y: yr }) : t('draft.seasonBack', { y: yr }) }}
-                </option>
-              </select>
+              <AppSelect
+                v-model="createForm.season"
+                :title="t('common.season')"
+                :options="seasonSelectOptions"
+              />
             </div>
             <div class="form-group">
               <label>{{ t('draft.picksCount') }}</label>
-              <select v-model.number="createForm.picks_per_player" class="form-select">
-                <option v-for="cnt in PICKS_COUNT_OPTIONS" :key="cnt" :value="cnt">
-                  {{ cnt === 6 ? t('draft.picksDefault', { n: cnt }) : t('draft.picksOpt', { n: cnt }) }}
-                </option>
-              </select>
+              <AppSelect
+                v-model="createForm.picks_per_player"
+                :title="t('draft.picksCount')"
+                :options="picksCountSelectOptions"
+              />
             </div>
             <div class="form-group">
               <label>{{ t('draft.snakeOrder') }}</label>
-              <select v-model="createForm.order_mode" class="form-select">
-                <option value="CUSTOM">{{ t('draft.orderCustom') }}</option>
-                <option value="RANDOM">{{ t('draft.orderRandom') }}</option>
-              </select>
+              <AppSelect
+                v-model="createForm.order_mode"
+                :title="t('draft.snakeOrder')"
+                :options="orderModeSelectOptions"
+              />
             </div>
             <div class="form-group">
               <label>{{ t('draft.countFrom') }}</label>
-              <select
-                class="form-select"
-                :value="createCutoffPreview.competition_options.some((o) => o.date === createForm.scoring_from_date) ? createForm.scoring_from_date : '__CUSTOM__'"
-                @change="onCutoffCompetitionChange($event)"
-              >
-                <option value="">{{ t('draft.allTournaments') }}</option>
-                <option v-for="opt in createCutoffPreview.competition_options" :key="opt.key" :value="opt.date">
-                  {{ formatCutoffOptionLabel(opt) }}
-                </option>
-                <option value="__CUSTOM__">{{ t('draft.customDateOpt') }}</option>
-              </select>
+              <AppSelect
+                :model-value="createCutoffPreview.competition_options.some((o) => o.date === createForm.scoring_from_date) ? createForm.scoring_from_date : '__CUSTOM__'"
+                :title="t('draft.countFrom')"
+                :options="createCutoffSelectOptions"
+                @update:model-value="onCutoffCompetitionChange"
+              />
             </div>
             <template v-if="createShowCustomDates || !createCutoffPreview.competition_options.length">
               <div class="form-group">

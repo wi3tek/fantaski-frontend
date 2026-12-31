@@ -687,7 +687,7 @@ const duelAdvantageInfo = computed(() => {
   border-color: rgba(234, 88, 12, 0.35);
 }
 
-:global(:root[data-theme='dark']) .kpp-rank-pill.bronze {
+:root[data-theme='dark'] .kpp-rank-pill.bronze {
   color: #fdba74;
 }
 

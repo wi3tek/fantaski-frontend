@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import { api, clearApiCache } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
@@ -84,6 +85,30 @@ const selectedMergeHills = computed(() => {
   }
   return selectedMergeIds.value.map((id) => map[id]).filter((v): v is HillVersion => !!v)
 })
+
+const mergeTargetOptions = computed<AppSelectOption[]>(() =>
+  selectedMergeHills.value.map((mh) => ({
+    value: mh.hill_id,
+    label: `${mh.place} (${mh.hill_id}) — ${formatSessionsCount(mh.total_sessions || 0)}`,
+  })),
+)
+
+const hillTypeOptions = computed<AppSelectOption[]>(() => [
+  { value: 'LARGE', label: t('hills.optLarge') },
+  { value: 'NORMAL', label: t('hills.optNormal') },
+  { value: 'FLYING', label: t('hills.optFlying') },
+  { value: 'SMALL', label: t('hills.optSmall') },
+])
+
+const hillUnitFullOptions = computed<AppSelectOption[]>(() => [
+  { value: 'HS', label: t('hills.optHsFull') },
+  { value: 'K', label: t('hills.optKFull') },
+])
+
+const hillUnitShortOptions: AppSelectOption[] = [
+  { value: 'HS', label: 'HS' },
+  { value: 'K', label: 'K' },
+]
 
 const mergeCompatibilityError = computed(() => {
   const list = selectedMergeHills.value
@@ -540,11 +565,13 @@ onMounted(() => {
       <div class="merge-bar-actions">
         <div v-if="selectedMergeHills.length >= 2 && !mergeCompatibilityError" class="merge-target-picker">
           <label>{{ t('hills.targetCanonical') }}</label>
-          <select v-model="targetMergeId" class="form-input merge-select">
-            <option v-for="mh in selectedMergeHills" :key="mh.hill_id" :value="mh.hill_id">
-              {{ mh.place }} ({{ mh.hill_id }}) — {{ formatSessionsCount(mh.total_sessions || 0) }}
-            </option>
-          </select>
+          <AppSelect
+            v-model="targetMergeId"
+            class="merge-select"
+            size="sm"
+            :title="t('hills.targetCanonical')"
+            :options="mergeTargetOptions"
+          />
         </div>
         <button
           type="button"
@@ -805,20 +832,20 @@ onMounted(() => {
 
           <div class="form-group">
             <label>{{ t('hills.labelHillTypeReq') }}</label>
-            <select v-model="hillForm.type" class="form-input">
-              <option value="LARGE">{{ t('hills.optLarge') }}</option>
-              <option value="NORMAL">{{ t('hills.optNormal') }}</option>
-              <option value="FLYING">{{ t('hills.optFlying') }}</option>
-              <option value="SMALL">{{ t('hills.optSmall') }}</option>
-            </select>
+            <AppSelect
+              v-model="hillForm.type"
+              :title="t('hills.labelHillTypeReq')"
+              :options="hillTypeOptions"
+            />
           </div>
 
           <div class="form-group">
             <label>{{ t('hills.labelUnit') }}</label>
-            <select v-model="hillForm.unit" class="form-input">
-              <option value="HS">{{ t('hills.optHsFull') }}</option>
-              <option value="K">{{ t('hills.optKFull') }}</option>
-            </select>
+            <AppSelect
+              v-model="hillForm.unit"
+              :title="t('hills.labelUnit')"
+              :options="hillUnitFullOptions"
+            />
           </div>
 
           <div class="form-group">
@@ -916,20 +943,20 @@ onMounted(() => {
 
           <div class="form-group">
             <label>{{ t('hills.labelHillTypeShort') }}</label>
-            <select v-model="hillForm.type" class="form-input">
-              <option value="LARGE">{{ t('hills.optLarge') }}</option>
-              <option value="NORMAL">{{ t('hills.optNormal') }}</option>
-              <option value="FLYING">{{ t('hills.optFlying') }}</option>
-              <option value="SMALL">{{ t('hills.optSmall') }}</option>
-            </select>
+            <AppSelect
+              v-model="hillForm.type"
+              :title="t('hills.labelHillTypeShort')"
+              :options="hillTypeOptions"
+            />
           </div>
 
           <div class="form-group">
             <label>{{ t('hills.labelUnitShort') }}</label>
-            <select v-model="hillForm.unit" class="form-input">
-              <option value="HS">HS</option>
-              <option value="K">K</option>
-            </select>
+            <AppSelect
+              v-model="hillForm.unit"
+              :title="t('hills.labelUnitShort')"
+              :options="hillUnitShortOptions"
+            />
           </div>
 
           <div class="form-group">

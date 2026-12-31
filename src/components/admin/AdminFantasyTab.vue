@@ -14,6 +14,7 @@ const pkSettingsError = ref('')
 const pkSettingsSuccess = ref('')
 const pkSettingsDisabled = ref(false)
 const pkTransferPolicy = ref<'1_bank_2' | '2_no_bank' | '2_bank_3'>('2_no_bank')
+const pkTransferPenaltyPts = ref(20)
 const pkDeadlineBasis = ref<'COMPETITION' | 'QUA'>('COMPETITION')
 const pkDeadlineOffsetMinutes = ref<0 | 15 | 30 | 60>(0)
 const pkMaxPerCountry = ref<1 | 2 | 3>(3)
@@ -160,6 +161,10 @@ const loadFantasyPkSettings = async () => {
     }
     const data = await res.json()
     pkTransferPolicy.value = data.transfer_policy || '2_no_bank'
+    pkTransferPenaltyPts.value = Math.max(
+      0,
+      Math.min(50, Number(data.transfer_penalty_pts ?? 20)),
+    )
     pkDeadlineBasis.value =
       String(data.deadline_basis || '').toUpperCase() === 'QUA' ? 'QUA' : 'COMPETITION'
     const rawOffset = Number(data.deadline_offset_minutes ?? 0)
@@ -190,6 +195,7 @@ const saveFantasyPkSettings = async () => {
       headers: getAdminHeaders(),
       body: JSON.stringify({
         transfer_policy: pkTransferPolicy.value,
+        transfer_penalty_pts: Math.max(0, Math.min(50, Math.round(Number(pkTransferPenaltyPts.value) || 0))),
         deadline_basis: pkDeadlineBasis.value,
         deadline_offset_minutes: pkDeadlineOffsetMinutes.value,
         max_per_country: pkMaxPerCountry.value,
@@ -207,6 +213,10 @@ const saveFantasyPkSettings = async () => {
     }
     const data = await res.json()
     pkTransferPolicy.value = data.transfer_policy || pkTransferPolicy.value
+    pkTransferPenaltyPts.value = Math.max(
+      0,
+      Math.min(50, Number(data.transfer_penalty_pts ?? pkTransferPenaltyPts.value)),
+    )
     pkDeadlineBasis.value =
       String(data.deadline_basis || '').toUpperCase() === 'QUA' ? 'QUA' : 'COMPETITION'
     const rawOffset = Number(data.deadline_offset_minutes ?? pkDeadlineOffsetMinutes.value)
@@ -322,6 +332,24 @@ onUnmounted(() => {
                 <strong>{{ t('admin.fantasyPolicy2Bank3Title') }}</strong>
                 <small>{{ t('admin.fantasyPolicy2Bank3Desc') }}</small>
               </div>
+            </label>
+          </div>
+
+          <div class="pk-penalty-row">
+            <div class="pk-penalty-copy">
+              <strong>{{ t('admin.fantasyTransferPenaltyLabel') }}</strong>
+              <small>{{ t('admin.fantasyTransferPenaltyHint') }}</small>
+            </div>
+            <label class="pk-penalty-input-wrap">
+              <span class="pk-penalty-minus">−</span>
+              <input
+                v-model.number="pkTransferPenaltyPts"
+                type="number"
+                min="0"
+                max="50"
+                step="1"
+              />
+              <span class="pk-penalty-unit">{{ t('common.pts') }}</span>
             </label>
           </div>
         </div>
@@ -609,6 +637,64 @@ onUnmounted(() => {
   color: var(--color-text);
   font-size: 0.92rem;
   font-weight: 700;
+}
+
+.pk-penalty-row {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+}
+
+.pk-penalty-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pk-penalty-copy strong {
+  font-size: 0.86rem;
+  color: var(--color-text);
+}
+
+.pk-penalty-copy small {
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
+}
+
+.pk-penalty-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pk-penalty-minus {
+  font-weight: 800;
+  color: var(--color-danger-text);
+}
+
+.pk-penalty-input-wrap input {
+  width: 78px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pk-penalty-unit {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
 }
 
 .pk-admin-alert {

@@ -1266,12 +1266,12 @@ const formatPoints = (val: number | string | null | undefined): string => {
   color: var(--color-text-muted);
 }
 
-:global(:root[data-theme="dark"]) .rank-gold {
+:root[data-theme='dark'] .rank-gold {
   background: rgba(245, 158, 11, 0.2);
   color: #fbbf24;
 }
 
-:global(:root[data-theme="dark"]) .rank-top10 {
+:root[data-theme='dark'] .rank-top10 {
   background: rgba(56, 189, 248, 0.16);
   color: #7dd3fc;
 }

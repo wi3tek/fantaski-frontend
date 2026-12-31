@@ -20,6 +20,7 @@ export interface PkConfig {
   free_transfers_per_gw?: number
   max_banked_transfers?: number
   bank_enabled?: boolean
+  transfer_penalty_pts?: number
   available_transfer_policies?: string[]
   deadline_basis?: 'COMPETITION' | 'QUA' | string
   deadline_offset_minutes?: number
@@ -75,6 +76,23 @@ export interface PkMarketAthlete {
   recent_form_fc?: RecentFormEntry[]
   recent_price_history?: PkRecentPriceHistoryEntry[]
   on_start_list?: boolean
+  ownership_pct?: number
+  last_gw_pts?: number | null
+}
+
+export interface PkUpcomingFixture {
+  id: string
+  place: string
+  country: string
+  start_date: string
+  deadline_utc: string | null
+}
+
+export interface PkLastGwMeta {
+  id: string
+  place: string
+  country: string
+  start_date: string
 }
 
 export interface PkStartListMeta {
@@ -88,6 +106,9 @@ export interface PkTransferMarketResponse {
   season_current?: string
   season_prev?: string
   season_prev2?: string
+  total_clubs?: number
+  last_gw_meta?: PkLastGwMeta | null
+  upcoming_fixtures?: PkUpcomingFixture[]
   start_list: PkStartListMeta
   athletes: PkMarketAthlete[]
 }
@@ -102,6 +123,11 @@ export interface PkHistoryEntry {
   gameweek_id: string
   raw_starters_pts: number
   auto_subs: PkClubAutoSub[]
+  captain_bonus_pts?: number
+  bench_pts_counted?: number
+  gross_pts?: number
+  transfer_penalty?: number
+  extra_transfers?: number
   bonus_applied: PkBonusKey | null
   final_pts: number
   scored_at: string | null
@@ -120,6 +146,9 @@ export interface PkClub {
   bonuses_used: Record<PkBonusKey, number>
   bonuses_remaining: Record<PkBonusKey, number>
   free_transfers_available: number
+  free_transfers_budget_this_gw?: number
+  pending_transfer_penalty?: number
+  pending_extra_transfers?: number
   unlimited_transfers: boolean
   transfers_used_this_gw: number
   gw_start_squad: number[]
@@ -145,6 +174,7 @@ export interface PkMyClubResponse {
   free_transfers_per_gw?: number
   max_banked_transfers?: number
   bank_enabled?: boolean
+  transfer_penalty_pts?: number
   deadline_basis?: 'COMPETITION' | 'QUA' | string
   deadline_offset_minutes?: number
   max_per_country?: number
@@ -212,6 +242,7 @@ export interface PkSnapshotAthlete {
   full_name: string
   country_code: string
   price: number
+  gw_points?: number
 }
 
 export interface PkSnapshotGameweekOption {
@@ -238,14 +269,26 @@ export interface PkClubSnapshotResponse {
     bench: PkSnapshotAthlete[]
     captain_fis_code: number | null
     active_bonus: PkBonusKey | null
+    transfer_penalty?: number
+    extra_transfers?: number
     locked_at: string | null
   } | null
   score: {
     raw_starters_pts: number
     auto_subs: PkClubAutoSub[]
+    captain_bonus_pts?: number
+    bench_pts_counted?: number
+    gross_pts?: number
+    transfer_penalty?: number
+    extra_transfers?: number
     bonus_applied: PkBonusKey | null
     final_pts: number
     scored_at: string | null
+  } | null
+  gw_stats?: {
+    clubs_count: number
+    avg_pts: number | null
+    max_pts: number | null
   } | null
 }
 

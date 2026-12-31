@@ -4,6 +4,7 @@ import { useAuth } from '@/stores/auth'
 import { useNotice } from '@/stores/notice'
 import { useI18n } from '@/i18n'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 
 const auth = useAuth()
 const notice = useNotice()
@@ -56,6 +57,22 @@ const localForm = computed({
   get: () => props.searchForm,
   set: (v) => emit('update:searchForm', v),
 })
+
+const hillTypeOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: t('common.all') },
+  ...Object.keys(props.dictionaries?.hills || {}).map((code) => ({
+    value: code,
+    label: formatHillType(String(code), undefined, true),
+  })),
+])
+
+const sessionTypeOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: t('common.all') },
+  ...Object.keys(props.dictionaries?.sessions || {}).map((code) => ({
+    value: code,
+    label: formatSessionType(String(code)),
+  })),
+])
 const localNames = computed({
   get: () => props.selectedNames,
   set: (v) => emit('update:selectedNames', v),
@@ -811,12 +828,11 @@ const submitSearch = () => {
 
           <div class="filter-group">
             <label>{{ t('searchForm.hillSize') }}</label>
-            <select v-model="localForm.hill_type">
-              <option value="">{{ t('common.all') }}</option>
-              <option v-for="(_, code) in dictionaries?.hills || {}" :key="code" :value="code">
-                {{ formatHillType(String(code), undefined, true) }}
-              </option>
-            </select>
+            <AppSelect
+              v-model="localForm.hill_type"
+              :title="t('searchForm.hillSize')"
+              :options="hillTypeOptions"
+            />
           </div>
 
           <div class="filter-group" style="position: relative">
@@ -843,12 +859,11 @@ const submitSearch = () => {
 
           <div class="filter-group">
             <label>{{ t('searchForm.sessionType') }}</label>
-            <select v-model="localForm.session_type">
-              <option value="">{{ t('common.all') }}</option>
-              <option v-for="(_, code) in dictionaries?.sessions || {}" :key="code" :value="code">
-                {{ formatSessionType(String(code)) }}
-              </option>
-            </select>
+            <AppSelect
+              v-model="localForm.session_type"
+              :title="t('searchForm.sessionType')"
+              :options="sessionTypeOptions"
+            />
           </div>
 
           <div class="filter-group">
@@ -1037,7 +1052,7 @@ const submitSearch = () => {
   box-shadow: var(--shadow-sm);
 }
 
-:global(:root[data-theme='dark']) .mode-tab-btn.active {
+:root[data-theme='dark'] .mode-tab-btn.active {
   color: #0b1220;
 }
 
@@ -1110,7 +1125,7 @@ const submitSearch = () => {
   border-color: var(--color-primary);
 }
 
-:global(:root[data-theme='dark']) .preset-chip.active {
+:root[data-theme='dark'] .preset-chip.active {
   color: #0b1220;
 }
 
@@ -1251,7 +1266,7 @@ const submitSearch = () => {
   white-space: nowrap;
 }
 
-:global(:root[data-theme='dark']) .chip {
+:root[data-theme='dark'] .chip {
   color: #0b1220;
 }
 
@@ -1446,7 +1461,7 @@ const submitSearch = () => {
   font-weight: 600;
 }
 
-:global(:root[data-theme='dark']) .btn-confirm-save {
+:root[data-theme='dark'] .btn-confirm-save {
   color: #0b1220;
 }
 
@@ -1500,7 +1515,7 @@ const submitSearch = () => {
   font-weight: 800;
 }
 
-:global(:root[data-theme='dark']) .criteria-counter {
+:root[data-theme='dark'] .criteria-counter {
   color: #0b1220;
 }
 
@@ -1662,7 +1677,7 @@ const submitSearch = () => {
   cursor: not-allowed;
 }
 
-:global(:root[data-theme='dark']) .btn-submit-cta {
+:root[data-theme='dark'] .btn-submit-cta {
   color: #0b1220;
 }
 

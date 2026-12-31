@@ -4,6 +4,7 @@ import { useRoute, useRouter, RouterLink } from 'vue-router'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import { api, API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
@@ -790,6 +791,29 @@ const availableCountries = computed<string[]>(() => {
   return Array.from(set).sort()
 })
 
+const countrySelectOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: t('weekend.allCountries') },
+  ...availableCountries.value.map((code) => ({ value: code, label: code })),
+])
+
+const specialSortOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: t('weekend.specialSortDefault') },
+  { value: '__virtual_pts_sum__', label: t('weekend.sortVirtualPtsSum') },
+  { value: '__notes_sum__', label: t('weekend.sortNotesSum') },
+  { value: '__virtual_pts_avg__', label: t('weekend.sortVirtualPtsAvg') },
+  { value: '__notes_avg__', label: t('weekend.sortNotesAvg') },
+  { value: '__dist_avg__', label: t('weekend.sortDistAvg') },
+  { value: '__rank_avg__', label: t('weekend.sortRankAvg') },
+])
+
+const topFilterOptions = computed<AppSelectOption[]>(() => [
+  { value: 0, label: t('weekend.topFilterAll') },
+  ...TOP_FILTER_OPTIONS.map((n) => ({
+    value: n,
+    label: t('weekend.topFilterN', { n }),
+  })),
+])
+
 const hasAnySelectionOrEsm = computed(
   () =>
     selectedAthletes.value.length > 0 ||
@@ -1249,45 +1273,41 @@ onUnmounted(() => {
           class="filter-search"
           :placeholder="t('weekend.searchPh')"
         />
-        <select v-model="selectedCountry" class="filter-select" :aria-label="t('common.country')">
-          <option value="">{{ t('weekend.allCountries') }}</option>
-          <option v-for="code in availableCountries" :key="code" :value="code">
-            {{ code }}
-          </option>
-        </select>
+        <AppSelect
+          v-model="selectedCountry"
+          size="sm"
+          inline
+          class="filter-select"
+          :aria-label="t('common.country')"
+          :title="t('common.country')"
+          :options="countrySelectOptions"
+        />
 
         <!-- Specjalne opcje sortowania (wirtualne sesje, noty, średnie) -->
-        <select
+        <AppSelect
           v-if="totalJumpSessionsCount > 0"
           v-model="specialSortSelectValue"
+          size="sm"
+          inline
           class="filter-select filter-select-special"
-          :class="{ 'is-active': Boolean(activeSpecialSort) }"
+          :active="Boolean(activeSpecialSort)"
           :aria-label="t('weekend.specialSortLabel')"
           :title="t('weekend.specialSortLabel')"
-        >
-          <option value="">{{ t('weekend.specialSortDefault') }}</option>
-          <option value="__virtual_pts_sum__">{{ t('weekend.sortVirtualPtsSum') }}</option>
-          <option value="__notes_sum__">{{ t('weekend.sortNotesSum') }}</option>
-          <option value="__virtual_pts_avg__">{{ t('weekend.sortVirtualPtsAvg') }}</option>
-          <option value="__notes_avg__">{{ t('weekend.sortNotesAvg') }}</option>
-          <option value="__dist_avg__">{{ t('weekend.sortDistAvg') }}</option>
-          <option value="__rank_avg__">{{ t('weekend.sortRankAvg') }}</option>
-        </select>
+          :options="specialSortOptions"
+        />
 
         <!-- Filtr: w każdej sesji w Top X (3, 5, 10, 20, 30) -->
-        <select
+        <AppSelect
           v-if="totalJumpSessionsCount > 0"
-          v-model.number="topSessionFilter"
+          v-model="topSessionFilter"
+          size="sm"
+          inline
           class="filter-select filter-select-top"
-          :class="{ 'is-active': topSessionFilter > 0 }"
+          :active="topSessionFilter > 0"
           :aria-label="t('weekend.topFilterLabel')"
           :title="t('weekend.topFilterLabel')"
-        >
-          <option :value="0">{{ t('weekend.topFilterAll') }}</option>
-          <option v-for="n in TOP_FILTER_OPTIONS" :key="`top-${n}`" :value="n">
-            {{ t('weekend.topFilterN', { n }) }}
-          </option>
-        </select>
+          :options="topFilterOptions"
+        />
 
         <!-- Szybkie filtry (pigułki) -->
         <div class="quick-pills" role="group">
@@ -2135,26 +2155,13 @@ onUnmounted(() => {
   color: var(--color-text);
   background: var(--color-surface);
 }
-.filter-search:focus,
-.filter-select:focus {
+.filter-search:focus {
   outline: none;
   border-color: var(--color-primary);
 }
 .filter-select {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
-  font-size: 0.82em;
-  color: var(--color-text);
-  background: var(--color-surface);
-  font-weight: 600;
-}
-.filter-select-special.is-active,
-.filter-select-top.is-active {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  font-weight: 700;
+  min-width: 100px;
+  max-width: 100%;
 }
 .quick-pills {
   display: inline-flex;

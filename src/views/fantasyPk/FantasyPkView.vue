@@ -9,6 +9,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import PkHillArena from '@/components/fantasyPk/PkHillArena.vue'
+import PkPointsTab from '@/components/fantasyPk/PkPointsTab.vue'
 import PkTransferMarketTab from '@/components/fantasyPk/PkTransferMarketTab.vue'
 import PkLeaguesTab from '@/components/fantasyPk/PkLeaguesTab.vue'
 import PkRulesTab from '@/components/fantasyPk/PkRulesTab.vue'
@@ -19,15 +20,17 @@ import {
   type PkClub,
   type PkGameweek,
   type PkHistoryEntry,
+  type PkLastGwMeta,
   type PkLeaguesResponse,
   type PkMarketAthlete,
   type PkMyClubResponse,
   type PkStandingsResponse,
   type PkStartListMeta,
   type PkTransferMarketResponse,
+  type PkUpcomingFixture,
 } from '@/components/fantasyPk/types'
 
-type PkTab = 'club' | 'market' | 'leagues' | 'rules'
+type PkTab = 'club' | 'points' | 'market' | 'leagues' | 'rules'
 
 const auth = useAuth()
 const { t, formatLocaleDate } = useI18n()
@@ -48,6 +51,8 @@ const marketAthletes = ref<PkMarketAthlete[]>([])
 const marketSeasonCurrent = ref<string>('')
 const marketSeasonPrev = ref<string>('')
 const marketSeasonPrev2 = ref<string>('')
+const marketLastGwMeta = ref<PkLastGwMeta | null>(null)
+const marketUpcomingFixtures = ref<PkUpcomingFixture[]>([])
 const startListMeta = ref<PkStartListMeta>({ found: false, source_label: '', count: 0 })
 const standingsData = ref<PkStandingsResponse | null>(null)
 const leaguesData = ref<PkLeaguesResponse | null>(null)
@@ -87,6 +92,12 @@ const maxPerCountry = computed(
 )
 const freeTransfersLimit = computed(
   () => clubResp.value?.free_transfers_per_gw ?? config.value.free_transfers_per_gw ?? 2,
+)
+const freeTransfersBudget = computed(
+  () => savedClub.value?.free_transfers_budget_this_gw ?? freeTransfersLimit.value,
+)
+const transferPenaltyPts = computed(
+  () => clubResp.value?.transfer_penalty_pts ?? config.value.transfer_penalty_pts ?? 20,
 )
 const budgetStart = computed(() => config.value.budget_start ?? 4.0)
 const bonusLimits = computed<Record<PkBonusKey, number>>(() => ({
@@ -180,10 +191,20 @@ const transfersUsedDraft = computed<number>(() => {
 })
 
 const freeTransfersLeft = computed<number>(() => {
-  if (!savedClub.value || savedClub.value.unlimited_transfers) return freeTransfersLimit.value
-  if (draftBonus.value === 'WILDCARD') return freeTransfersLimit.value
-  return Math.max(0, freeTransfersLimit.value - transfersUsedDraft.value)
+  if (!savedClub.value || savedClub.value.unlimited_transfers) return freeTransfersBudget.value
+  if (draftBonus.value === 'WILDCARD') return freeTransfersBudget.value
+  return Math.max(0, freeTransfersBudget.value - transfersUsedDraft.value)
 })
+
+const extraTransfersDraft = computed<number>(() => {
+  if (!savedClub.value || savedClub.value.unlimited_transfers) return 0
+  if (draftBonus.value === 'WILDCARD') return 0
+  return Math.max(0, transfersUsedDraft.value - freeTransfersBudget.value)
+})
+
+const draftTransferPenalty = computed<number>(
+  () => extraTransfersDraft.value * transferPenaltyPts.value,
+)
 
 const lastGameweekPoints = computed<number | null>(() => {
   if (clubHistory.value.length > 0) {
@@ -257,19 +278,6 @@ const validationErrors = computed<string[]>(() => {
   if (draftBankRemaining.value < -1e-6) {
     errs.push(t('fantasyPk.valBudgetExceeded', { over: fmtPkPrice(Math.abs(draftBankRemaining.value)) }))
   }
-  if (
-    savedClub.value &&
-    !savedClub.value.unlimited_transfers &&
-    draftBonus.value !== 'WILDCARD' &&
-    transfersUsedDraft.value > freeTransfersLimit.value
-  ) {
-    errs.push(
-      t('fantasyPk.valTransfersExceeded', {
-        used: transfersUsedDraft.value,
-        max: freeTransfersLimit.value,
-      }),
-    )
-  }
   if (draftBonus.value && bonusesRemaining.value[draftBonus.value] <= 0) {
     errs.push(t('fantasyPk.valBonusExhausted'))
   }
@@ -337,6 +345,8 @@ const loadMarket = async () => {
     marketSeasonCurrent.value = res?.season_current || ''
     marketSeasonPrev.value = res?.season_prev || ''
     marketSeasonPrev2.value = res?.season_prev2 || ''
+    marketLastGwMeta.value = res?.last_gw_meta || null
+    marketUpcomingFixtures.value = res?.upcoming_fixtures || []
     startListMeta.value = res?.start_list || { found: false, source_label: '', count: 0 }
   } catch (e: any) {
     globalError.value = e?.message || t('fantasyPk.errorLoad')
@@ -686,7 +696,7 @@ onUnmounted(() => {
                 ∞
               </template>
               <template v-else>
-                {{ freeTransfersLeft }}<span class="hk-muted">/{{ freeTransfersLimit }}</span>
+                {{ freeTransfersLeft }}<span class="hk-muted">/{{ freeTransfersBudget }}</span>
               </template>
             </strong>
           </div>
@@ -719,6 +729,17 @@ onUnmounted(() => {
         >
           <AppIcon name="mountain" :size="15" />
           <span>{{ t('fantasyPk.tabClub') }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="effectiveTab === 'points'"
+          class="pk-tab-btn"
+          :class="{ active: effectiveTab === 'points' }"
+          @click="switchTab('points')"
+        >
+          <AppIcon name="bar-chart" :size="15" />
+          <span>{{ t('fantasyPk.tabPoints') }}</span>
         </button>
         <button
           v-if="!isDesktop"
@@ -921,6 +942,25 @@ onUnmounted(() => {
           </button>
         </div>
 
+        <div
+          v-if="!isLocked && hasClub && draftTransferPenalty > 0"
+          class="transfer-penalty-banner"
+          role="status"
+        >
+          <AppIcon name="info" :size="16" />
+          <span>
+            {{
+              extraTransfersDraft === 1
+                ? t('fantasyPk.extraTransferWarningSingle', { penalty: draftTransferPenalty })
+                : t('fantasyPk.extraTransferWarningMulti', {
+                    count: extraTransfersDraft,
+                    penalty: draftTransferPenalty,
+                    perTransfer: transferPenaltyPts,
+                  })
+            }}
+          </span>
+        </div>
+
         <div v-if="saveError" class="inline-alert alert-err">{{ saveError }}</div>
         <div v-if="saveSuccess" class="inline-alert alert-ok">{{ saveSuccess }}</div>
 
@@ -1032,6 +1072,9 @@ onUnmounted(() => {
                   <template v-if="h.auto_subs?.length">
                     · {{ t('fantasyPk.historyAutoSubs', { count: h.auto_subs.length }) }}
                   </template>
+                  <template v-if="h.transfer_penalty && h.transfer_penalty > 0">
+                    · {{ t('fantasyPk.historyTransferPenalty', { penalty: h.transfer_penalty }) }}
+                  </template>
                   <template v-if="h.bonus_applied">
                     · {{ h.bonus_applied }}
                   </template>
@@ -1062,6 +1105,8 @@ onUnmounted(() => {
             :season-prev="marketSeasonPrev"
             :season-prev2="marketSeasonPrev2"
             :start-list="startListMeta"
+            :upcoming-fixtures="marketUpcomingFixtures"
+            :last-gw-meta="marketLastGwMeta"
             :current-squad-codes="draftAllCodes"
             :country-counts="countryCounts"
             :max-per-country="maxPerCountry"
@@ -1077,6 +1122,16 @@ onUnmounted(() => {
             @clear-replace-target="replaceTarget = null"
           />
         </section>
+      </div>
+
+      <!-- TAB: PUNKTY KOLEJKI -->
+      <div v-show="effectiveTab === 'points'">
+        <PkPointsTab
+          :club-id="savedClub?.id || null"
+          :has-club="hasClub"
+          :gameweeks="gameweeks"
+          :is-active="effectiveTab === 'points'"
+        />
       </div>
 
       <!-- TAB 3: LEAGUES & STANDINGS -->
@@ -1569,6 +1624,19 @@ onUnmounted(() => {
   cursor: not-allowed;
 }
 
+.transfer-penalty-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--color-danger-soft);
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger-text);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 .ceb-name-wrap {
   flex: 1 1 200px;
   display: flex;
@@ -1628,7 +1696,7 @@ onUnmounted(() => {
   color: var(--color-warning-text);
 }
 
-:global(:root[data-theme="dark"]) .cs-pill.ok {
+:root[data-theme='dark'] .cs-pill.ok {
   color: #86efac;
 }
 
@@ -1685,7 +1753,7 @@ onUnmounted(() => {
   border: 1px solid rgba(34, 197, 94, 0.35);
 }
 
-:global(:root[data-theme="dark"]) .alert-ok {
+:root[data-theme='dark'] .alert-ok {
   color: #86efac;
 }
 
@@ -1887,7 +1955,7 @@ onUnmounted(() => {
   color: #b45309;
 }
 
-:global(:root[data-theme="dark"]) .bonus-card.active .bc-state {
+:root[data-theme='dark'] .bonus-card.active .bc-state {
   color: #fbbf24;
 }
 
@@ -1961,6 +2029,10 @@ onUnmounted(() => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;
     padding: 5px;
+  }
+
+  .pk-tab-btn:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   .pk-tab-btn {

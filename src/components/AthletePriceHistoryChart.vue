@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { API_BASE_URL } from '@/api/client'
 import { useI18n } from '@/i18n'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 
 interface PricePoint {
   date: string
@@ -91,6 +92,13 @@ const onSeasonChange = () => {
 const points = computed<PricePoint[]>(() => data.value?.points ?? [])
 const summary = computed<PriceSummary | null>(() => data.value?.summary ?? null)
 const availableSeasons = computed<string[]>(() => data.value?.seasons ?? summary.value?.seasons ?? [])
+const seasonSelectOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: t('athleteDetail.priceHistory.allSeasons') },
+  ...availableSeasons.value.map((s) => ({
+    value: s,
+    label: formatSeasonLabel(s),
+  })),
+])
 const reversedPoints = computed<PricePoint[]>(() => [...points.value].reverse())
 
 const formatPrice = (val: number | null | undefined): string => {
@@ -270,17 +278,16 @@ const toggleActive = (idx: number) => {
         <label for="ph-season-select" class="season-label">
           {{ t('athleteDetail.priceHistory.seasonFilter') }}
         </label>
-        <select
+        <AppSelect
           id="ph-season-select"
           v-model="selectedSeason"
+          size="sm"
+          inline
           class="season-select"
+          :title="t('athleteDetail.priceHistory.seasonFilter')"
+          :options="seasonSelectOptions"
           @change="onSeasonChange"
-        >
-          <option value="">{{ t('athleteDetail.priceHistory.allSeasons') }}</option>
-          <option v-for="s in availableSeasons" :key="s" :value="s">
-            {{ formatSeasonLabel(s) }}
-          </option>
-        </select>
+        />
       </div>
     </div>
 
@@ -588,12 +595,7 @@ const toggleActive = (idx: number) => {
 }
 
 .season-select {
-  padding: 4px 8px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: 0.84em;
+  min-width: 120px;
 }
 
 .state-box {
@@ -942,7 +944,7 @@ const toggleActive = (idx: number) => {
   color: var(--color-text-secondary);
 }
 
-:global(:root[data-theme="dark"]) .badge-injured {
+:root[data-theme='dark'] .badge-injured {
   background: rgba(245, 158, 11, 0.2);
   color: #fdba74;
 }

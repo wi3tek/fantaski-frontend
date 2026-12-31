@@ -6,6 +6,7 @@ import { useNotifications } from '@/stores/notifications'
 import { useI18n } from '@/i18n'
 import CountryFlag from '@/components/CountryFlag.vue'
 import { api } from '@/api/client'
+import { SKI_AVATAR_PRESETS } from '@/utils/skiAvatars'
 
 const auth = useAuth()
 const route = useRoute()
@@ -78,6 +79,10 @@ const selectAvatarSeed = (seed: string) => {
   avatarInput.value = getAvatarUrl(selectedStyle.value, seed)
 }
 
+const selectSkiAvatar = (src: string) => {
+  avatarInput.value = src
+}
+
 const selectStyle = (styleId: string) => {
   selectedStyle.value = styleId
   const seed = randomSeed.value || auth.user.value?.email || 'skijump'
@@ -129,7 +134,6 @@ onMounted(() => {
   }
   if (auth.hasEsm.value) {
     loadEsmStatus()
-    searchDirectory()
   }
   fetchNotifications(100)
   loadSupportThread(activeProfileTab.value === 'messages')
@@ -199,6 +203,7 @@ const esmErrorMsg = ref('')
 
 const directoryQuery = ref('')
 const directoryResults = ref<any[]>([])
+const directorySearched = ref(false)
 const isLoadingDirectory = ref(false)
 const friendActionUserId = ref<string | null>(null)
 
@@ -222,7 +227,9 @@ const syncEsmNow = async () => {
     const data = await api.post<any>('/esm/sync', {})
     esmStatus.value = data
     esmSuccessMsg.value = data.message || t('profile.okSync')
-    await searchDirectory()
+    if (directoryQuery.value.trim().length >= 2) {
+      await searchDirectory()
+    }
   } catch (e: any) {
     esmErrorMsg.value = e.message || t('profile.errSync')
   } finally {
@@ -232,9 +239,16 @@ const syncEsmNow = async () => {
 
 const searchDirectory = async () => {
   if (!auth.isAuthenticated.value) return
+  const clean = directoryQuery.value.trim()
+  if (clean.length < 2) {
+    directoryResults.value = []
+    directorySearched.value = false
+    return
+  }
   isLoadingDirectory.value = true
+  directorySearched.value = true
   try {
-    const q = encodeURIComponent(directoryQuery.value.trim())
+    const q = encodeURIComponent(clean)
     directoryResults.value = await api.get<any[]>(`/esm/friends/directory?q=${q}`)
   } catch (e: any) {
     console.warn('Błąd wyszukiwania graczy:', e)
@@ -251,7 +265,7 @@ const sendFriendRequest = async (targetUserId: string) => {
     const data = await api.post<any>(`/esm/friends/request/${encodeURIComponent(targetUserId)}`, {})
     esmStatus.value = data
     esmSuccessMsg.value = data.message || t('profile.okInviteSent')
-    await searchDirectory()
+    if (directoryQuery.value.trim().length >= 2) await searchDirectory()
   } catch (e: any) {
     esmErrorMsg.value = e.message || t('profile.errInviteSent')
   } finally {
@@ -267,7 +281,7 @@ const acceptFriendRequest = async (requesterUserId: string) => {
     const data = await api.post<any>(`/esm/friends/accept/${encodeURIComponent(requesterUserId)}`, {})
     esmStatus.value = data
     esmSuccessMsg.value = data.message || t('profile.okInviteAccepted')
-    await searchDirectory()
+    if (directoryQuery.value.trim().length >= 2) await searchDirectory()
   } catch (e: any) {
     esmErrorMsg.value = e.message || t('profile.errInviteAccepted')
   } finally {
@@ -281,7 +295,7 @@ const rejectFriendRequest = async (requesterUserId: string) => {
   try {
     const data = await api.post<any>(`/esm/friends/reject/${encodeURIComponent(requesterUserId)}`, {})
     esmStatus.value = data
-    await searchDirectory()
+    if (directoryQuery.value.trim().length >= 2) await searchDirectory()
   } catch (e: any) {
     esmErrorMsg.value = e.message || t('profile.errInviteRejected')
   } finally {
@@ -295,7 +309,7 @@ const cancelFriendRequest = async (targetUserId: string) => {
   try {
     const data = await api.delete<any>(`/esm/friends/request/${encodeURIComponent(targetUserId)}`)
     esmStatus.value = data
-    await searchDirectory()
+    if (directoryQuery.value.trim().length >= 2) await searchDirectory()
   } catch (e: any) {
     esmErrorMsg.value = e.message || t('profile.errInviteCanceled')
   } finally {
@@ -311,7 +325,7 @@ const removeFantaskiFriend = async (friendUserId: string) => {
     const data = await api.delete<any>(`/esm/friends/${encodeURIComponent(friendUserId)}`)
     esmStatus.value = data
     esmSuccessMsg.value = data.message || t('profile.okFriendRemoved')
-    await searchDirectory()
+    if (directoryQuery.value.trim().length >= 2) await searchDirectory()
   } catch (e: any) {
     esmErrorMsg.value = e.message || t('profile.errFriendRemoved')
   } finally {
@@ -578,6 +592,23 @@ const formatDate = (isoString?: string) => {
                 </div>
 
                 <div class="themes-selector">
+                  <div class="avatar-group-label">{{ t('profile.avatarGroupSki') }}</div>
+                  <div class="avatar-thumbs-grid">
+                    <button
+                      v-for="av in SKI_AVATAR_PRESETS"
+                      :key="av.id"
+                      type="button"
+                      class="avatar-thumb-btn avatar-thumb-ski"
+                      :class="{ active: avatarInput === av.src }"
+                      :title="t(av.labelKey)"
+                      :aria-label="t(av.labelKey)"
+                      @click="selectSkiAvatar(av.src)"
+                    >
+                      <img :src="av.src" :alt="t(av.labelKey)" class="avatar-thumb-img" />
+                    </button>
+                  </div>
+
+                  <div class="avatar-group-label">{{ t('profile.avatarGroupClassic') }}</div>
                   <div class="avatar-thumbs-grid">
                     <button
                       v-for="seed in avatarPreviewSeeds"
@@ -878,7 +909,12 @@ const formatDate = (isoString?: string) => {
                   :placeholder="t('profile.esmFindPh')"
                   @keyup.enter="searchDirectory"
                 />
-                <button type="button" class="btn-esm-sync" :disabled="isLoadingDirectory" @click="searchDirectory">
+                <button
+                  type="button"
+                  class="btn-esm-sync"
+                  :disabled="isLoadingDirectory || directoryQuery.trim().length < 2"
+                  @click="searchDirectory"
+                >
                   {{ isLoadingDirectory ? t('common.loading') : t('profile.esmFindBtn') }}
                 </button>
               </div>
@@ -927,8 +963,11 @@ const formatDate = (isoString?: string) => {
                   </div>
                 </div>
               </div>
-              <small v-else class="field-hint">
+              <small v-else-if="directorySearched && !isLoadingDirectory" class="field-hint">
                 {{ t('profile.esmSearchEmpty') }}
+              </small>
+              <small v-else-if="!isLoadingDirectory" class="field-hint">
+                {{ t('profile.esmSearchHint') }}
               </small>
             </div>
           </div>
@@ -1386,21 +1425,38 @@ const formatDate = (isoString?: string) => {
 }
 
 .avatar-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  flex-wrap: wrap;
 }
 
 .avatar-tab-btn {
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border-subtle);
-  padding: 6px 12px;
+  padding: 7px 10px;
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--color-text-secondary);
   cursor: pointer;
   border-radius: var(--radius-md);
+  text-align: center;
+  white-space: nowrap;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.themes-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.avatar-group-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 2px;
 }
 
 .avatar-tab-btn:hover {
@@ -2193,18 +2249,25 @@ const formatDate = (isoString?: string) => {
   .avatar-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    gap: 5px;
   }
   .avatar-tab-btn {
     font-size: 0.76rem;
-    padding: 7px 6px;
+    padding: 8px 4px;
     text-align: center;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
   }
   .avatar-thumbs-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .avatar-thumb-btn {
+    padding: 4px;
+  }
+  .avatar-thumb-img {
+    width: 34px;
+    height: 34px;
   }
   .form-actions {
     flex-direction: column;

@@ -2,9 +2,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { API_BASE_URL } from '@/api/client'
 import { useI18n } from '@/i18n'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import { getAdminHeaders } from './adminShared'
 
 const { t, bcp47Locale } = useI18n()
+
+const roleSelectOptions = computed<AppSelectOption[]>(() => [
+  { value: 'USER', label: t('auth.roleBasicFull') },
+  { value: 'USER_PRO', label: t('auth.roleProFull') },
+  { value: 'ADMIN', label: 'ADMIN' },
+])
 
 const usersList = ref<any[]>([])
 const isLoadingUsers = ref(false)
@@ -341,16 +348,15 @@ onMounted(() => {
                     </span>
                   </td>
                   <td>
-                    <select
-                      class="form-select role-select"
-                      :value="u.role === 'USER_LITE' ? 'USER' : u.role"
+                    <AppSelect
+                      class="role-select"
+                      size="sm"
+                      :model-value="u.role === 'USER_LITE' ? 'USER' : u.role"
                       :disabled="updatingUserId === u.id"
-                      @change="changeUserRole(u, ($event.target as HTMLSelectElement).value)"
-                    >
-                      <option value="USER">{{ t('auth.roleBasicFull') }}</option>
-                      <option value="USER_PRO">{{ t('auth.roleProFull') }}</option>
-                      <option value="ADMIN">ADMIN</option>
-                    </select>
+                      :title="t('admin.rolePermLabel')"
+                      :options="roleSelectOptions"
+                      @update:model-value="(val) => changeUserRole(u, String(val))"
+                    />
                   </td>
                   <td>
                     <div class="admin-esm-cell">
@@ -392,20 +398,20 @@ onMounted(() => {
             </table>
           </div>
 
-          <!-- KARTY MOBILNE UŻYTKOWNIKÓW (<= 768px) -->
+          <!-- KARTY MOBILNE UŻYTKOWNIKÓW (<= 768px) — płaska, lekka lista -->
           <div class="users-mobile-cards mobile-users-only">
             <div v-for="u in filteredUsersList" :key="'mu_' + u.id" class="user-m-card">
               <div class="umc-top">
-                <div class="user-row-cell">
+                <div class="user-row-cell umc-ident">
                   <img v-if="u.picture" :src="u.picture" class="user-row-avatar" alt="Avatar" />
                   <span v-else class="user-row-fallback">👤</span>
                   <div class="umc-name-col">
-                    <strong>{{ u.name }}</strong>
+                    <strong class="umc-name">{{ u.name }}</strong>
                     <code class="umc-email">{{ u.email }}</code>
                   </div>
                 </div>
                 <span
-                  class="role-badge"
+                  class="role-badge umc-role-badge"
                   :class="{
                     'role-admin': u.role === 'ADMIN',
                     'role-pro': u.role === 'USER_PRO',
@@ -416,33 +422,24 @@ onMounted(() => {
                 </span>
               </div>
 
-              <div class="umc-field">
-                <label>{{ t('admin.rolePermLabel') }}</label>
-                <select
-                  class="form-select role-select"
-                  :value="u.role === 'USER_LITE' ? 'USER' : u.role"
-                  :disabled="updatingUserId === u.id"
-                  @change="changeUserRole(u, ($event.target as HTMLSelectElement).value)"
-                >
-                  <option value="USER">{{ t('auth.roleBasicFull') }}</option>
-                  <option value="USER_PRO">{{ t('auth.roleProFull') }}</option>
-                  <option value="ADMIN">ADMIN</option>
-                </select>
-              </div>
-
-              <div class="umc-field">
-                <label>
-                  esmManager Team ID
-                  <span v-if="u.esm_summary?.connected" class="esm-linked-pill" style="margin-left: 6px;">
-                    ✅ {{ u.esm_summary.team_name || 'OK' }}
-                  </span>
-                </label>
-                <div class="admin-esm-controls">
+              <div class="umc-controls-row">
+                <div class="umc-control umc-control-role">
+                  <AppSelect
+                    class="role-select role-select-mobile"
+                    size="sm"
+                    :model-value="u.role === 'USER_LITE' ? 'USER' : u.role"
+                    :disabled="updatingUserId === u.id"
+                    :title="t('admin.rolePermLabel')"
+                    :options="roleSelectOptions"
+                    @update:model-value="(val) => changeUserRole(u, String(val))"
+                  />
+                </div>
+                <div class="umc-control umc-control-esm">
                   <input
                     v-model="esmTeamDrafts[u.id]"
                     type="text"
-                    class="form-input esm-tid-input"
-                    :placeholder="t('admin.esmTidPh')"
+                    class="form-input esm-tid-input esm-tid-compact"
+                    :placeholder="u.esm_summary?.connected ? (u.esm_summary.team_name || 'ESM ID') : t('admin.esmTidPh')"
                     :disabled="savingEsmUserId === u.id"
                   />
                   <button
@@ -450,6 +447,7 @@ onMounted(() => {
                     class="btn-esm-save"
                     :disabled="savingEsmUserId === u.id || !(esmTeamDrafts[u.id] || '').trim()"
                     @click="assignUserEsmTeam(u)"
+                    :title="t('admin.esmAssignTitle')"
                   >
                     {{ savingEsmUserId === u.id ? '⏳' : (u.esm_summary?.connected ? '🔄' : '🔗') }}
                   </button>
@@ -459,10 +457,14 @@ onMounted(() => {
                     class="btn-esm-unlink"
                     :disabled="savingEsmUserId === u.id"
                     @click="unlinkUserEsmTeam(u)"
+                    :title="t('admin.esmUnlinkTitle')"
                   >
                     ✕
                   </button>
                 </div>
+              </div>
+              <div v-if="u.esm_summary?.connected" class="umc-esm-meta">
+                <span class="esm-linked-pill">✅ {{ u.esm_summary.team_name || 'OK' }}</span>
               </div>
             </div>
           </div>
@@ -521,13 +523,14 @@ onMounted(() => {
 }
 
 .role-select {
-  padding: 6px 10px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  border-radius: var(--radius-sm);
-  min-width: 120px;
-  max-width: 185px;
-  white-space: nowrap;
+  min-width: 170px;
+  max-width: 220px;
+}
+
+.role-select-mobile {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
 }
 
 .alert-success-box {
@@ -730,10 +733,17 @@ onMounted(() => {
 }
 .esm-tid-input {
   flex: 1;
-  min-width: 125px;
+  min-width: 96px;
+  max-width: 165px;
   font-family: var(--font-mono);
   font-size: 0.76rem;
   padding: 5px 8px;
+}
+.esm-tid-compact {
+  max-width: none;
+  min-width: 0;
+  padding: 5px 7px;
+  font-size: 0.74rem;
 }
 .btn-esm-save,
 .btn-esm-unlink {
@@ -765,40 +775,75 @@ onMounted(() => {
   display: none;
 }
 .user-m-card {
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 12px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-radius: 0;
+  padding: 10px 2px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
+}
+.user-m-card:first-child {
+  border-top: 1px solid var(--color-border);
 }
 .umc-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.umc-ident {
+  min-width: 0;
+  flex: 1;
   gap: 8px;
 }
 .umc-name-col {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  flex: 1;
+}
+.umc-name {
+  font-size: 0.88rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .umc-email {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--color-text-muted);
-  word-break: break-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.umc-field {
+.umc-role-badge {
+  flex-shrink: 0;
+  font-size: 0.66rem;
+  padding: 2px 6px;
+}
+.umc-controls-row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.umc-control-role {
+  flex: 1 1 155px;
+  min-width: 150px;
+}
+.umc-control-esm {
+  flex: 1 1 130px;
+  min-width: 120px;
+  display: flex;
+  align-items: center;
   gap: 4px;
 }
-.umc-field label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--color-text-muted);
-  text-transform: uppercase;
+.umc-esm-meta {
+  display: flex;
+  align-items: center;
 }
 
 @media (max-width: 768px) {
@@ -808,8 +853,8 @@ onMounted(() => {
   .users-mobile-cards.mobile-users-only {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    margin-top: 10px;
+    gap: 0;
+    margin-top: 6px;
   }
 }
 </style>

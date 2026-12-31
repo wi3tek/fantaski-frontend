@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import FormStrip from '@/components/FormStrip.vue'
 import { api } from '@/api/client'
 import { useAuth } from '@/stores/auth'
@@ -52,6 +53,12 @@ const filters = ref({
   limit: 20,
   skip: 0
 })
+
+const statusSelectOptions = computed<AppSelectOption[]>(() => [
+  { value: 'ACTIVE', label: t('athletes.statusActiveOnly') },
+  { value: '', label: t('athletes.statusAll') },
+  { value: 'INACTIVE', label: t('athletes.statusRetired') },
+])
 
 // Metadane filtrów sezonów i rodzajów zawodów
 const availableSeasons = ref<string[]>([])
@@ -423,11 +430,13 @@ onUnmounted(() => {
 
         <div class="filter-box filter-box-select filter-span-2-mobile">
           <label>{{ t('athletes.statusLabel') }}</label>
-          <select v-model="filters.status" @change="fetchAthletes(false)" class="filter-input">
-            <option value="ACTIVE">{{ t('athletes.statusActiveOnly') }}</option>
-            <option value="">{{ t('athletes.statusAll') }}</option>
-            <option value="INACTIVE">{{ t('athletes.statusRetired') }}</option>
-          </select>
+          <AppSelect
+            v-model="filters.status"
+            size="sm"
+            :title="t('athletes.statusLabel')"
+            :options="statusSelectOptions"
+            @change="fetchAthletes(false)"
+          />
         </div>
       </div>
 
@@ -1180,7 +1189,7 @@ onUnmounted(() => {
   border: 1px solid #991b1b;
 }
 
-:global(:root[data-theme="dark"]) .badge-hot {
+:root[data-theme='dark'] .badge-hot {
   background: rgba(251, 146, 60, 0.18);
   color: #fdba74;
   border-color: rgba(251, 146, 60, 0.35);

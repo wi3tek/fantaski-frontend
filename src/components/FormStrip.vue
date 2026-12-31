@@ -172,15 +172,15 @@ const visibleItems = computed(() =>
   color: #047857;
 }
 
-:global(:root[data-theme="dark"]) .form-cat-tag.cat-coc {
+:root[data-theme='dark'] .form-cat-tag.cat-coc {
   color: #fbbf24;
 }
 
-:global(:root[data-theme="dark"]) .form-cat-tag.cat-fc {
+:root[data-theme='dark'] .form-cat-tag.cat-fc {
   color: #c4b5fd;
 }
 
-:global(:root[data-theme="dark"]) .form-cat-tag.cat-gp {
+:root[data-theme='dark'] .form-cat-tag.cat-gp {
   color: #6ee7b7;
 }
 
@@ -232,19 +232,19 @@ const visibleItems = computed(() =>
   border-color: var(--color-border-subtle);
 }
 
-:global(:root[data-theme="dark"]) .tone-gold {
+:root[data-theme='dark'] .tone-gold {
   background: rgba(245, 158, 11, 0.2);
   color: #fbbf24;
   border-color: rgba(245, 158, 11, 0.35);
 }
 
-:global(:root[data-theme="dark"]) .tone-top10 {
+:root[data-theme='dark'] .tone-top10 {
   background: rgba(56, 189, 248, 0.16);
   color: #7dd3fc;
   border-color: rgba(56, 189, 248, 0.3);
 }
 
-:global(:root[data-theme="dark"]) .tone-danger {
+:root[data-theme='dark'] .tone-danger {
   background: rgba(244, 63, 94, 0.18);
   color: #fda4af;
   border-color: rgba(244, 63, 94, 0.35);

@@ -1615,7 +1615,7 @@ onUnmounted(() => {
   letter-spacing: 0.04em;
 }
 
-:global(:root[data-theme='dark']) .badge-beta-mini {
+:root[data-theme='dark'] .badge-beta-mini {
   background: rgba(56, 189, 248, 0.2);
   color: #7dd3fc;
   border-color: rgba(56, 189, 248, 0.45);

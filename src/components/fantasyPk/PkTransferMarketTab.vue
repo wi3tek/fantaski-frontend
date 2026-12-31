@@ -5,13 +5,16 @@ import { useI18n } from '@/i18n'
 import CountryFlag from '@/components/CountryFlag.vue'
 import FormStrip from '@/components/FormStrip.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import { buildFormStripItems } from '@/utils/formBadges'
 import {
   fmtPkDelta,
   fmtPkPrice,
   roundPkMoney,
+  type PkLastGwMeta,
   type PkMarketAthlete,
   type PkStartListMeta,
+  type PkUpcomingFixture,
 } from './types'
 
 const props = defineProps<{
@@ -20,6 +23,8 @@ const props = defineProps<{
   seasonPrev?: string
   seasonPrev2?: string
   startList: PkStartListMeta
+  upcomingFixtures?: PkUpcomingFixture[]
+  lastGwMeta?: PkLastGwMeta | null
   currentSquadCodes: number[]
   countryCounts: Record<string, number>
   maxPerCountry: number
@@ -51,7 +56,7 @@ const focusSearch = () => {
 defineExpose({ focusSearch })
 
 type MarketMetric = 'coc_curr' | 'coc_prev' | 'coc_avg'
-type SortField = 'name' | 'metric' | 'price' | 'delta'
+type SortField = 'name' | 'last_gw' | 'tsb' | 'metric' | 'price' | 'delta'
 type SortDir = 'asc' | 'desc'
 
 const searchQuery = ref('')
@@ -127,6 +132,17 @@ const availableCountries = computed(() => {
   }
   return Array.from(set).sort()
 })
+
+const countrySelectOptions = computed<AppSelectOption[]>(() => [
+  { value: 'ALL', label: t('fantasyPk.allCountries') },
+  ...availableCountries.value.map((c) => ({ value: c, label: c })),
+])
+
+const metricSelectOptions = computed<AppSelectOption[]>(() => [
+  { value: 'coc_curr', label: t('fantasyPk.metricCocCurr', { season: currSeasonLabel.value }) },
+  { value: 'coc_prev', label: t('fantasyPk.metricCocPrev', { season: prevSeasonLabel.value }) },
+  { value: 'coc_avg', label: t('fantasyPk.metricCocAvg') },
+])
 
 const activeCountryList = computed(() =>
   Object.entries(props.countryCounts)
@@ -258,6 +274,26 @@ const formatShortHistDate = (iso?: string | null): string => {
   return text.slice(0, 10)
 }
 
+const formatFixtureShortDate = (iso?: string | null): string => {
+  if (!iso) return '—'
+  const text = String(iso).trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(text)) {
+    return `${text.slice(8, 10)}.${text.slice(5, 7)}`
+  }
+  return text.slice(0, 10)
+}
+
+const formatOwnershipPct = (val?: number | null): string => {
+  const num = Number(val ?? 0)
+  if (!Number.isFinite(num)) return '0.0%'
+  return `${num.toFixed(1)}%`
+}
+
+const formatLastGwPts = (val?: number | null): string => {
+  if (val == null || !Number.isFinite(Number(val))) return '–'
+  return String(Number(val))
+}
+
 const filteredAthletes = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   const list = props.athletes.filter((a) => {
@@ -278,6 +314,16 @@ const filteredAthletes = computed(() => {
       const cmp = a.full_name.localeCompare(b.full_name)
       if (cmp !== 0) return cmp * mult
       return b.price - a.price
+    }
+    if (sortField.value === 'last_gw') {
+      const diff = Number(a.last_gw_pts ?? -1) - Number(b.last_gw_pts ?? -1)
+      if (diff !== 0) return diff * mult
+      return b.price - a.price || a.full_name.localeCompare(b.full_name)
+    }
+    if (sortField.value === 'tsb') {
+      const diff = Number(a.ownership_pct ?? 0) - Number(b.ownership_pct ?? 0)
+      if (diff !== 0) return diff * mult
+      return b.price - a.price || a.full_name.localeCompare(b.full_name)
     }
     if (sortField.value === 'metric') {
       const diff = getMetricSortVal(a) - getMetricSortVal(b)
@@ -340,6 +386,23 @@ const filteredAthletes = computed(() => {
       </div>
     </div>
 
+    <!-- Upcoming 3 PK hills bar -->
+    <div v-if="upcomingFixtures && upcomingFixtures.length > 0" class="upcoming-fixtures-bar">
+      <span class="uf-label">{{ t('fantasyPk.upcomingHillsLabel') }}</span>
+      <div class="uf-pills">
+        <span
+          v-for="fx in upcomingFixtures.slice(0, 3)"
+          :key="fx.id"
+          class="uf-pill tabular-nums"
+          :title="`${fx.place} (${fx.start_date})`"
+        >
+          <CountryFlag v-if="fx.country" :code="fx.country" size="xs" />
+          <strong>{{ fx.place }}</strong>
+          <span class="uf-date">{{ formatFixtureShortDate(fx.start_date) }}</span>
+        </span>
+      </div>
+    </div>
+
     <!-- Country limits bar -->
     <div class="country-limits-bar">
       <span class="cl-label">{{ t('fantasyPk.countryLimitsLabel', { max: maxPerCountry }) }}</span>
@@ -370,16 +433,25 @@ const filteredAthletes = computed(() => {
         />
       </div>
 
-      <select v-model="selectedCountry" class="mf-select" :aria-label="t('fantasyPk.filterCountry')">
-        <option value="ALL">{{ t('fantasyPk.allCountries') }}</option>
-        <option v-for="c in availableCountries" :key="c" :value="c">{{ c }}</option>
-      </select>
+      <AppSelect
+        v-model="selectedCountry"
+        size="sm"
+        inline
+        class="mf-select"
+        :aria-label="t('fantasyPk.filterCountry')"
+        :title="t('fantasyPk.filterCountry')"
+        :options="countrySelectOptions"
+      />
 
-      <select v-model="selectedMetric" class="mf-select" :aria-label="t('fantasyPk.metricLabel')">
-        <option value="coc_curr">{{ t('fantasyPk.metricCocCurr', { season: currSeasonLabel }) }}</option>
-        <option value="coc_prev">{{ t('fantasyPk.metricCocPrev', { season: prevSeasonLabel }) }}</option>
-        <option value="coc_avg">{{ t('fantasyPk.metricCocAvg') }}</option>
-      </select>
+      <AppSelect
+        v-model="selectedMetric"
+        size="sm"
+        inline
+        class="mf-select"
+        :aria-label="t('fantasyPk.metricLabel')"
+        :title="t('fantasyPk.metricLabel')"
+        :options="metricSelectOptions"
+      />
     </div>
 
     <!-- Mobile sort bar (desktop uses clickable table headers) -->
@@ -391,6 +463,22 @@ const filteredAthletes = computed(() => {
         @click="toggleSort('name')"
       >
         {{ t('fantasyPk.colAthlete') }} <span v-if="sortArrow('name')">{{ sortArrow('name') }}</span>
+      </button>
+      <button
+        type="button"
+        class="ms-pill"
+        :class="{ active: sortField === 'last_gw' }"
+        @click="toggleSort('last_gw')"
+      >
+        {{ t('fantasyPk.colLastGw') }} <span v-if="sortArrow('last_gw')">{{ sortArrow('last_gw') }}</span>
+      </button>
+      <button
+        type="button"
+        class="ms-pill"
+        :class="{ active: sortField === 'tsb' }"
+        @click="toggleSort('tsb')"
+      >
+        {{ t('fantasyPk.colTsb') }} <span v-if="sortArrow('tsb')">{{ sortArrow('tsb') }}</span>
       </button>
       <button
         type="button"
@@ -451,6 +539,30 @@ const filteredAthletes = computed(() => {
               <button type="button" class="th-sort-btn">
                 <span>{{ t('fantasyPk.colAthlete') }}</span>
                 <span class="sort-arrow">{{ sortArrow('name') || '⇅' }}</span>
+              </button>
+            </th>
+            <th
+              class="num-col sortable"
+              :class="{ sorted: sortField === 'last_gw' }"
+              :aria-sort="ariaSortValue('last_gw')"
+              :title="lastGwMeta ? `${lastGwMeta.place} (${lastGwMeta.start_date})` : t('fantasyPk.colLastGw')"
+              @click="toggleSort('last_gw')"
+            >
+              <button type="button" class="th-sort-btn is-num">
+                <span>{{ t('fantasyPk.colLastGw') }}</span>
+                <span class="sort-arrow">{{ sortArrow('last_gw') || '⇅' }}</span>
+              </button>
+            </th>
+            <th
+              class="num-col sortable"
+              :class="{ sorted: sortField === 'tsb' }"
+              :aria-sort="ariaSortValue('tsb')"
+              :title="t('fantasyPk.colTsbHint')"
+              @click="toggleSort('tsb')"
+            >
+              <button type="button" class="th-sort-btn is-num">
+                <span>{{ t('fantasyPk.colTsb') }}</span>
+                <span class="sort-arrow">{{ sortArrow('tsb') || '⇅' }}</span>
               </button>
             </th>
             <th
@@ -536,6 +648,14 @@ const filteredAthletes = computed(() => {
                   </span>
                 </div>
               </div>
+            </td>
+            <td class="num-col cell-last-gw tabular-nums">
+              <span class="mobile-coc-label">{{ t('fantasyPk.colLastGw') }}: </span>
+              <span>{{ formatLastGwPts(ath.last_gw_pts) }}</span>
+            </td>
+            <td class="num-col cell-tsb tabular-nums">
+              <span class="mobile-coc-label">{{ t('fantasyPk.colTsb') }}: </span>
+              <span>{{ formatOwnershipPct(ath.ownership_pct) }}</span>
             </td>
             <td class="num-col cell-coc-pts tabular-nums">
               <span class="mobile-coc-label">{{ activeMetricLabel }}: </span>
@@ -659,6 +779,33 @@ const filteredAthletes = computed(() => {
               <strong class="pam-kpi-val tabular-nums">
                 {{ Number(detailAthlete.last_coc_points_avg || 0).toFixed(1) }}
               </strong>
+            </div>
+            <div class="pam-kpi">
+              <span class="pam-kpi-label">{{ t('fantasyPk.colTsb') }}</span>
+              <strong class="pam-kpi-val tabular-nums">
+                {{ formatOwnershipPct(detailAthlete.ownership_pct) }}
+              </strong>
+            </div>
+            <div class="pam-kpi">
+              <span class="pam-kpi-label">{{ t('fantasyPk.colLastGw') }}</span>
+              <strong class="pam-kpi-val tabular-nums">
+                {{ formatLastGwPts(detailAthlete.last_gw_pts) }}
+              </strong>
+            </div>
+          </div>
+
+          <div v-if="upcomingFixtures && upcomingFixtures.length > 0" class="pam-section">
+            <span class="pam-section-title">{{ t('fantasyPk.upcomingHillsLabel') }}</span>
+            <div class="uf-pills">
+              <span
+                v-for="fx in upcomingFixtures.slice(0, 3)"
+                :key="fx.id"
+                class="uf-pill tabular-nums"
+              >
+                <CountryFlag v-if="fx.country" :code="fx.country" size="xs" />
+                <strong>{{ fx.place }}</strong>
+                <span class="uf-date">{{ formatFixtureShortDate(fx.start_date) }}</span>
+              </span>
             </div>
           </div>
 
@@ -842,6 +989,48 @@ const filteredAthletes = computed(() => {
   border: 1px solid var(--color-border);
 }
 
+.upcoming-fixtures-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--color-info-soft);
+  border: 1px solid var(--color-info-border);
+}
+
+.uf-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--color-info-text);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.uf-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.uf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: 0.72rem;
+  color: var(--color-text);
+}
+
+.uf-date {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
 .cl-label {
   font-size: 0.74rem;
   font-weight: 700;
@@ -906,13 +1095,7 @@ const filteredAthletes = computed(() => {
 }
 
 .mf-select {
-  padding: 8px 10px;
-  border-radius: 9px;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: 0.82rem;
-  font-weight: 600;
+  min-width: 110px;
 }
 
 .startlist-filter-bar {
@@ -1104,7 +1287,9 @@ const filteredAthletes = computed(() => {
   color: var(--color-success-text);
 }
 
-.cell-coc-pts {
+.cell-coc-pts,
+.cell-last-gw,
+.cell-tsb {
   color: var(--color-text-secondary);
   font-weight: 600;
 }
@@ -1563,9 +1748,10 @@ const filteredAthletes = computed(() => {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
       'athlete price delta'
-      'coc action action';
+      'lastgw tsb coc'
+      'action action action';
     align-items: center;
-    gap: 8px 8px;
+    gap: 6px 8px;
     padding: 10px 10px;
     border: 1px solid var(--color-border);
     border-radius: 12px;
@@ -1595,10 +1781,24 @@ const filteredAthletes = computed(() => {
     font-size: 0.86rem;
   }
 
+  .market-table td.cell-last-gw {
+    grid-area: lastgw;
+    text-align: left;
+    font-size: 0.74rem;
+    color: var(--color-text-muted);
+  }
+
+  .market-table td.cell-tsb {
+    grid-area: tsb;
+    text-align: left;
+    font-size: 0.74rem;
+    color: var(--color-text-muted);
+  }
+
   .market-table td.cell-coc-pts {
     grid-area: coc;
-    text-align: left;
-    font-size: 0.76rem;
+    text-align: right;
+    font-size: 0.74rem;
     color: var(--color-text-muted);
   }
 

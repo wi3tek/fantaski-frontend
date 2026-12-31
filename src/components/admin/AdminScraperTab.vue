@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { API_BASE_URL } from '@/api/client'
 import { useI18n } from '@/i18n'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import { buildFisSeasonOptions, getCurrentFisSeason } from '@/utils/season'
 import { getAdminHeaders, type AdminTabKey } from './adminShared'
 import { useAdminBackgroundJobs } from './useAdminBackgroundJobs'
@@ -52,6 +53,17 @@ const availableSeasons = computed(() => buildFisSeasonOptions(31))
 const selectedCategories = ref<string[]>([])
 const selectedSeasons = ref<string[]>([currentFisSeason])
 const scrapeMode = ref('IND')
+
+const scrapeModeOptions = computed<AppSelectOption[]>(() => [
+  { value: 'IND', label: t('admin.modeInd') },
+  { value: 'TEAM', label: t('admin.modeTeamSoon'), disabled: true },
+])
+
+const weatherTargetOptions = computed<AppSelectOption[]>(() => [
+  { value: 'all', label: t('admin.targetAll') },
+  { value: 'dev', label: t('admin.targetDev') },
+  { value: 'test', label: t('admin.targetTest') },
+])
 
 // --- Stan Wgranych Sezonów w Bazie ---
 const seasonsSummary = ref<any[]>([])
@@ -422,10 +434,11 @@ onMounted(() => {
 
         <div class="filter-section">
           <label class="field-label">{{ t('admin.modeLabel') }}</label>
-          <select v-model="scrapeMode" class="form-select">
-            <option value="IND">{{ t('admin.modeInd') }}</option>
-            <option value="TEAM" disabled>{{ t('admin.modeTeamSoon') }}</option>
-          </select>
+          <AppSelect
+            v-model="scrapeMode"
+            :title="t('admin.modeLabel')"
+            :options="scrapeModeOptions"
+          />
         </div>
 
         <div class="filter-section checkbox-filter-section">
@@ -1121,11 +1134,12 @@ onMounted(() => {
       <div class="enricher-controls-row mt-4">
         <div class="control-group">
           <label class="field-label">{{ t('admin.weatherTargetLabel') }}</label>
-          <select v-model="weatherTarget" :disabled="isEnrichingWeather" class="form-select">
-            <option value="all">{{ t('admin.targetAll') }}</option>
-            <option value="dev">{{ t('admin.targetDev') }}</option>
-            <option value="test">{{ t('admin.targetTest') }}</option>
-          </select>
+          <AppSelect
+            v-model="weatherTarget"
+            :disabled="isEnrichingWeather"
+            :title="t('admin.weatherTargetLabel')"
+            :options="weatherTargetOptions"
+          />
         </div>
 
         <div class="control-group checkbox-group">

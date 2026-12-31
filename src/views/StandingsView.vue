@@ -2,6 +2,7 @@
 import { ref, onMounted, computed, watch } from 'vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import { api } from '@/api/client'
 import { useI18n } from '@/i18n'
 import { buildFisSeasonOptions, getCurrentFisSeason, getFisSeasonRangeLabel } from '@/utils/season'
@@ -58,6 +59,20 @@ const formatSeasonLabel = (yearStr: string) => {
   if (!Number.isFinite(y) || y < 1950) return `${t('common.season')} ${yearStr}`
   return `${t('common.season')} ${getFisSeasonRangeLabel(y)}`
 }
+
+const seasonSelectOptions = computed<AppSelectOption[]>(() =>
+  availableSeasons.value.map((year) => ({
+    value: year,
+    label: formatSeasonLabel(year),
+  })),
+)
+
+const categorySelectOptions = computed<AppSelectOption[]>(() =>
+  Object.entries(categoriesMap.value).map(([code, name]) => ({
+    value: code,
+    label: name,
+  })),
+)
 
 const formatStartsLabel = (count: number) => formatStarts(count)
 
@@ -136,20 +151,22 @@ onMounted(() => {
     <div class="filters-container">
       <div class="filter-box">
         <label>{{ t('common.season') }}:</label>
-        <select v-model="selectedSeason" class="filter-input">
-          <option v-for="year in availableSeasons" :key="year" :value="year">
-            {{ formatSeasonLabel(year) }}
-          </option>
-        </select>
+        <AppSelect
+          v-model="selectedSeason"
+          size="sm"
+          :title="t('common.season')"
+          :options="seasonSelectOptions"
+        />
       </div>
 
       <div class="filter-box">
         <label>{{ t('common.category') }}:</label>
-        <select v-model="selectedCategory" class="filter-input">
-          <option v-for="(name, code) in categoriesMap" :key="code" :value="code">
-            {{ name }}
-          </option>
-        </select>
+        <AppSelect
+          v-model="selectedCategory"
+          size="sm"
+          :title="t('common.category')"
+          :options="categorySelectOptions"
+        />
       </div>
 
       <div class="filter-box flex-grow filter-search-span">
@@ -381,7 +398,7 @@ onMounted(() => {
   background: rgba(234, 88, 12, 0.14);
   color: #c2410c;
 }
-:global(:root[data-theme="dark"]) .rank-badge.bronze {
+:root[data-theme='dark'] .rank-badge.bronze {
   color: #fb923c;
 }
 .rank-badge.normal {

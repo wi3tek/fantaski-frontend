@@ -102,6 +102,13 @@ const transferPolicyRuleText = () => {
         </div>
         <p>{{ deadlineDetailText }}</p>
         <p>{{ transferPolicyRuleText() }}</p>
+        <p class="rule-penalty-note">
+          {{
+            (config.transfer_penalty_pts ?? 20) > 0
+              ? t('fantasyPk.rulesTransferPenalty', { penalty: config.transfer_penalty_pts ?? 20 })
+              : t('fantasyPk.rulesTransferPenaltyFree')
+          }}
+        </p>
       </article>
 
       <article class="rule-card">
@@ -175,6 +182,15 @@ const transferPolicyRuleText = () => {
   font-size: 0.84rem;
   line-height: 1.5;
   color: var(--color-text-secondary);
+}
+
+.rule-penalty-note {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-text) !important;
+  font-weight: 600;
 }
 
 .deadline-summary-badge {

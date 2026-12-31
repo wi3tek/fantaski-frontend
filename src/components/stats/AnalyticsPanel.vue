@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import PriceVsRankChart from './PriceVsRankChart.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import FormStrip from '@/components/FormStrip.vue'
 import { buildFormStripItems, isHotForm, type RecentFormEntry } from '@/utils/formBadges'
 
@@ -62,6 +63,23 @@ const mobileSortOptions = computed(() => {
   ]
   return opts
 })
+
+const mobileSortSelectOptions = computed<AppSelectOption[]>(() =>
+  mobileSortOptions.value.map((opt) => ({ value: opt.key, label: opt.label })),
+)
+
+const minJumpsOptions = computed<AppSelectOption[]>(() => [
+  { value: 1, label: t('analytics.minJumpsAll') },
+  { value: 2, label: t('analytics.minJumpsN', { n: 2 }) },
+  { value: 3, label: t('analytics.minJumpsN', { n: 3 }) },
+  { value: 5, label: t('analytics.minJumpsN', { n: 5 }) },
+])
+
+const achievementOptions = computed<AppSelectOption[]>(() => [
+  { value: 'all', label: t('analytics.achAll') },
+  { value: 'podium', label: t('analytics.achPodium') },
+  { value: 'top10', label: t('analytics.achTop10') },
+])
 
 const getTrendJumps = (name: string) => {
   return [...props.groupedRows]
@@ -171,8 +189,8 @@ const getTrendChartData = (name: string, isMobile: boolean) => {
   return { W, H, PAD, points, path, guides }
 }
 
-const onMobileSortKeyChange = (event: Event) => {
-  const nextKey = (event.target as HTMLSelectElement).value
+const onMobileSortKeyChange = (nextVal: string | number) => {
+  const nextKey = String(nextVal)
   if (nextKey !== sortKey.value) {
     sortBy(nextKey)
   }
@@ -779,21 +797,26 @@ const emptyRowColspan = computed(() => {
 
           <div class="filter-select-wrapper">
             <label class="select-prefix">{{ t('analytics.minJumps') }}</label>
-            <select v-model.number="filterMinJumps" class="filter-inline-select">
-              <option :value="1">{{ t('analytics.minJumpsAll') }}</option>
-              <option :value="2">{{ t('analytics.minJumpsN', { n: 2 }) }}</option>
-              <option :value="3">{{ t('analytics.minJumpsN', { n: 3 }) }}</option>
-              <option :value="5">{{ t('analytics.minJumpsN', { n: 5 }) }}</option>
-            </select>
+            <AppSelect
+              v-model="filterMinJumps"
+              size="sm"
+              inline
+              class="filter-inline-select"
+              :title="t('analytics.minJumps')"
+              :options="minJumpsOptions"
+            />
           </div>
 
           <div class="filter-select-wrapper">
             <label class="select-prefix">{{ t('analytics.achievements') }}</label>
-            <select v-model="filterAchievement" class="filter-inline-select">
-              <option value="all">{{ t('analytics.achAll') }}</option>
-              <option value="podium">{{ t('analytics.achPodium') }}</option>
-              <option value="top10">{{ t('analytics.achTop10') }}</option>
-            </select>
+            <AppSelect
+              v-model="filterAchievement"
+              size="sm"
+              inline
+              class="filter-inline-select"
+              :title="t('analytics.achievements')"
+              :options="achievementOptions"
+            />
           </div>
         </div>
 
@@ -814,16 +837,15 @@ const emptyRowColspan = computed(() => {
       <div class="mobile-analytics-controls mobile-only">
         <div class="mac-sort-row">
           <label for="analyticsMobileSort">{{ t('analytics.sortLabel') }}</label>
-          <select
+          <AppSelect
             id="analyticsMobileSort"
-            :value="sortKey"
+            :model-value="sortKey"
+            size="sm"
             class="mac-select"
-            @change="onMobileSortKeyChange"
-          >
-            <option v-for="opt in mobileSortOptions" :key="opt.key" :value="opt.key">
-              {{ opt.label }}
-            </option>
-          </select>
+            :title="t('analytics.sortLabel')"
+            :options="mobileSortSelectOptions"
+            @update:model-value="onMobileSortKeyChange"
+          />
           <button type="button" class="mac-order-btn" @click="toggleSortOrder">
             {{ sortOrder === 'asc' ? t('analytics.orderAsc') : t('analytics.orderDesc') }}
           </button>
@@ -1636,7 +1658,7 @@ const emptyRowColspan = computed(() => {
   cursor: pointer;
 }
 
-:global(:root[data-theme='dark']) .btn-ae-primary {
+:root[data-theme='dark'] .btn-ae-primary {
   color: #0b1220;
 }
 
@@ -1715,19 +1737,19 @@ const emptyRowColspan = computed(() => {
   background: linear-gradient(180deg, rgba(99, 102, 241, 0.08) 0%, transparent 55%), var(--color-surface);
 }
 
-:global(:root[data-theme="dark"]) .card-steal {
+:root[data-theme='dark'] .card-steal {
   background: linear-gradient(180deg, rgba(34, 197, 94, 0.12) 0%, transparent 58%), var(--color-surface);
 }
 
-:global(:root[data-theme="dark"]) .card-anchor {
+:root[data-theme='dark'] .card-anchor {
   background: linear-gradient(180deg, rgba(56, 189, 248, 0.12) 0%, transparent 58%), var(--color-surface);
 }
 
-:global(:root[data-theme="dark"]) .card-joker {
+:root[data-theme='dark'] .card-joker {
   background: linear-gradient(180deg, rgba(245, 158, 11, 0.13) 0%, transparent 58%), var(--color-surface);
 }
 
-:global(:root[data-theme="dark"]) .card-trap {
+:root[data-theme='dark'] .card-trap {
   border-top-color: #818cf8;
   background: linear-gradient(180deg, rgba(129, 140, 248, 0.14) 0%, transparent 58%), var(--color-surface);
 }
@@ -1777,7 +1799,7 @@ const emptyRowColspan = computed(() => {
   color: #4338ca;
 }
 
-:global(:root[data-theme="dark"]) .card-trap .insight-badge {
+:root[data-theme='dark'] .card-trap .insight-badge {
   background: rgba(129, 140, 248, 0.18);
   border-color: rgba(129, 140, 248, 0.34);
   color: #c7d2fe;
@@ -1915,14 +1937,7 @@ const emptyRowColspan = computed(() => {
 }
 
 .filter-inline-select {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  border-radius: 6px;
-  padding: 4px 7px;
-  font-size: 0.76rem;
-  color: var(--color-text-secondary);
-  outline: none;
-  cursor: pointer;
+  min-width: 96px;
 }
 
 .filter-stats-badge {
@@ -2412,7 +2427,6 @@ const emptyRowColspan = computed(() => {
   }
   .filter-inline-select {
     width: 100%;
-    font-size: 0.78rem !important;
   }
   .analytics-card {
     padding: 10px 10px;
@@ -2442,14 +2456,6 @@ const emptyRowColspan = computed(() => {
   .mac-select {
     flex: 1;
     min-width: 0;
-    padding: 6px 24px 6px 8px;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-size: 0.78rem !important;
-    font-weight: 600;
-    text-overflow: ellipsis;
   }
   .mac-order-btn {
     padding: 5px 9px;
@@ -2710,7 +2716,7 @@ const emptyRowColspan = computed(() => {
     color: #ffffff;
   }
 
-  :global(:root[data-theme="dark"]) .mac-topic-tab.active {
+  :root[data-theme='dark'] .mac-topic-tab.active {
     color: #0b1220;
   }
 
@@ -2798,13 +2804,13 @@ const emptyRowColspan = computed(() => {
   border-color: rgba(16, 185, 129, 0.3);
 }
 
-:global(:root[data-theme="dark"]) .badge-hot {
+:root[data-theme='dark'] .badge-hot {
   background: rgba(251, 146, 60, 0.18);
   color: #fdba74;
   border-color: rgba(251, 146, 60, 0.35);
 }
 
-:global(:root[data-theme="dark"]) .badge-value {
+:root[data-theme='dark'] .badge-value {
   background: rgba(52, 211, 153, 0.18);
   color: #6ee7b7;
   border-color: rgba(52, 211, 153, 0.35);

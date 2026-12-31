@@ -13,6 +13,7 @@ import {
   formatShortSurname,
   getPlayerInitials,
   type PkBonusKey,
+  type PkClubAutoSub,
   type PkMarketAthlete,
 } from './types'
 
@@ -25,6 +26,9 @@ const props = defineProps<{
   startListFound: boolean
   clubTitle?: string
   gwPlace?: string
+  pointsMode?: boolean
+  autoSubs?: PkClubAutoSub[]
+  gwPointsByFis?: Record<number, number>
 }>()
 
 const emit = defineEmits<{
@@ -395,6 +399,61 @@ const startersValue = computed(() =>
 const benchValue = computed(() =>
   props.bench.reduce((sum, p) => sum + (p ? Number(p.price || 0) : 0), 0),
 )
+
+const getRawGwPoints = (player: PkMarketAthlete | null): number => {
+  if (!player) return 0
+  if (props.gwPointsByFis && Object.prototype.hasOwnProperty.call(props.gwPointsByFis, player.fis_code)) {
+    return Number(props.gwPointsByFis[player.fis_code] || 0)
+  }
+  return Number((player as PkMarketAthlete & { gw_points?: number }).gw_points || 0)
+}
+
+const getDisplayGwPoints = (player: PkMarketAthlete | null, zone: 'starter' | 'bench'): number => {
+  const raw = getRawGwPoints(player)
+  if (
+    player &&
+    zone === 'starter' &&
+    props.activeBonus === 'CAPTAIN' &&
+    props.captainFisCode === player.fis_code
+  ) {
+    return raw * 2
+  }
+  return raw
+}
+
+const isCaptainDoubleTile = (player: PkMarketAthlete | null, zone: 'starter' | 'bench'): boolean =>
+  Boolean(
+    props.pointsMode &&
+      player &&
+      zone === 'starter' &&
+      props.activeBonus === 'CAPTAIN' &&
+      props.captainFisCode === player.fis_code,
+  )
+
+const getAutoSubForStarter = (fisCode: number): PkClubAutoSub | null =>
+  (props.autoSubs || []).find((s) => s.out_fis === fisCode) || null
+
+const getAutoSubForBench = (fisCode: number): PkClubAutoSub | null =>
+  (props.autoSubs || []).find((s) => s.in_fis === fisCode) || null
+
+const getPlayerNameByFis = (fisCode: number): string => {
+  const all = [...props.starters, ...props.bench]
+  const found = all.find((p) => p?.fis_code === fisCode)
+  return found ? formatShortSurname(found.full_name) : String(fisCode)
+}
+
+const startersPointsSum = computed(() =>
+  props.starters.reduce((sum, p) => {
+    if (!p) return sum
+    const subOut = getAutoSubForStarter(p.fis_code)
+    if (subOut) return sum + Number(subOut.pts || 0)
+    return sum + getDisplayGwPoints(p, 'starter')
+  }, 0),
+)
+
+const benchPointsSum = computed(() =>
+  props.bench.reduce((sum, p) => sum + getDisplayGwPoints(p, 'bench'), 0),
+)
 </script>
 
 <template>
@@ -463,7 +522,12 @@ const benchValue = computed(() =>
             </span>
           </span>
           <span class="az-sum tabular-nums">
-            {{ fmtPkPrice(startersValue) }} {{ t('fantasyPk.mlnUnit') }}
+            <template v-if="pointsMode">
+              {{ startersPointsSum }} {{ t('common.pts') }}
+            </template>
+            <template v-else>
+              {{ fmtPkPrice(startersValue) }} {{ t('fantasyPk.mlnUnit') }}
+            </template>
           </span>
         </div>
 
@@ -477,6 +541,7 @@ const benchValue = computed(() =>
             :class="{
               'is-empty': !player,
               'is-draggable': !isLocked && Boolean(player),
+              'is-subbed-out': pointsMode && Boolean(player && getAutoSubForStarter(player.fis_code)),
               'is-swap-target': isSwapTarget('starter', idx),
               'is-swap-source': pendingSwapFrom?.zone === 'starter' && pendingSwapFrom.index === idx,
               'is-drag-pressing': isDragPressing('starter', idx),
@@ -537,7 +602,28 @@ const benchValue = computed(() =>
                 <span class="at-name">{{ formatShortSurname(player.full_name) }}</span>
               </div>
 
-              <div class="at-scorebar tabular-nums">
+              <div v-if="pointsMode" class="at-scorebar is-points tabular-nums">
+                <span
+                  class="at-pts-main"
+                  :class="{
+                    'is-zero': getDisplayGwPoints(player, 'starter') === 0,
+                    'is-cap-double': isCaptainDoubleTile(player, 'starter'),
+                  }"
+                >
+                  {{ getDisplayGwPoints(player, 'starter') }} {{ t('common.pts') }}
+                </span>
+                <span
+                  v-if="getAutoSubForStarter(player.fis_code)"
+                  class="at-sub-badge out"
+                  :title="t('fantasyPk.pointsSubOutHint', { name: getPlayerNameByFis(getAutoSubForStarter(player.fis_code)!.in_fis) })"
+                >
+                  DNS
+                </span>
+                <span v-else-if="isCaptainDoubleTile(player, 'starter')" class="at-pts-mult">
+                  ×2
+                </span>
+              </div>
+              <div v-else class="at-scorebar tabular-nums">
                 <span class="at-price-main">{{ fmtPkPrice(player.price) }}</span>
                 <span
                   class="at-delta"
@@ -564,7 +650,12 @@ const benchValue = computed(() =>
         <div class="arena-divider">
           <span class="arena-divider-pill tabular-nums">
             <span class="rb-dot dot-bench" aria-hidden="true"></span>
-            {{ t('fantasyPk.benchPriorityLabel') }} · {{ fmtPkPrice(benchValue) }} {{ t('fantasyPk.mlnUnit') }}
+            <template v-if="pointsMode">
+              {{ t('fantasyPk.benchPriorityLabel') }} · {{ benchPointsSum }} {{ t('common.pts') }}
+            </template>
+            <template v-else>
+              {{ t('fantasyPk.benchPriorityLabel') }} · {{ fmtPkPrice(benchValue) }} {{ t('fantasyPk.mlnUnit') }}
+            </template>
           </span>
         </div>
 
@@ -583,6 +674,7 @@ const benchValue = computed(() =>
                 'is-empty': !player,
                 'is-draggable': !isLocked && Boolean(player),
                 'is-full-active': activeBonus === 'FULL_SQUAD' && player,
+                'is-subbed-in': pointsMode && Boolean(player && getAutoSubForBench(player.fis_code)),
                 'is-swap-target': isSwapTarget('bench', idx),
                 'is-swap-source': pendingSwapFrom?.zone === 'bench' && pendingSwapFrom.index === idx,
                 'is-drag-pressing': isDragPressing('bench', idx),
@@ -637,7 +729,22 @@ const benchValue = computed(() =>
                   <span class="at-name">{{ formatShortSurname(player.full_name) }}</span>
                 </div>
 
-                <div class="at-scorebar tabular-nums">
+                <div v-if="pointsMode" class="at-scorebar is-points tabular-nums">
+                  <span
+                    class="at-pts-main"
+                    :class="{ 'is-zero': getDisplayGwPoints(player, 'bench') === 0 }"
+                  >
+                    {{ getDisplayGwPoints(player, 'bench') }} {{ t('common.pts') }}
+                  </span>
+                  <span
+                    v-if="getAutoSubForBench(player.fis_code)"
+                    class="at-sub-badge in"
+                    :title="t('fantasyPk.pointsSubInHint', { name: getPlayerNameByFis(getAutoSubForBench(player.fis_code)!.out_fis) })"
+                  >
+                    🔄 IN
+                  </span>
+                </div>
+                <div v-else class="at-scorebar tabular-nums">
                   <span class="at-price-main">{{ fmtPkPrice(player.price) }}</span>
                   <span
                     class="at-delta"
@@ -684,7 +791,13 @@ const benchValue = computed(() =>
         </div>
 
         <p class="arena-hint">
-          {{ isLocked ? t('fantasyPk.arenaLockedHint') : t('fantasyPk.arenaTapHint') }}
+          {{
+            pointsMode
+              ? t('fantasyPk.pointsArenaHint')
+              : isLocked
+                ? t('fantasyPk.arenaLockedHint')
+                : t('fantasyPk.arenaTapHint')
+          }}
         </p>
       </div>
     </div>
@@ -775,6 +888,34 @@ const benchValue = computed(() =>
           <button type="button" class="pms-close" :aria-label="t('common.close')" @click="closeModal">
             <AppIcon name="x" :size="18" />
           </button>
+        </div>
+
+        <div v-if="pointsMode" class="pms-points-box tabular-nums">
+          <div class="pms-pts-row">
+            <span>{{ t('fantasyPk.pointsModalScoredLabel') }}</span>
+            <strong>
+              {{ getDisplayGwPoints(selectedAthlete, selectedSlot.zone) }} {{ t('common.pts') }}
+              <template v-if="isCaptainDoubleTile(selectedAthlete, selectedSlot.zone)">
+                ({{ getRawGwPoints(selectedAthlete) }} × 2)
+              </template>
+            </strong>
+          </div>
+          <div v-if="selectedSlot.zone === 'bench' && getAutoSubForBench(selectedAthlete.fis_code)" class="pms-sub-note is-in">
+            🔄 {{
+              t('fantasyPk.pointsAutoSubInLine', {
+                inName: formatShortSurname(selectedAthlete.full_name),
+                outName: getPlayerNameByFis(getAutoSubForBench(selectedAthlete.fis_code)!.out_fis),
+                pts: getAutoSubForBench(selectedAthlete.fis_code)!.pts,
+              })
+            }}
+          </div>
+          <div v-else-if="selectedSlot.zone === 'starter' && getAutoSubForStarter(selectedAthlete.fis_code)" class="pms-sub-note is-out">
+            {{
+              t('fantasyPk.pointsSubOutHint', {
+                name: getPlayerNameByFis(getAutoSubForStarter(selectedAthlete.fis_code)!.in_fis),
+              })
+            }}
+          </div>
         </div>
 
         <div class="pms-section">
@@ -1052,6 +1193,17 @@ const benchValue = computed(() =>
 .arena-tile.is-bench.is-full-active {
   border-color: rgba(250, 204, 21, 0.55);
   background: rgba(15, 23, 42, 0.68);
+}
+
+.arena-tile.is-bench.is-subbed-in {
+  border-color: rgba(34, 197, 94, 0.72);
+  background: rgba(20, 83, 45, 0.42);
+  box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.35);
+}
+
+.arena-tile.is-starter.is-subbed-out {
+  opacity: 0.72;
+  border-color: rgba(244, 63, 94, 0.55);
 }
 
 .arena-tile.is-empty {
@@ -1342,6 +1494,83 @@ const benchValue = computed(() =>
   color: #fda4af;
 }
 
+.at-scorebar.is-points {
+  justify-content: center;
+  gap: 4px;
+}
+
+.at-pts-main {
+  font-weight: 800;
+  color: #7dd3fc;
+}
+
+.at-pts-main.is-zero {
+  color: #94a3b8;
+}
+
+.at-pts-main.is-cap-double {
+  color: #fde047;
+}
+
+.at-pts-mult {
+  font-size: 0.6rem;
+  font-weight: 900;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.3);
+  color: #fef08a;
+}
+
+.at-sub-badge {
+  font-size: 0.56rem;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 4px;
+  line-height: 1.1;
+}
+
+.at-sub-badge.in {
+  background: rgba(34, 197, 94, 0.25);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.5);
+}
+
+.at-sub-badge.out {
+  background: rgba(244, 63, 94, 0.22);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.45);
+}
+
+.pms-points-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--color-primary-soft);
+  border: 1px solid rgba(2, 132, 199, 0.28);
+}
+
+.pms-pts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+}
+
+.pms-sub-note {
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.pms-sub-note.is-in {
+  color: var(--color-success-text);
+}
+
+.pms-sub-note.is-out {
+  color: var(--color-danger-text);
+}
+
 .bench-reorder-bar {
   display: flex;
   align-items: center;
@@ -1628,7 +1857,7 @@ const benchValue = computed(() =>
   color: var(--color-warning-text);
 }
 
-:global(:root[data-theme="dark"]) .pms-sl-status.sl-ok {
+:root[data-theme='dark'] .pms-sl-status.sl-ok {
   color: #86efac;
 }
 

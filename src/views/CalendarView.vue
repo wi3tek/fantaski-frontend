@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
 import { api } from '@/api/client'
 import { useI18n } from '@/i18n'
@@ -42,6 +43,27 @@ const formatSessionType = (raw?: string | null) => {
 }
 
 const stripArrow = (label: string): string => label.replace(/\s*↗+$/g, '').trim()
+
+const calendarSeasonSelectOptions = computed<AppSelectOption[]>(() => [
+  ...calendarSeasonOptions.map((seasonOpt) => ({
+    value: seasonOpt,
+    label: t('sessions.seasonOpt', { range: getFisSeasonRangeLabel(seasonOpt), season: seasonOpt }),
+  })),
+  {
+    value: '2025',
+    label: t('sessions.seasonOpt', { range: '2024/2025', season: '2025' }),
+  },
+])
+
+const calendarCategorySelectOptions = computed<AppSelectOption[]>(() => [
+  { value: 'WC', label: `${formatCategory('WC')} (WC)` },
+  { value: 'GP', label: `${formatCategory('GP')} (GP)` },
+  { value: 'COC', label: `${formatCategory('COC')} (COC)` },
+  { value: 'FC', label: `${formatCategory('FC')} (FC)` },
+  { value: 'WSC', label: `${formatCategory('WSC')} (WSC)` },
+  { value: 'OWG', label: `${formatCategory('OWG')} (OWG)` },
+  { value: 'SFWC', label: `${formatCategory('SFWC')} (SFWC)` },
+])
 
 const getCalendarEventKey = (ev: any): string =>
   String(ev?.event_id || `${ev?.place || ''}_${ev?.date_label || ''}`)
@@ -136,24 +158,23 @@ onMounted(() => {
     <div class="filters-toolbar">
       <div class="filter-item">
         <label>{{ t('common.season') }}:</label>
-        <select v-model="calendarSeason" class="filter-input-sm" @change="fetchCalendar">
-          <option v-for="seasonOpt in calendarSeasonOptions" :key="seasonOpt" :value="seasonOpt">
-            {{ t('sessions.seasonOpt', { range: getFisSeasonRangeLabel(seasonOpt), season: seasonOpt }) }}
-          </option>
-          <option value="2025">{{ t('sessions.seasonOpt', { range: '2024/2025', season: '2025' }) }}</option>
-        </select>
+        <AppSelect
+          v-model="calendarSeason"
+          size="sm"
+          :title="t('common.season')"
+          :options="calendarSeasonSelectOptions"
+          @change="fetchCalendar"
+        />
       </div>
       <div class="filter-item">
         <label>{{ t('sessions.cycleLabel') }}</label>
-        <select v-model="calendarCategory" class="filter-input-sm" @change="fetchCalendar">
-          <option value="WC">{{ formatCategory('WC') }} (WC)</option>
-          <option value="GP">{{ formatCategory('GP') }} (GP)</option>
-          <option value="COC">{{ formatCategory('COC') }} (COC)</option>
-          <option value="FC">{{ formatCategory('FC') }} (FC)</option>
-          <option value="WSC">{{ formatCategory('WSC') }} (WSC)</option>
-          <option value="OWG">{{ formatCategory('OWG') }} (OWG)</option>
-          <option value="SFWC">{{ formatCategory('SFWC') }} (SFWC)</option>
-        </select>
+        <AppSelect
+          v-model="calendarCategory"
+          size="sm"
+          :title="t('sessions.cycleLabel')"
+          :options="calendarCategorySelectOptions"
+          @change="fetchCalendar"
+        />
       </div>
       <div class="filter-item filter-actions">
         <button
@@ -254,14 +275,14 @@ onMounted(() => {
                     <button
                       v-if="ev.sessions && ev.sessions.length > 0"
                       type="button"
-                      class="btn-cal-primary"
+                      class="btn-cal-toggle-text"
                       :class="{ active: isCalendarEventExpanded(ev) }"
                       :aria-expanded="isCalendarEventExpanded(ev)"
                       :title="isCalendarEventExpanded(ev) ? t('sessions.collapseCalTitle') : t('sessions.expandCalTitle')"
                       @click.stop="toggleCalendarEvent(ev)"
                     >
                       <span>{{ t('sessions.calDrawerListBtn', { count: ev.sessions.length }) }}</span>
-                      <span class="cal-arrow">{{ isCalendarEventExpanded(ev) ? '▲' : '▼' }}</span>
+                      <span class="cal-arrow" aria-hidden="true">{{ isCalendarEventExpanded(ev) ? '▴' : '▾' }}</span>
                     </button>
                   </div>
                 </td>
@@ -365,12 +386,13 @@ onMounted(() => {
             <button
               v-if="ev.sessions && ev.sessions.length > 0"
               type="button"
-              class="btn-cal-primary cmc-primary-btn"
+              class="btn-cal-toggle-text cmc-toggle-btn"
               :class="{ active: isCalendarEventExpanded(ev) }"
+              :aria-expanded="isCalendarEventExpanded(ev)"
               @click.stop="toggleCalendarEvent(ev)"
             >
               <span>{{ t('sessions.calSessionsLabel', { count: ev.sessions.length }) }}</span>
-              <span class="cal-arrow">{{ isCalendarEventExpanded(ev) ? '▲' : '▼' }}</span>
+              <span class="cal-arrow" aria-hidden="true">{{ isCalendarEventExpanded(ev) ? '▴' : '▾' }}</span>
             </button>
             <button
               v-if="ev.tournament_tag === 'TCS'"
@@ -682,36 +704,35 @@ select.filter-input-sm {
   gap: 10px;
 }
 
-.btn-cal-primary {
+.btn-cal-toggle-text {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  border: 1px solid var(--color-primary);
-  background: var(--color-primary);
-  color: #ffffff;
-  padding: 4px 10px;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--color-primary);
+  padding: 4px 8px;
   border-radius: var(--radius-sm);
-  font-size: 0.78em;
+  font-size: 0.8em;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
   min-height: 28px;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition: background-color 0.15s, color 0.15s;
 }
 
-.btn-cal-primary:hover,
-.btn-cal-primary.active {
-  background: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
+.btn-cal-toggle-text:hover {
+  background: var(--color-primary-soft);
 }
 
-:global([data-theme="dark"]) .btn-cal-primary {
-  color: var(--color-bg);
+.btn-cal-toggle-text.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
 }
 
 .cal-arrow {
-  font-size: 0.7em;
+  font-size: 0.85em;
   line-height: 1;
 }
 
@@ -981,18 +1002,18 @@ select.filter-input-sm {
     display: flex;
     gap: 8px;
     align-items: center;
+    justify-content: space-between;
     margin-top: 2px;
   }
-  .cmc-primary-btn {
-    flex: 1;
-    justify-content: space-between;
-    min-height: 36px;
-    padding: 6px 12px;
+  .cmc-toggle-btn {
+    padding: 5px 8px;
+    min-height: 32px;
+    margin-left: -8px;
   }
   .cmc-secondary-btn,
   .cmc-fis-btn {
-    min-height: 36px;
-    padding: 6px 10px;
+    min-height: 32px;
+    padding: 5px 8px;
     display: inline-flex;
     align-items: center;
   }

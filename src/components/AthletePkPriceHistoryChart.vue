@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/i18n'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 
 type PriceSeriesTab = 'WC' | 'COC' | 'FC' | 'ESM'
 type EngineTier = 'WC' | 'COC' | 'FC'
@@ -316,6 +317,14 @@ const formatSeasonLabel = (s: string): string => {
   return s
 }
 
+const seasonSelectOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: t('athleteDetail.priceHistory.allSeasons') },
+  ...availableSeasons.value.map((s) => ({
+    value: s,
+    label: formatSeasonLabel(s),
+  })),
+])
+
 const pointEventTitle = (p: UnifiedPricePoint): string => {
   if (p.event_place) return p.event_place
   if (p.source === 'seed') {
@@ -442,17 +451,17 @@ const activePoint = computed(() => {
           </button>
         </div>
 
-        <select
+        <AppSelect
           v-if="availableSeasons.length > 1"
           v-model="selectedSeason"
+          size="sm"
+          variant="subtle"
+          inline
           class="pk-ph-select"
           :aria-label="t('athleteDetail.priceHistory.seasonFilter')"
-        >
-          <option value="">{{ t('athleteDetail.priceHistory.allSeasons') }}</option>
-          <option v-for="s in availableSeasons" :key="s" :value="s">
-            {{ formatSeasonLabel(s) }}
-          </option>
-        </select>
+          :title="t('athleteDetail.priceHistory.seasonFilter')"
+          :options="seasonSelectOptions"
+        />
       </div>
     </div>
 
@@ -646,23 +655,23 @@ const activePoint = computed(() => {
   --tier-badge-text: var(--color-warning-text);
 }
 
-:global(:root[data-theme="dark"]) .pk-ph-card {
+:root[data-theme='dark'] .pk-ph-card {
   --tier-badge-text: #34d399;
 }
 
-:global(:root[data-theme="dark"]) .pk-ph-card.tier-wc {
+:root[data-theme='dark'] .pk-ph-card.tier-wc {
   --tier-accent: #38bdf8;
   --tier-area: rgba(56, 189, 248, 0.16);
   --tier-badge-text: var(--color-info-text);
 }
 
-:global(:root[data-theme="dark"]) .pk-ph-card.tier-fc {
+:root[data-theme='dark'] .pk-ph-card.tier-fc {
   --tier-accent: #a78bfa;
   --tier-area: rgba(167, 139, 250, 0.16);
   --tier-badge-text: #c4b5fd;
 }
 
-:global(:root[data-theme="dark"]) .pk-ph-card.tier-esm {
+:root[data-theme='dark'] .pk-ph-card.tier-esm {
   --tier-accent: #fbbf24;
   --tier-area: rgba(251, 191, 36, 0.16);
   --tier-badge-text: var(--color-warning-text);
@@ -747,13 +756,7 @@ const activePoint = computed(() => {
 }
 
 .pk-ph-select {
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
-  font-size: 0.82rem;
-  font-weight: 600;
+  min-width: 120px;
 }
 
 .pk-ph-kpi-row {

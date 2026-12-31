@@ -10,6 +10,7 @@ import { PICKS_COUNT_OPTIONS, SEASON_OPTIONS, useDraftUiHelpers } from '@/utils/
 import { getCurrentFisSeason } from '@/utils/season'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import RankBibBadge from '@/components/RankBibBadge.vue'
 import DraftProgressChart from '@/components/draft/DraftProgressChart.vue'
 import AthleteEventsChart from '@/components/draft/AthleteEventsChart.vue'
@@ -544,14 +545,62 @@ watch(
   }
 )
 
-const onCutoffCompetitionChange = (ev: Event) => {
-  const val = (ev.target as HTMLSelectElement).value
+const onCutoffCompetitionChange = (nextVal: string | number) => {
+  const val = String(nextVal)
   if (val === '__CUSTOM__') {
     lobbyShowCustomDates.value = true
     return
   }
   lobbyForm.value.scoring_from_date = val
 }
+
+const myLeaguesSelectOptions = computed<AppSelectOption[]>(() =>
+  myLeaguesMini.value.map((ml) => ({
+    value: ml.id,
+    label: `${ml.name} (${ml.category_code} ${ml.season})`,
+  })),
+)
+
+const tournamentSelectOptions = computed<AppSelectOption[]>(() =>
+  tournamentOptions.value.map((tOpt) => ({
+    value: tOpt.code,
+    label: tOpt.label,
+  })),
+)
+
+const seasonSelectOptions = computed<AppSelectOption[]>(() =>
+  SEASON_OPTIONS.map((yr) => ({
+    value: yr,
+    label: yr,
+  })),
+)
+
+const picksCountSelectOptions = computed<AppSelectOption[]>(() =>
+  PICKS_COUNT_OPTIONS.map((cnt) => ({
+    value: cnt,
+    label: cnt === 6 ? t('draft.picksDefault', { n: cnt }) : t('draft.picksOpt', { n: cnt }),
+  })),
+)
+
+const lobbyOrderModeOptions = computed<AppSelectOption[]>(() => [
+  { value: 'CUSTOM', label: t('draft.hostDecides') },
+  { value: 'RANDOM', label: t('draft.randomOnStart') },
+])
+
+const lobbyCutoffSelectOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: t('draft.allTournaments') },
+  ...lobbyCutoffPreview.value.competition_options.map((opt) => ({
+    value: opt.date,
+    label: formatCutoffOptionLabel(opt),
+  })),
+  { value: '__CUSTOM__', label: t('draft.customDateOpt') },
+])
+
+const athleteSortOptions = computed<AppSelectOption[]>(() => [
+  { value: 'wc_points', label: t('draft.poolSortWcPoints') },
+  ...(auth.hasEsm.value ? [{ value: 'price', label: t('draft.poolSortPrice') }] : []),
+  { value: 'name', label: t('draft.poolSortName') },
+])
 
 const fetchSwitcherLeagues = async () => {
   try {
@@ -584,8 +633,8 @@ const fetchLeagueDetail = async (silent = false) => {
   }
 }
 
-const switchToOtherLeague = (ev: Event) => {
-  const val = (ev.target as HTMLSelectElement).value
+const switchToOtherLeague = (nextVal: string | number) => {
+  const val = String(nextVal)
   if (val && val !== leagueId.value) {
     router.push(`/draft/league/${encodeURIComponent(val)}`)
   }
@@ -1011,17 +1060,17 @@ onUnmounted(() => {
       <div class="room-top-nav">
         <RouterLink to="/draft" class="btn-back-hub">{{ t('draft.backToHub') }}</RouterLink>
         <div class="room-top-right">
-          <select
+          <AppSelect
             v-if="myLeaguesMini.length > 1"
             class="league-switcher-select"
-            :value="leagueId"
-            @change="switchToOtherLeague($event)"
-          >
-            <option value="" disabled>{{ t('draft.switchLeaguePlaceholder') }}</option>
-            <option v-for="ml in myLeaguesMini" :key="ml.id" :value="ml.id">
-              {{ ml.name }} ({{ ml.category_code }} {{ ml.season }})
-            </option>
-          </select>
+            size="sm"
+            inline
+            :model-value="leagueId"
+            :placeholder="t('draft.switchLeaguePlaceholder')"
+            :title="t('draft.switchLeaguePlaceholder')"
+            :options="myLeaguesSelectOptions"
+            @update:model-value="switchToOtherLeague"
+          />
         </div>
       </div>
 
@@ -1280,50 +1329,48 @@ onUnmounted(() => {
                 </div>
                 <div class="form-group">
                   <label>{{ t('draft.tournamentShort') }}</label>
-                  <select v-model="lobbyForm.category_code" class="form-select">
-                    <option v-for="tOpt in tournamentOptions" :key="tOpt.code" :value="tOpt.code">
-                      {{ tOpt.label }}
-                    </option>
-                  </select>
+                  <AppSelect
+                    v-model="lobbyForm.category_code"
+                    :title="t('draft.tournamentShort')"
+                    :options="tournamentSelectOptions"
+                  />
                 </div>
               </div>
               <div class="form-row-2">
                 <div class="form-group">
                   <label>{{ t('common.season') }}</label>
-                  <select v-model="lobbyForm.season" class="form-select">
-                    <option v-for="yr in SEASON_OPTIONS" :key="yr" :value="yr">{{ yr }}</option>
-                  </select>
+                  <AppSelect
+                    v-model="lobbyForm.season"
+                    :title="t('common.season')"
+                    :options="seasonSelectOptions"
+                  />
                 </div>
                 <div class="form-group">
                   <label>{{ t('draft.picksRangeLabel') }}</label>
-                  <select v-model.number="lobbyForm.picks_per_player" class="form-select">
-                    <option v-for="cnt in PICKS_COUNT_OPTIONS" :key="cnt" :value="cnt">
-                      {{ cnt === 6 ? t('draft.picksDefault', { n: cnt }) : t('draft.picksOpt', { n: cnt }) }}
-                    </option>
-                  </select>
+                  <AppSelect
+                    v-model="lobbyForm.picks_per_player"
+                    :title="t('draft.picksRangeLabel')"
+                    :options="picksCountSelectOptions"
+                  />
                 </div>
               </div>
               <div class="form-row-2">
                 <div class="form-group">
                   <label>{{ t('draft.snakeShort') }}</label>
-                  <select v-model="lobbyForm.order_mode" class="form-select">
-                    <option value="CUSTOM">{{ t('draft.hostDecides') }}</option>
-                    <option value="RANDOM">{{ t('draft.randomOnStart') }}</option>
-                  </select>
+                  <AppSelect
+                    v-model="lobbyForm.order_mode"
+                    :title="t('draft.snakeShort')"
+                    :options="lobbyOrderModeOptions"
+                  />
                 </div>
                 <div class="form-group">
                   <label>{{ t('draft.countFrom') }}</label>
-                  <select
-                    class="form-select"
-                    :value="lobbyCutoffPreview.competition_options.some((o) => o.date === lobbyForm.scoring_from_date) ? lobbyForm.scoring_from_date : '__CUSTOM__'"
-                    @change="onCutoffCompetitionChange($event)"
-                  >
-                    <option value="">{{ t('draft.allTournaments') }}</option>
-                    <option v-for="opt in lobbyCutoffPreview.competition_options" :key="opt.key" :value="opt.date">
-                      {{ formatCutoffOptionLabel(opt) }}
-                    </option>
-                    <option value="__CUSTOM__">{{ t('draft.customDateOpt') }}</option>
-                  </select>
+                  <AppSelect
+                    :model-value="lobbyCutoffPreview.competition_options.some((o) => o.date === lobbyForm.scoring_from_date) ? lobbyForm.scoring_from_date : '__CUSTOM__'"
+                    :title="t('draft.countFrom')"
+                    :options="lobbyCutoffSelectOptions"
+                    @update:model-value="onCutoffCompetitionChange"
+                  />
                 </div>
               </div>
               <div v-if="lobbyShowCustomDates || !lobbyCutoffPreview.competition_options.length" class="form-row-2">
@@ -1657,11 +1704,15 @@ onUnmounted(() => {
                         </div>
                       </div>
                     </div>
-                    <select v-model="athleteSortBy" class="form-select sort-select-sm" @change="onAthleteSortChange">
-                      <option value="wc_points">{{ t('draft.poolSortWcPoints') }}</option>
-                      <option v-if="auth.hasEsm.value" value="price">{{ t('draft.poolSortPrice') }}</option>
-                      <option value="name">{{ t('draft.poolSortName') }}</option>
-                    </select>
+                    <AppSelect
+                      v-model="athleteSortBy"
+                      size="sm"
+                      inline
+                      class="sort-select-sm"
+                      :title="t('analytics.sortLabel')"
+                      :options="athleteSortOptions"
+                      @change="onAthleteSortChange"
+                    />
                     <label class="hide-picked-toggle">
                       <input type="checkbox" v-model="showPickedAthletes" />
                       <span>{{ t('draft.poolShowPicked') }}</span>
@@ -2417,13 +2468,7 @@ onUnmounted(() => {
 }
 
 .league-switcher-select {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text);
-  border-radius: 9px;
-  padding: 7px 12px;
-  font-size: 0.84rem;
-  font-weight: 700;
+  min-width: 160px;
 }
 
 /* Masthead Ligi */
@@ -2745,7 +2790,7 @@ onUnmounted(() => {
 }
 .pool-filters-toggle-btn.active { border-color: #0284c7; background: var(--color-info-soft); color: var(--color-info-text); }
 .hide-picked-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 700; color: var(--color-text-secondary); cursor: pointer; white-space: nowrap; }
-.sort-select-sm { width: auto; padding: 6px 8px; font-size: 0.78rem; }
+.sort-select-sm { min-width: 120px; }
 .pool-filters-bar { display: flex; flex-direction: column; gap: 8px; }
 .pool-search-row { display: flex; width: 100%; }
 .pool-collapsible-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

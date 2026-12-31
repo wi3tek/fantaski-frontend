@@ -1097,7 +1097,7 @@ onUnmounted(() => {
   text-decoration: none;
   white-space: nowrap;
 }
-:global([data-theme="dark"]) .btn-login-live {
+:root[data-theme='dark'] .btn-login-live {
   color: var(--color-bg);
 }
 
@@ -1411,7 +1411,7 @@ onUnmounted(() => {
   color: #c2410c;
   border: 1px solid rgba(234, 88, 12, 0.35);
 }
-:global(:root[data-theme='dark']) .rank-badge.bronze {
+:root[data-theme='dark'] .rank-badge.bronze {
   color: #fdba74;
 }
 .rank-normal {

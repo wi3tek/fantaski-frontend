@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from '@/i18n'
 import { api } from '@/api/client'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import RankBibBadge from '@/components/RankBibBadge.vue'
 import {
@@ -43,6 +44,13 @@ const isSnapshotOpen = ref(false)
 const isSnapshotLoading = ref(false)
 const snapshotError = ref('')
 const snapshotData = ref<PkClubSnapshotResponse | null>(null)
+
+const snapshotGwOptions = computed<AppSelectOption[]>(() =>
+  (snapshotData.value?.available_gameweeks || []).map((gw) => ({
+    value: gw.id,
+    label: `${gw.place} (${formatLocaleDate(gw.start_date)})`,
+  })),
+)
 const selectedSnapshotGwId = ref<string>('')
 const activeSnapshotClubId = ref<string>('')
 
@@ -465,20 +473,17 @@ const removeMember = async (league: PkLeague, userId: string) => {
             >
               <div class="pm-gw-select-wrap">
                 <label for="pk-snap-gw">{{ t('fantasyPk.snapshotGwLabel') }}</label>
-                <select
+                <AppSelect
                   id="pk-snap-gw"
                   v-model="selectedSnapshotGwId"
+                  size="sm"
+                  variant="subtle"
+                  inline
                   class="pm-gw-select"
+                  :title="t('fantasyPk.snapshotGwLabel')"
+                  :options="snapshotGwOptions"
                   @change="openClubSnapshot(activeSnapshotClubId, selectedSnapshotGwId)"
-                >
-                  <option
-                    v-for="gw in snapshotData.available_gameweeks"
-                    :key="gw.id"
-                    :value="gw.id"
-                  >
-                    {{ gw.place }} ({{ formatLocaleDate(gw.start_date) }})
-                  </option>
-                </select>
+                />
               </div>
               <span
                 v-if="snapshotData.snapshot?.active_bonus"
@@ -527,6 +532,10 @@ const removeMember = async (league: PkLeague, userId: string) => {
                 <div v-if="snapshotData.score.auto_subs.length > 0" class="pss-item">
                   <span>{{ t('fantasyPk.snapshotAutoSubs') }}</span>
                   <strong class="tabular-nums">{{ snapshotData.score.auto_subs.length }}</strong>
+                </div>
+                <div v-if="snapshotData.score.transfer_penalty && snapshotData.score.transfer_penalty > 0" class="pss-item">
+                  <span>{{ t('fantasyPk.snapshotTransferPenalty') }}</span>
+                  <strong class="tabular-nums">-{{ snapshotData.score.transfer_penalty }} {{ t('common.pts') }}</strong>
                 </div>
               </div>
 
@@ -603,7 +612,7 @@ const removeMember = async (league: PkLeague, userId: string) => {
   border: 1px solid rgba(34, 197, 94, 0.35);
 }
 
-:global(:root[data-theme="dark"]) .alert-ok {
+:root[data-theme='dark'] .alert-ok {
   color: #86efac;
 }
 
@@ -1046,13 +1055,7 @@ const removeMember = async (league: PkLeague, userId: string) => {
 }
 
 .pm-gw-select {
-  padding: 5px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
-  font-size: 0.8rem;
-  font-weight: 600;
+  min-width: 140px;
 }
 
 .pm-bonus-pill {
@@ -1170,7 +1173,7 @@ const removeMember = async (league: PkLeague, userId: string) => {
   font-weight: 800;
 }
 
-:global(:root[data-theme="dark"]) .pm-subin-badge {
+:root[data-theme='dark'] .pm-subin-badge {
   color: #86efac;
 }
 

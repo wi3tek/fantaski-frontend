@@ -1044,11 +1044,11 @@ const formatWinnerLabel = (names: string[]): string => {
   font-weight: 800;
 }
 
-:global(:root[data-theme="dark"]) .dcb-rank-badge.gold {
+:root[data-theme='dark'] .dcb-rank-badge.gold {
   color: #fbbf24;
 }
 
-:global(:root[data-theme="dark"]) .dcb-rank-badge.bronze {
+:root[data-theme='dark'] .dcb-rank-badge.bronze {
   color: #fdba74;
 }
 

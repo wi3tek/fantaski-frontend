@@ -3,6 +3,7 @@ import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import TcsKoModal, { type TcsKoTarget } from '@/components/TcsKoModal.vue'
 import TcsKoPairPopover, {
   type TcsKoPopoverAnchor,
@@ -267,6 +268,14 @@ const mediaStatsModal = ref<{ open: boolean; sessionId: string | null; place: st
 // Tryby tabeli LIVE
 type FisTab = 'ranking' | 'speed' | 'judges' | 'distance' | 'startlist'
 const fisTab = ref<FisTab>('ranking')
+
+const fisTabOptions = computed<AppSelectOption[]>(() => [
+  { value: 'ranking', label: t('live.tabRanking') },
+  { value: 'speed', label: t('live.tabSpeed') },
+  ...(hasJudgesColumn.value ? [{ value: 'judges', label: t('live.tabJudges') }] : []),
+  { value: 'distance', label: t('live.tabDistance') },
+  { value: 'startlist', label: t('live.tabStartlist') },
+])
 
 // Dane wyników dla współdzielonego useAthletePackages
 const liveEntries = computed<LiveEntry[]>(() => snapshot.value?.entries || [])
@@ -2490,13 +2499,16 @@ onUnmounted(() => {
             </button>
           </nav>
 
-          <select v-model="fisTab" class="at-tab-select mobile-only-block" :aria-label="t('live.scoreboardAria')">
-            <option value="ranking">{{ t('live.tabRanking') }}</option>
-            <option value="speed">{{ t('live.tabSpeed') }}</option>
-            <option v-if="hasJudgesColumn" value="judges">{{ t('live.tabJudges') }}</option>
-            <option value="distance">{{ t('live.tabDistance') }}</option>
-            <option value="startlist">{{ t('live.tabStartlist') }}</option>
-          </select>
+          <AppSelect
+            v-model="fisTab"
+            size="sm"
+            variant="subtle"
+            inline
+            class="at-tab-select mobile-only-block"
+            :aria-label="t('live.scoreboardAria')"
+            :title="t('live.scoreboardAria')"
+            :options="fisTabOptions"
+          />
 
           <span class="at-count tabular-nums">{{ formatJumpersCount(liveEntries.length) }}</span>
         </div>
@@ -4534,7 +4546,7 @@ onUnmounted(() => {
   border-color: #0a2a7a;
 }
 
-:global(:root[data-theme="dark"]) .live-sess-pill.active {
+:root[data-theme='dark'] .live-sess-pill.active {
   background: #1d4ed8;
   border-color: #3b82f6;
 }
@@ -4560,7 +4572,7 @@ onUnmounted(() => {
   box-shadow: 0 8px 24px rgba(10, 42, 122, 0.12);
 }
 
-:global(:root[data-theme="dark"]) .fis-board {
+:root[data-theme='dark'] .fis-board {
   border-color: #2563eb;
 }
 
@@ -4604,7 +4616,7 @@ onUnmounted(() => {
   color: #0a2a7a;
 }
 
-:global(:root[data-theme="dark"]) .fb-lbl {
+:root[data-theme='dark'] .fb-lbl {
   color: #60a5fa;
 }
 
@@ -4636,7 +4648,7 @@ onUnmounted(() => {
   font-weight: 800;
 }
 
-:global(:root[data-theme="dark"]) .fb-pts {
+:root[data-theme='dark'] .fb-pts {
   color: #38bdf8;
 }
 
@@ -4684,7 +4696,7 @@ onUnmounted(() => {
   color: #0f172a;
 }
 
-:global(:root[data-theme="dark"]) .fis-judges-strip {
+:root[data-theme='dark'] .fis-judges-strip {
   background: #1e293b;
   color: #f8fafc;
 }
@@ -4750,7 +4762,7 @@ onUnmounted(() => {
   border-bottom-color: #0a2a7a;
 }
 
-:global(:root[data-theme="dark"]) .fis-tab-btn.active {
+:root[data-theme='dark'] .fis-tab-btn.active {
   color: #60a5fa;
   border-bottom-color: #3b82f6;
 }
@@ -4812,7 +4824,7 @@ tr.row-on-bar:not(.row-selected) td:first-child {
   border: 1px solid rgba(16, 185, 129, 0.4);
 }
 
-:global(:root[data-theme="dark"]) .live-state-pill.is-onbar {
+:root[data-theme='dark'] .live-state-pill.is-onbar {
   color: #34d399;
 }
 
@@ -4822,7 +4834,7 @@ tr.row-on-bar:not(.row-selected) td:first-child {
   border: 1px solid rgba(2, 132, 199, 0.35);
 }
 
-:global(:root[data-theme="dark"]) .live-state-pill.is-next {
+:root[data-theme='dark'] .live-state-pill.is-next {
   color: #38bdf8;
 }
 
@@ -5137,7 +5149,7 @@ tr.row-on-bar:not(.row-selected) td:first-child {
   color: #047857;
 }
 
-:global(:root[data-theme="dark"]) .at-tag.active {
+:root[data-theme='dark'] .at-tag.active {
   color: #34d399;
 }
 
@@ -5601,13 +5613,8 @@ tr.row-on-bar:not(.row-selected) td:first-child {
 }
 
 .at-tab-select {
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
-  font-size: 0.8rem;
-  font-weight: 700;
+  width: auto;
+  max-width: 100%;
 }
 
 .at-count {
@@ -5759,7 +5766,7 @@ tr.row-on-bar:not(.row-selected) td:first-child {
   background: rgba(16, 185, 129, 0.12);
 }
 
-:global(:root[data-theme="dark"]) .pr-badge.is-up {
+:root[data-theme='dark'] .pr-badge.is-up {
   color: #34d399;
 }
 
@@ -5768,7 +5775,7 @@ tr.row-on-bar:not(.row-selected) td:first-child {
   background: rgba(239, 68, 68, 0.12);
 }
 
-:global(:root[data-theme="dark"]) .pr-badge.is-down {
+:root[data-theme='dark'] .pr-badge.is-down {
   color: #f87171;
 }
 

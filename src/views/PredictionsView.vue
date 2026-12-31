@@ -8,6 +8,7 @@ const auth = useAuth()
 const { t, bcp47Locale, formatCategory, formatJumpersCount, formatHillType } = useI18n()
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
+import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
 import { api, formatApiErrorDetail } from '@/api/client'
 
 interface Hill {
@@ -416,12 +417,84 @@ const mobileSortOptions = computed(() => [
   { key: 'name', label: t('analytics.optName') },
 ])
 
-const onMobileSortKeyChange = (event: Event) => {
-  const nextKey = (event.target as HTMLSelectElement).value
+const onMobileSortKeyChange = (nextVal: string | number) => {
+  const nextKey = String(nextVal)
   if (nextKey !== sortKey.value) {
     sortBy(nextKey)
   }
 }
+
+const mobileSortSelectOptions = computed<AppSelectOption[]>(() =>
+  mobileSortOptions.value.map((opt) => ({ value: opt.key, label: opt.label })),
+)
+
+const hillsSelectOptions = computed<AppSelectOption[]>(() =>
+  hills.value.map((h) => ({
+    value: h.hill_id,
+    label: `${h.place} (${h.unit || 'HS'}${h.size}) • ${formatHillType(inferHillType(h.size, h.type))} [${h.country_code}]`,
+  })),
+)
+
+const customHillTypeOptions = computed<AppSelectOption[]>(() => [
+  { value: 'NORMAL', label: t('pred.customNormalOpt') },
+  { value: 'LARGE', label: t('pred.customLargeOpt') },
+  { value: 'FLYING', label: t('pred.customFlyingOpt') },
+])
+
+const competitionTypeOptions = computed<AppSelectOption[]>(() => [
+  ...(!isPkMode.value ? [{ value: 'WC', label: t('pred.tierWcOpt') }] : []),
+  ...(!isPkMode.value ? [{ value: 'GP', label: t('pred.tierGpOpt') }] : []),
+  { value: 'COC', label: t('pred.tierCocOpt') },
+  ...(!isPkMode.value ? [{ value: 'FC', label: t('pred.tierFcOpt') }] : []),
+])
+
+const startListSourceOptions = computed<AppSelectOption[]>(() => {
+  const opts: AppSelectOption[] = [
+    {
+      value: 'auto',
+      label: officialStartList.value.found
+        ? t('pred.startListSourceAutoFound', {
+            count: officialStartList.value.count,
+            source: officialStartList.value.source_label,
+          })
+        : t('pred.startListSourceAutoEmpty'),
+    },
+  ]
+  for (const wk of seasonStartlists.value) {
+    const grp = formatWeekendSourceGroup(wk)
+    if (wk.weekend_count > 0 && wk.weekend_session_id) {
+      opts.push({
+        value: `weekend:${wk.weekend_session_id}`,
+        label: t('pred.startListSourceWeekendOpt', { place: wk.place, count: wk.weekend_count }),
+        group: grp,
+      })
+    }
+    for (const comp of wk.competitions || []) {
+      opts.push({
+        value: `competition:${comp.session_id}`,
+        label: formatCompSourceOpt(wk, comp),
+        group: grp,
+      })
+    }
+  }
+  return opts
+})
+
+const calendarSeasonSelectOptions = computed<AppSelectOption[]>(() =>
+  calendarSeasonOptions.map((seasonOpt) => ({
+    value: seasonOpt,
+    label: `${t('common.season')} ${getFisSeasonRangeLabel(seasonOpt)}`,
+  })),
+)
+
+const calendarCategorySelectOptions = computed<AppSelectOption[]>(() => [
+  ...(!isPkMode.value ? [{ value: 'WC', label: `${formatCategory('WC')} (WC)` }] : []),
+  { value: 'COC', label: `${formatCategory('COC')} (COC)` },
+  ...(!isPkMode.value ? [{ value: 'GP', label: `${formatCategory('GP')} (GP)` }] : []),
+  ...(!isPkMode.value ? [{ value: 'WSC', label: `${formatCategory('WSC')} (WSC)` }] : []),
+  ...(!isPkMode.value ? [{ value: 'OWG', label: `${formatCategory('OWG')} (OWG)` }] : []),
+  ...(!isPkMode.value ? [{ value: 'SFWC', label: `${formatCategory('SFWC')} (SFWC)` }] : []),
+])
 
 const toggleSortOrder = () => {
   sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
@@ -1383,11 +1456,11 @@ onMounted(async () => {
             <!-- Wybór z bazy -->
             <div class="form-group" v-if="!isCustomHill">
               <label>{{ t('pred.pickHillLabel') }}</label>
-              <select v-model="selectedHillId" class="custom-select">
-                <option v-for="h in hills" :key="h.hill_id" :value="h.hill_id">
-                  {{ h.place }} ({{ h.unit || 'HS' }}{{ h.size }}) &bull; {{ formatHillType(inferHillType(h.size, h.type)) }} [{{ h.country_code }}]
-                </option>
-              </select>
+              <AppSelect
+                v-model="selectedHillId"
+                :title="t('pred.pickHillLabel')"
+                :options="hillsSelectOptions"
+              />
             </div>
 
             <!-- Własna konfiguracja skoczni -->
@@ -1403,11 +1476,11 @@ onMounted(async () => {
                 </div>
                 <div class="form-group half">
                   <label>{{ t('pred.customTypeLabel') }}</label>
-                  <select v-model="customHillType" class="custom-select">
-                    <option value="NORMAL">{{ t('pred.customNormalOpt') }}</option>
-                    <option value="LARGE">{{ t('pred.customLargeOpt') }}</option>
-                    <option value="FLYING">{{ t('pred.customFlyingOpt') }}</option>
-                  </select>
+                  <AppSelect
+                    v-model="customHillType"
+                    :title="t('pred.customTypeLabel')"
+                    :options="customHillTypeOptions"
+                  />
                 </div>
               </div>
             </div>
@@ -1415,12 +1488,13 @@ onMounted(async () => {
             <!-- Wybór rangi zawodów (Liga FIS) -->
             <div class="form-group">
               <label>{{ t('pred.compRankLabel') }}</label>
-              <select v-model="selectedCompetitionType" class="custom-select tier-select" :disabled="isPkMode">
-                <option v-if="!isPkMode" value="WC">{{ t('pred.tierWcOpt') }}</option>
-                <option v-if="!isPkMode" value="GP">{{ t('pred.tierGpOpt') }}</option>
-                <option value="COC">{{ t('pred.tierCocOpt') }}</option>
-                <option v-if="!isPkMode" value="FC">{{ t('pred.tierFcOpt') }}</option>
-              </select>
+              <AppSelect
+                v-model="selectedCompetitionType"
+                class="tier-select"
+                :disabled="isPkMode"
+                :title="t('pred.compRankLabel')"
+                :options="competitionTypeOptions"
+              />
             </div>
 
             <!-- Data i Godzina -->
@@ -1486,43 +1560,16 @@ onMounted(async () => {
                   <label class="sl-source-label" for="startListSourceSelect">
                     {{ t('pred.startListSourceLabel') }}
                   </label>
-                  <select
+                  <AppSelect
                     id="startListSourceSelect"
                     v-model="selectedStartListSource"
-                    class="custom-select sl-source-select"
+                    size="sm"
+                    class="sl-source-select"
                     :disabled="isFetchingStartList"
+                    :title="t('pred.startListSourceLabel')"
+                    :options="startListSourceOptions"
                     @change="onStartListSourceChange"
-                  >
-                    <option value="auto">
-                      {{
-                        officialStartList.found
-                          ? t('pred.startListSourceAutoFound', {
-                              count: officialStartList.count,
-                              source: officialStartList.source_label,
-                            })
-                          : t('pred.startListSourceAutoEmpty')
-                      }}
-                    </option>
-                    <optgroup
-                      v-for="wk in seasonStartlists"
-                      :key="wk.weekend_key"
-                      :label="formatWeekendSourceGroup(wk)"
-                    >
-                      <option
-                        v-if="wk.weekend_count > 0 && wk.weekend_session_id"
-                        :value="`weekend:${wk.weekend_session_id}`"
-                      >
-                        {{ t('pred.startListSourceWeekendOpt', { place: wk.place, count: wk.weekend_count }) }}
-                      </option>
-                      <option
-                        v-for="comp in wk.competitions"
-                        :key="comp.session_id"
-                        :value="`competition:${comp.session_id}`"
-                      >
-                        {{ formatCompSourceOpt(wk, comp) }}
-                      </option>
-                    </optgroup>
-                  </select>
+                  />
                 </div>
 
                 <div class="sl-source-status-row">
@@ -2108,16 +2155,15 @@ onMounted(async () => {
           <div class="mobile-pred-controls mobile-only">
             <div class="mpc-sort-group">
               <label for="predMobileSort">{{ t('analytics.sortLabel') }}</label>
-              <select
+              <AppSelect
                 id="predMobileSort"
-                :value="sortKey"
+                :model-value="sortKey"
+                size="sm"
                 class="mpc-select"
-                @change="onMobileSortKeyChange"
-              >
-                <option v-for="opt in mobileSortOptions" :key="opt.key" :value="opt.key">
-                  {{ opt.label }}
-                </option>
-              </select>
+                :title="t('analytics.sortLabel')"
+                :options="mobileSortSelectOptions"
+                @update:model-value="onMobileSortKeyChange"
+              />
               <button
                 type="button"
                 class="mpc-order-btn"
@@ -2586,19 +2632,21 @@ onMounted(async () => {
         </div>
 
         <div class="cal-modal-filters">
-          <select v-model="calendarSeason" class="custom-select" @change="fetchCalendarForModal">
-            <option v-for="seasonOpt in calendarSeasonOptions" :key="seasonOpt" :value="seasonOpt">
-              {{ t('common.season') }} {{ getFisSeasonRangeLabel(seasonOpt) }}
-            </option>
-          </select>
-          <select v-model="calendarCategory" class="custom-select" :disabled="isPkMode" @change="fetchCalendarForModal">
-            <option v-if="!isPkMode" value="WC">{{ formatCategory('WC') }} (WC)</option>
-            <option value="COC">{{ formatCategory('COC') }} (COC)</option>
-            <option v-if="!isPkMode" value="GP">{{ formatCategory('GP') }} (GP)</option>
-            <option v-if="!isPkMode" value="WSC">{{ formatCategory('WSC') }} (WSC)</option>
-            <option v-if="!isPkMode" value="OWG">{{ formatCategory('OWG') }} (OWG)</option>
-            <option v-if="!isPkMode" value="SFWC">{{ formatCategory('SFWC') }} (SFWC)</option>
-          </select>
+          <AppSelect
+            v-model="calendarSeason"
+            size="sm"
+            :title="t('common.season')"
+            :options="calendarSeasonSelectOptions"
+            @change="fetchCalendarForModal"
+          />
+          <AppSelect
+            v-model="calendarCategory"
+            size="sm"
+            :disabled="isPkMode"
+            :title="t('common.category')"
+            :options="calendarCategorySelectOptions"
+            @change="fetchCalendarForModal"
+          />
         </div>
 
         <div class="cal-modal-body">
@@ -2986,8 +3034,6 @@ onMounted(async () => {
 
 .sl-source-select {
   width: 100%;
-  font-size: 0.83rem;
-  padding: 7px 10px;
 }
 
 .sl-source-status-row {
@@ -4784,13 +4830,6 @@ onMounted(async () => {
   .mpc-select {
     flex: 1;
     min-width: 0;
-    padding: 5px 8px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: 6px;
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-size: 0.8rem;
-    font-weight: 600;
   }
   .mpc-order-btn {
     padding: 5px 9px;

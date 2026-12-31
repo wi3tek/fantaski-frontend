@@ -72,7 +72,7 @@ const tooltipText = computed(() => props.title || cleanedCode.value || 'Kraj')
       :alt="cleanedCode || 'Flaga'"
       :style="imgStyle"
       class="cf-img"
-      loading="lazy"
+      loading="eager"
       @error="hasImgError = true"
     />
     <span v-else class="cf-fallback" :style="{ minWidth: `${widthPx}px`, height: `${heightPx}px` }">
@@ -98,7 +98,7 @@ const tooltipText = computed(() => props.title || cleanedCode.value || 'Kraj')
   border-radius: 3px;
   border: 1px solid rgba(15, 23, 42, 0.16);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
-  background-color: #f1f5f9;
+  background-color: var(--color-surface-subtle);
   flex-shrink: 0;
 }
 
@@ -109,13 +109,18 @@ const tooltipText = computed(() => props.title || cleanedCode.value || 'Kraj')
   padding: 0 4px;
   border-radius: 3px;
   border: 1px solid rgba(148, 163, 184, 0.45);
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
   font-size: 0.65rem;
   font-weight: 800;
   font-family: var(--font-mono, monospace);
   box-sizing: border-box;
   flex-shrink: 0;
+}
+
+:root[data-theme='dark'] .cf-img,
+:root[data-theme='dark'] .cf-fallback {
+  border-color: rgba(148, 163, 184, 0.25);
 }
 
 .cf-code {

@@ -14,6 +14,8 @@ export type AppIconName =
   | 'trending-up'
   | 'trending-down'
   | 'chevron-right'
+  | 'chevron-down'
+  | 'check'
   | 'refresh'
   | 'filter'
   | 'sliders'
@@ -142,6 +144,14 @@ withDefaults(
 
     <template v-else-if="name === 'chevron-right'">
       <polyline points="9 18 15 12 9 6" />
+    </template>
+
+    <template v-else-if="name === 'chevron-down'">
+      <polyline points="6 9 12 15 18 9" />
+    </template>
+
+    <template v-else-if="name === 'check'">
+      <polyline points="20 6 9 17 4 12" />
     </template>
 
     <template v-else-if="name === 'refresh'">

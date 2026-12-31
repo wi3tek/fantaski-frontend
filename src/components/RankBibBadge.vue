@@ -74,13 +74,13 @@ const bibTitle = computed(() =>
   border-color: #ca8a04;
 }
 
-:global([data-theme="dark"]) .rank-bib-badge:not(.is-leader) {
+:root[data-theme='dark'] .rank-bib-badge:not(.is-leader) {
   background: #e2e8f0;
   color: #0f172a;
   border-color: #94a3b8;
 }
 
-:global([data-theme="dark"]) .rank-bib-badge:not(.is-leader) .bib-notch {
+:root[data-theme='dark'] .rank-bib-badge:not(.is-leader) .bib-notch {
   border-color: #94a3b8;
 }
 </style>
