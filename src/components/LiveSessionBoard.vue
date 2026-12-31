@@ -506,18 +506,21 @@ const buildLiveResultsEndpoint = (): string => {
 const allJumpersFinished = computed<boolean>(() => {
   const activeEntries = liveEntries.value.filter((e) => !e.eliminated)
   if (!hasSessionJumps.value || activeEntries.length === 0) return false
+  if (activeJumpRef.value) return false
   if (snapshot.value?.state === 'FINISHED') return true
-  if (snapshot.value?.next_jumper) return false
   const rc = String(snapshot.value?.round_code || '').trim().toLowerCase()
   if (rc === 'r1' || rc === '1') {
     const st = String(resolvedLiveSession.value?.session_type || '').toUpperCase()
     if (st === 'COMPETITION') return false
   }
-  return activeEntries.every(
+  const everyDone = activeEntries.every(
     (e) =>
       e.total_points != null ||
       ['DNS', 'DSQ', 'DNF', 'NPS', 'SCR'].includes(String(e.status || '').toUpperCase()),
   )
+  if (everyDone) return true
+  if (snapshot.value?.next_jumper) return false
+  return false
 })
 
 const canFinishLiveSession = computed<boolean>(() => {

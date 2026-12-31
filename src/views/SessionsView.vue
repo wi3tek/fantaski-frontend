@@ -344,10 +344,22 @@ const groupedSessionWeekends = computed<WeekendBucket[]>(() => {
   }
 
   for (const b of buckets) {
+    const typeRank = (raw?: string | null): number => {
+      const up = String(raw || '').toUpperCase()
+      if (up.includes('TRAIN')) return 0
+      if (up.includes('TRIAL')) return 1
+      if (up === 'QUA' || up === 'QUALIFICATION') return 2
+      if (up === 'COMPETITION') return 3
+      return 4
+    }
     b.sessions.sort((a, bItem) => {
       const da = `${a.date || ''} ${a.time || ''}`
       const db = `${bItem.date || ''} ${bItem.time || ''}`
-      return da.localeCompare(db)
+      const cmp = da.localeCompare(db)
+      if (cmp !== 0) return cmp
+      const tDiff = typeRank(a.session_type) - typeRank(bItem.session_type)
+      if (tDiff !== 0) return tDiff
+      return String(a._id || '').localeCompare(String(bItem._id || ''))
     })
   }
 
