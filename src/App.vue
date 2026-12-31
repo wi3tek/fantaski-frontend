@@ -44,7 +44,8 @@ const showDevLogin =
   import.meta.env.MODE !== 'production' || import.meta.env.VITE_ENABLE_DEV_LOGIN === 'true'
 
 const isMenuOpen = ref<boolean>(false)
-type NavDropdownKey = 'base' | 'statsResults' | 'fantasy'
+type NavDropdownKey = 'live' | 'base' | 'statsResults' | 'fantasy'
+type LiveChannelKey = 'WC' | 'COC'
 const openNavDropdown = ref<NavDropdownKey | null>(null)
 const isUserDropdownOpen = ref<boolean>(false)
 const isNotifDropdownOpen = ref<boolean>(false)
@@ -53,6 +54,7 @@ const toggleNavDropdown = (key: NavDropdownKey) => {
   openNavDropdown.value = openNavDropdown.value === key ? null : key
 }
 
+const isLiveActive = computed(() => route.path.startsWith('/live'))
 const isBaseActive = computed(() =>
   ['/athletes', '/hills', '/calendar'].some((p) => route.path.startsWith(p)),
 )
@@ -62,6 +64,45 @@ const isStatsResultsActive = computed(() =>
 const isFantasyActive = computed(() =>
   ['/my-squad', '/draft', '/predictions', '/fantasy-pk'].some((p) => route.path.startsWith(p)),
 )
+
+const LAST_LIVE_CATEGORY_STORAGE_KEY = 'fantaski_live_category'
+
+const readPreferredLiveCategory = (): LiveChannelKey => {
+  try {
+    const raw =
+      typeof window !== 'undefined'
+        ? window.localStorage.getItem(LAST_LIVE_CATEGORY_STORAGE_KEY)
+        : null
+    return String(raw || '').toUpperCase() === 'COC' ? 'COC' : 'WC'
+  } catch {
+    return 'WC'
+  }
+}
+
+const writePreferredLiveCategory = (cat: LiveChannelKey) => {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(LAST_LIVE_CATEGORY_STORAGE_KEY, cat)
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const preferredLiveCategory = ref<LiveChannelKey>(readPreferredLiveCategory())
+
+const currentLiveNavCategory = computed<LiveChannelKey>(() => {
+  const q = String(route.query.category || '').trim().toUpperCase()
+  if (q === 'COC' || q === 'PK') return 'COC'
+  if (q === 'WC') return 'WC'
+  return preferredLiveCategory.value
+})
+
+const selectLiveChannel = (cat: LiveChannelKey) => {
+  preferredLiveCategory.value = cat
+  writePreferredLiveCategory(cat)
+  closeNavigation()
+}
 
 const LAST_SEEN_RESULTS_STORAGE_KEY = 'fantaski_last_seen_results_at'
 
@@ -99,12 +140,22 @@ const supportSendError = ref<string>('')
 const supportSendSuccess = ref<boolean>(false)
 let notifPollTimer: any = null
 let liveStatusPollTimer: ReturnType<typeof setInterval> | null = null
+interface LiveChannelStatus {
+  state: 'LIVE' | 'STARTING_SOON' | 'IDLE'
+  pulse_level: 'strong' | 'soft' | 'none'
+  label?: string | null
+}
+
 const liveStatus = ref<{
   enabled: boolean
   state: 'LIVE' | 'STARTING_SOON' | 'IDLE'
   pulse_level: 'strong' | 'soft' | 'none'
   active_session?: { event_place?: string | null; title?: string | null } | null
   next_session?: { event_place?: string | null; title?: string | null } | null
+  channels?: {
+    WC?: LiveChannelStatus
+    COC?: LiveChannelStatus
+  } | null
   latest_results_at?: string | null
   latest_results_session_id?: string | null
   latest_results_label?: string | null
@@ -112,9 +163,39 @@ const liveStatus = ref<{
   enabled: false,
   state: 'IDLE',
   pulse_level: 'none',
+  channels: null,
   latest_results_at: null,
   latest_results_session_id: null,
   latest_results_label: null,
+})
+
+const wcChannelStatus = computed<LiveChannelStatus>(
+  () => liveStatus.value.channels?.WC || { state: 'IDLE', pulse_level: 'none', label: null },
+)
+
+const cocChannelStatus = computed<LiveChannelStatus>(
+  () => liveStatus.value.channels?.COC || { state: 'IDLE', pulse_level: 'none', label: null },
+)
+
+const navLivePulseLevel = computed<'strong' | 'soft' | 'none'>(() => {
+  const levels = [
+    liveStatus.value.pulse_level,
+    wcChannelStatus.value.pulse_level,
+    cocChannelStatus.value.pulse_level,
+  ]
+  if (levels.includes('strong')) return 'strong'
+  if (levels.includes('soft')) return 'soft'
+  return 'none'
+})
+
+const bottomLiveCategory = computed<LiveChannelKey>(() => {
+  const wc = wcChannelStatus.value
+  const coc = cocChannelStatus.value
+  if (coc.state === 'LIVE' && wc.state !== 'LIVE') return 'COC'
+  if (wc.state === 'LIVE' && coc.state !== 'LIVE') return 'WC'
+  if (coc.state === 'STARTING_SOON' && wc.state === 'IDLE') return 'COC'
+  if (wc.state === 'STARTING_SOON' && coc.state === 'IDLE') return 'WC'
+  return preferredLiveCategory.value
 })
 
 const markResultsSeen = () => {
@@ -144,10 +225,20 @@ const newResultsTooltip = computed(() => {
 })
 
 watch(
-  () => route.path,
-  (path) => {
+  [() => route.path, () => route.query.category],
+  ([path, cat]) => {
     if (isSessionsRoute(path)) {
       markResultsSeen()
+    }
+    if (path.startsWith('/live')) {
+      const norm = String(cat || '').trim().toUpperCase()
+      if (norm === 'COC' || norm === 'PK') {
+        preferredLiveCategory.value = 'COC'
+        writePreferredLiveCategory('COC')
+      } else if (norm === 'WC') {
+        preferredLiveCategory.value = 'WC'
+        writePreferredLiveCategory('WC')
+      }
     }
   },
 )
@@ -158,6 +249,7 @@ const fetchLiveStatus = async () => {
       enabled: false,
       state: 'IDLE',
       pulse_level: 'none',
+      channels: null,
       latest_results_at: null,
       latest_results_session_id: null,
       latest_results_label: null,
@@ -177,6 +269,7 @@ const fetchLiveStatus = async () => {
         pulse_level: res.pulse_level || 'none',
         active_session: res.active_session || null,
         next_session: res.next_session || null,
+        channels: res.channels || null,
         latest_results_at: latestAt,
         latest_results_session_id:
           typeof res.latest_results_session_id === 'string' ? res.latest_results_session_id : null,
@@ -310,7 +403,7 @@ const handleAutoExpiredRedirect = () => {
   auth.isAuthModalOpen.value = false
   notice.closeNotice()
   stopEventStream()
-  liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none' }
+  liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none', channels: null }
   clearApiCache()
 
   const cur = router.currentRoute.value
@@ -338,7 +431,7 @@ watch([() => auth.isAuthenticated.value, () => router.currentRoute.value.fullPat
 const handleLogout = () => {
   auth.logout()
   stopEventStream()
-  liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none' }
+  liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none', channels: null }
   notice.closeNotice()
   closeNavigation()
   router.replace('/')
@@ -488,7 +581,7 @@ watch(
       fetchLiveStatus()
     } else {
       stopEventStream()
-      liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none' }
+      liveStatus.value = { enabled: false, state: 'IDLE', pulse_level: 'none', channels: null }
     }
   },
 )
@@ -606,23 +699,74 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <RouterLink
-            v-if="auth.isAuthenticated.value && liveStatus.enabled"
-            to="/live"
-            class="nav-live-link"
-            :class="`live-${liveStatus.pulse_level}`"
-            :title="
-              liveStatus.pulse_level === 'strong'
-                ? t('nav.titleLiveActive')
-                : liveStatus.pulse_level === 'soft'
-                  ? t('nav.titleLiveSoon')
-                  : t('nav.titleLive')
-            "
-            @click="closeNavigation"
-          >
-            <span class="live-nav-dot" aria-hidden="true"></span>
-            <span>{{ t('nav.live') }}</span>
-          </RouterLink>
+          <div v-if="auth.isAuthenticated.value && liveStatus.enabled" class="drawer-section-label">
+            {{ t('nav.live') }}
+          </div>
+          <div v-if="auth.isAuthenticated.value && liveStatus.enabled" class="dropdown-container">
+            <button
+              type="button"
+              class="dropdown-btn nav-live-link"
+              :class="[`live-${navLivePulseLevel}`, { active: isLiveActive }]"
+              :aria-expanded="openNavDropdown === 'live'"
+              :title="
+                navLivePulseLevel === 'strong'
+                  ? t('nav.titleLiveActive')
+                  : navLivePulseLevel === 'soft'
+                    ? t('nav.titleLiveSoon')
+                    : t('nav.titleLive')
+              "
+              @click.stop="toggleNavDropdown('live')"
+            >
+              <span class="live-nav-dot" aria-hidden="true"></span>
+              <span>{{ t('nav.live') }}</span>
+              <span class="arrow" :class="{ up: openNavDropdown === 'live' }">▾</span>
+            </button>
+            <div
+              class="dropdown-menu live-dropdown-menu"
+              :class="{ 'is-open': openNavDropdown === 'live' }"
+            >
+              <RouterLink
+                :to="{ path: '/live', query: { category: 'WC' } }"
+                :class="{ 'is-channel-active': isLiveActive && currentLiveNavCategory === 'WC' }"
+                @click="selectLiveChannel('WC')"
+              >
+                <span
+                  class="live-nav-dot live-channel-dot"
+                  :class="`live-${wcChannelStatus.pulse_level}`"
+                  aria-hidden="true"
+                ></span>
+                <span class="live-channel-copy">
+                  <span class="live-channel-title">{{ t('nav.liveWc') }}</span>
+                  <small
+                    v-if="wcChannelStatus.state !== 'IDLE' && wcChannelStatus.label"
+                    class="live-channel-sub"
+                  >
+                    {{ wcChannelStatus.label }}
+                  </small>
+                </span>
+              </RouterLink>
+              <RouterLink
+                :to="{ path: '/live', query: { category: 'COC' } }"
+                :class="{ 'is-channel-active': isLiveActive && currentLiveNavCategory === 'COC' }"
+                @click="selectLiveChannel('COC')"
+              >
+                <span
+                  class="live-nav-dot live-channel-dot"
+                  :class="`live-${cocChannelStatus.pulse_level}`"
+                  aria-hidden="true"
+                ></span>
+                <span class="live-channel-copy">
+                  <span class="live-channel-title">{{ t('nav.liveCoc') }}</span>
+                  <small
+                    v-if="cocChannelStatus.state !== 'IDLE' && cocChannelStatus.label"
+                    class="live-channel-sub"
+                  >
+                    {{ cocChannelStatus.label }}
+                  </small>
+                </span>
+              </RouterLink>
+            </div>
+          </div>
 
           <div class="drawer-section-label">{{ t('nav.dbSection') }}</div>
           <div class="dropdown-container">
@@ -1001,9 +1145,9 @@ onUnmounted(() => {
 
       <RouterLink
         v-if="auth.isAuthenticated.value && liveStatus.enabled"
-        to="/live"
+        :to="{ path: '/live', query: { category: bottomLiveCategory } }"
         class="bottom-tab-item bottom-tab-live"
-        :class="[`live-${liveStatus.pulse_level}`, { active: route.path.startsWith('/live') }]"
+        :class="[`live-${navLivePulseLevel}`, { active: route.path.startsWith('/live') }]"
         @click="closeNavigation"
       >
         <span class="bottom-tab-icon-wrap">
@@ -1562,6 +1706,60 @@ onUnmounted(() => {
   opacity: 0.7;
 }
 
+.live-dropdown-menu {
+  min-width: 245px;
+}
+
+.live-dropdown-menu a.router-link-active {
+  color: var(--color-text-secondary);
+  background-color: transparent;
+  font-weight: 500;
+}
+
+.live-dropdown-menu a.router-link-active:hover {
+  color: var(--color-primary);
+  background-color: var(--color-surface-subtle);
+}
+
+.live-dropdown-menu a.is-channel-active {
+  color: var(--color-primary) !important;
+  background-color: var(--color-primary-soft) !important;
+  font-weight: 600 !important;
+}
+
+.live-channel-dot.live-strong {
+  background: var(--color-live);
+  animation: navLivePulseStrong 1.35s ease-in-out infinite;
+}
+
+.live-channel-dot.live-soft {
+  background: var(--color-warning);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+}
+
+.live-channel-dot.live-none {
+  background: var(--color-text-muted);
+  opacity: 0.35;
+}
+
+.live-channel-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.live-channel-title {
+  line-height: 1.25;
+}
+
+.live-channel-sub {
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
 @keyframes navLivePulseStrong {
   0%,
   100% {
@@ -1576,6 +1774,7 @@ onUnmounted(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .nav-live-link.live-strong .live-nav-dot,
+  .live-channel-dot.live-strong,
   .bottom-tab-live.live-strong .bottom-live-dot {
     animation: none !important;
     box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.35);

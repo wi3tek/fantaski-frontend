@@ -3,6 +3,7 @@ import { ref, onMounted, computed, watch } from 'vue'
 import SkiLoader from '@/components/SkiLoader.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import AppSelect, { type AppSelectOption } from '@/components/AppSelect.vue'
+import RankBibBadge from '@/components/RankBibBadge.vue'
 import { api } from '@/api/client'
 import { useI18n } from '@/i18n'
 import { buildFisSeasonOptions, getCurrentFisSeason, getFisSeasonRangeLabel } from '@/utils/season'
@@ -206,10 +207,7 @@ onMounted(() => {
                 }"
               >
                 <td class="sj-rank">
-                  <span v-if="athlete.rank === 1" class="sj-rank-num gold">1.</span>
-                  <span v-else-if="athlete.rank === 2" class="sj-rank-num silver">2.</span>
-                  <span v-else-if="athlete.rank === 3" class="sj-rank-num bronze">3.</span>
-                  <span v-else class="sj-rank-num">{{ athlete.rank }}.</span>
+                  <RankBibBadge :rank="athlete.rank" />
                 </td>
                 <td>
                   <RouterLink :to="'/athletes/' + athlete.fis_code" class="sj-link">
@@ -241,10 +239,7 @@ onMounted(() => {
             }"
           >
             <div class="st-m-left">
-              <span v-if="athlete.rank === 1" class="rank-badge gold">🥇 1</span>
-              <span v-else-if="athlete.rank === 2" class="rank-badge silver">🥈 2</span>
-              <span v-else-if="athlete.rank === 3" class="rank-badge bronze">🥉 3</span>
-              <span v-else class="rank-badge normal st-rank-num">{{ athlete.rank }}</span>
+              <RankBibBadge :rank="athlete.rank" />
 
               <CountryFlag :code="athlete.country" :src="athlete.flag" size="sm" />
 
@@ -373,37 +368,6 @@ onMounted(() => {
 .podium-gold { background-color: var(--color-warning-soft); }
 .podium-silver { background-color: var(--color-surface-subtle); }
 .podium-bronze { background-color: rgba(234, 88, 12, 0.1); }
-
-.rank-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  flex-shrink: 0;
-  white-space: nowrap;
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-weight: 700;
-  font-size: 0.84em;
-}
-.rank-badge.gold {
-  background: var(--color-warning-soft);
-  color: var(--color-warning-text);
-}
-.rank-badge.silver {
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-}
-.rank-badge.bronze {
-  background: rgba(234, 88, 12, 0.14);
-  color: #c2410c;
-}
-:root[data-theme='dark'] .rank-badge.bronze {
-  color: #fb923c;
-}
-.rank-badge.normal {
-  color: var(--color-text-muted);
-}
 
 .athlete-link {
   color: var(--color-primary);
@@ -535,16 +499,6 @@ onMounted(() => {
     gap: 8px;
     min-width: 0;
     flex: 1;
-  }
-  .st-rank-num {
-    min-width: 26px;
-    text-align: center;
-    background: var(--color-surface-subtle);
-    padding: 2px 5px;
-    border-radius: 5px;
-    font-weight: 700;
-    font-size: 0.76rem;
-    color: var(--color-text-secondary);
   }
   .st-m-identity {
     display: flex;

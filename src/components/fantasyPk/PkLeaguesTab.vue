@@ -849,7 +849,7 @@ const removeMember = async (league: PkLeague, userId: string) => {
 }
 
 .rank-col {
-  width: 38px;
+  width: 48px;
   text-align: center;
   font-weight: 700;
   color: var(--color-text-secondary);

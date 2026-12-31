@@ -29,16 +29,21 @@ const props = withDefaults(
     sessionId?: string | null
     initialSession?: Record<string, any> | null
     embedded?: boolean
+    category?: 'WC' | 'COC'
+    hasExplicitCategory?: boolean
   }>(),
   {
     sessionId: null,
     initialSession: null,
     embedded: false,
+    category: 'WC',
+    hasExplicitCategory: true,
   },
 )
 
 const emit = defineEmits<{
   (e: 'session-finished'): void
+  (e: 'update:category', category: 'WC' | 'COC'): void
 }>()
 
 interface LiveJump {
@@ -180,12 +185,23 @@ interface LiveSnapshot {
   finish_block_reason?: string | null
 }
 
+interface LiveChannelStatus {
+  state: 'LIVE' | 'STARTING_SOON' | 'IDLE'
+  pulse_level: 'strong' | 'soft' | 'none'
+  label?: string | null
+}
+
 interface LiveStatusPayload {
   enabled: boolean
+  category?: 'WC' | 'COC'
   state: 'LIVE' | 'STARTING_SOON' | 'IDLE'
   pulse_level: 'strong' | 'soft' | 'none'
   active_session?: LiveSessionSummary | null
   next_session?: LiveSessionSummary | null
+  channels?: {
+    WC?: LiveChannelStatus
+    COC?: LiveChannelStatus
+  } | null
 }
 
 const POLL_INTERVAL_MS = 4000
@@ -209,6 +225,21 @@ const fetchError = ref('')
 const autoRefresh = ref(true)
 const lastClientUpdatedAt = ref<Date | null>(null)
 const isTabVisible = ref(typeof document !== 'undefined' ? document.visibilityState === 'visible' : true)
+const autoSwitchedFromDefault = ref(false)
+
+const activeCategory = computed<'WC' | 'COC'>(() => (props.category === 'COC' ? 'COC' : 'WC'))
+const isCocMode = computed(
+  () =>
+    activeCategory.value === 'COC' ||
+    String(resolvedLiveSession.value?.category_code || '').trim().toUpperCase() === 'COC',
+)
+const wcChannelPulse = computed(() => liveStatus.value?.channels?.WC?.pulse_level || 'none')
+const cocChannelPulse = computed(() => liveStatus.value?.channels?.COC?.pulse_level || 'none')
+
+const switchLiveCategory = (nextCat: 'WC' | 'COC') => {
+  if (nextCat === activeCategory.value) return
+  emit('update:category', nextCat)
+}
 
 // ADMIN ręczny codex + lekkie zwijane opcje
 const codexPanelOpen = ref(false)
@@ -282,9 +313,10 @@ const liveEntries = computed<LiveEntry[]>(() => snapshot.value?.entries || [])
 const hasCompetitionPoints = computed(() =>
   liveEntries.value.some((e) => Number(e.competition_points || 0) > 0),
 )
-const activeScoreUnit = computed(() =>
-  hasCompetitionPoints.value ? t('common.ptsWc') : t('common.pts'),
-)
+const activeScoreUnit = computed(() => {
+  if (!hasCompetitionPoints.value) return t('common.pts')
+  return isCocMode.value ? t('common.ptsCoc') : t('common.ptsWc')
+})
 
 const {
   selectedAthletes,
@@ -459,6 +491,9 @@ const syncPolling = () => {
 
 const buildLiveResultsEndpoint = (): string => {
   const params = new URLSearchParams()
+  if (!props.embedded) {
+    params.set('category', activeCategory.value)
+  }
   if (auth.isAdmin.value && activeCodexOverride.value) {
     params.set('codex_override', activeCodexOverride.value)
   } else if (props.sessionId) {
@@ -517,6 +552,7 @@ const handleFinishLiveSession = async () => {
   finishMessage.value = ''
   try {
     const params = new URLSearchParams()
+    if (!props.embedded) params.set('category', activeCategory.value)
     if (snapshot.value?.session_id) params.set('session_id', snapshot.value.session_id)
     if (activeCodexOverride.value) params.set('codex_override', activeCodexOverride.value)
     const qs = params.toString()
@@ -551,9 +587,22 @@ const handleFinishLiveSession = async () => {
 
 const fetchLiveStatus = async () => {
   try {
-    const res = await api.get<LiveStatusPayload>('/stats/live-status')
+    const catParam = encodeURIComponent(activeCategory.value)
+    const res = await api.get<LiveStatusPayload>(`/stats/live-status?category=${catParam}`)
     if (!isUnmounted) {
       liveStatus.value = res
+      if (!props.embedded && !props.hasExplicitCategory && !autoSwitchedFromDefault.value) {
+        autoSwitchedFromDefault.value = true
+        const wcState = res?.channels?.WC?.state
+        const cocState = res?.channels?.COC?.state
+        if (
+          activeCategory.value === 'WC' &&
+          ((cocState === 'LIVE' && wcState !== 'LIVE') ||
+            (cocState === 'STARTING_SOON' && wcState === 'IDLE'))
+        ) {
+          emit('update:category', 'COC')
+        }
+      }
     }
   } catch {
     // status pomocniczy dla stanu IDLE / STARTING_SOON
@@ -1033,7 +1082,12 @@ const canOpenFullSessionDetails = computed<boolean>(() =>
 )
 
 const canShowKoBtn = computed<boolean>(() =>
-  Boolean(!props.embedded && !isCodexOverrideActive.value && resolvedLiveSession.value?.is_tcs_ko),
+  Boolean(
+    !props.embedded &&
+    activeCategory.value === 'WC' &&
+    !isCodexOverrideActive.value &&
+    resolvedLiveSession.value?.is_tcs_ko,
+  ),
 )
 
 const sessionDocuments = computed<LiveDocument[]>(() => {
@@ -1068,7 +1122,7 @@ const openKoModalFromLive = () => {
 }
 
 const tcsKoContext = computed<TcsKoContext | null>(() => {
-  if (isCodexOverrideActive.value) return null
+  if (isCodexOverrideActive.value || activeCategory.value === 'COC') return null
   const s = resolvedLiveSession.value
   if (!s) return null
   return {
@@ -1564,6 +1618,23 @@ watch(
   },
 )
 
+watch(activeCategory, (nextCat, prevCat) => {
+  if (nextCat !== prevCat && !isUnmounted) {
+    closeKoPairPopover()
+    optionsOpen.value = false
+    activeCodexOverride.value = null
+    codexInput.value = ''
+    finishMessage.value = ''
+    fetchError.value = ''
+    snapshot.value = null
+    liveStatus.value = null
+    if (!props.embedded) {
+      fetchLiveStatus()
+    }
+    fetchLiveSnapshot({ silent: false })
+  }
+})
+
 onMounted(() => {
   initPackages()
   startCountdownTimer()
@@ -1589,6 +1660,38 @@ onUnmounted(() => {
 
 <template>
   <div class="live-page" :class="{ 'has-floating-bar': !isIdleView && liveEntries.length > 0 }">
+    <div
+      v-if="!props.embedded"
+      class="live-channel-bar"
+      role="tablist"
+      :aria-label="t('live.channelSwitcherAria')"
+    >
+      <button
+        type="button"
+        role="tab"
+        class="live-channel-pill"
+        :class="{ active: activeCategory === 'WC' }"
+        :aria-selected="activeCategory === 'WC'"
+        @click="switchLiveCategory('WC')"
+      >
+        <span class="lcp-dot" :class="`pulse-${wcChannelPulse}`" aria-hidden="true"></span>
+        <span class="lcp-label-full">{{ t('live.channelWcFull') }}</span>
+        <span class="lcp-label-short">{{ t('live.channelWcShort') }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="live-channel-pill"
+        :class="{ active: activeCategory === 'COC' }"
+        :aria-selected="activeCategory === 'COC'"
+        @click="switchLiveCategory('COC')"
+      >
+        <span class="lcp-dot" :class="`pulse-${cocChannelPulse}`" aria-hidden="true"></span>
+        <span class="lcp-label-full">{{ t('live.channelCocFull') }}</span>
+        <span class="lcp-label-short">{{ t('live.channelCocShort') }}</span>
+      </button>
+    </div>
+
     <div v-if="fetchError" class="live-error-banner">
       <span>⚠️ {{ fetchError }}</span>
       <button type="button" class="btn-retry-inline" @click="handleManualRefresh">
@@ -2651,7 +2754,9 @@ onUnmounted(() => {
               >
                 {{ t('live.colRankChange') }}
               </th>
-              <th v-if="hasCompetitionPoints" class="th-points sj-num">{{ t('sessionDetail.thWcPts') }}</th>
+              <th v-if="hasCompetitionPoints" class="th-points sj-num">
+                {{ isCocMode ? t('live.thCocPts') : t('sessionDetail.thWcPts') }}
+              </th>
             </tr>
             </thead>
             <tbody>
@@ -5865,5 +5970,106 @@ tr.row-on-bar:not(.row-selected) td:first-child {
   background: var(--color-primary-soft);
   border-color: var(--color-border);
   color: var(--color-primary);
+}
+
+/* PRZEŁĄCZNIK CYKLU WC | PK (COC) */
+.live-channel-bar {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+  max-width: 100%;
+}
+
+.live-channel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.live-channel-pill:hover:not(.active) {
+  color: var(--color-text);
+  background: var(--color-surface-subtle);
+}
+
+.live-channel-pill.active {
+  background: var(--color-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+}
+
+.lcp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  flex-shrink: 0;
+}
+
+.lcp-dot.pulse-strong {
+  background: #ef4444;
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.26);
+  animation: liveDotPulse 1.4s ease-in-out infinite;
+}
+
+.live-channel-pill.active .lcp-dot.pulse-strong {
+  background: #fecaca;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3);
+}
+
+.lcp-dot.pulse-soft {
+  background: #f59e0b;
+  opacity: 1;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.24);
+}
+
+.live-channel-pill.active .lcp-dot.pulse-soft {
+  background: #fde68a;
+}
+
+.lcp-label-short {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .live-channel-bar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .live-channel-pill {
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 0.8rem;
+  }
+
+  .lcp-label-full {
+    display: none;
+  }
+
+  .lcp-label-short {
+    display: inline;
+  }
 }
 </style>
