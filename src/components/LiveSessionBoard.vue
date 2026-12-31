@@ -463,7 +463,15 @@ const isCodexOverrideActive = computed(() =>
   Boolean(auth.isAdmin.value && activeCodexOverride.value),
 )
 
+const isEmbeddedBeforeStart = computed<boolean>(() => {
+  if (!props.embedded || isCodexOverrideActive.value) return false
+  const startMs = activeSessionStartMs.value
+  return startMs != null && countdownNow.value < startMs
+})
+
 const isLivePollingState = computed(() => {
+  if (props.embedded && snapshot.value?.session_summary?.has_results) return false
+  if (isEmbeddedBeforeStart.value) return false
   const st = snapshot.value?.state
   return st === 'LIVE' || st === 'STARTING_SOON'
 })
@@ -628,6 +636,7 @@ const fetchLiveSnapshot = async (opts: { silent?: boolean } = {}) => {
     fetchError.value = ''
     lastClientUpdatedAt.value = new Date()
     if (props.embedded && res.session_summary?.has_results) {
+      stopPolling()
       emit('session-finished')
       return
     }
@@ -649,10 +658,11 @@ const fetchLiveSnapshot = async (opts: { silent?: boolean } = {}) => {
 const handleManualRefresh = () => {
   fetchLiveSnapshot({ silent: false })
   if (
-    !snapshot.value ||
-    snapshot.value.state === 'IDLE' ||
-    snapshot.value.state === 'STARTING_SOON' ||
-    !snapshot.value.enabled
+    !props.embedded &&
+    (!snapshot.value ||
+      snapshot.value.state === 'IDLE' ||
+      snapshot.value.state === 'STARTING_SOON' ||
+      !snapshot.value.enabled)
   ) {
     fetchLiveStatus()
   }
@@ -692,6 +702,12 @@ watch(autoRefresh, () => {
 
 watch(isLivePollingState, () => {
   syncPolling()
+})
+
+watch(isEmbeddedBeforeStart, (beforeStart, prevBeforeStart) => {
+  if (prevBeforeStart && !beforeStart && !isUnmounted) {
+    fetchLiveSnapshot({ silent: true })
+  }
 })
 
 // Formatowanie serii / stanu
@@ -754,9 +770,9 @@ const initialSessionSummary = computed<LiveSessionSummary | null>(() => {
   if (!s) return null
   const docs = Array.isArray(s.documents)
     ? s.documents
-        .filter((d: any) => d && d.url)
-        .slice(0, 6)
-        .map((d: any) => ({ type: String(d.type || 'PDF'), url: String(d.url) }))
+      .filter((d: any) => d && d.url)
+      .slice(0, 6)
+      .map((d: any) => ({ type: String(d.type || 'PDF'), url: String(d.url) }))
     : []
   return {
     id: String(s._id || s.id || ''),
@@ -1008,6 +1024,7 @@ const activeSessionStartMs = computed<number | null>(() => {
 })
 
 const activePrelimInfo = computed(() => {
+  if (props.embedded) return null
   const s = resolvedLiveSession.value
   if (!s) return null
   if (s.training_time) {
@@ -1187,13 +1204,13 @@ const openKoPairPopover = (entry: LiveEntry, event: MouseEvent) => {
     lookup,
     anchor: rect
       ? {
-          top: rect.top,
-          left: rect.left,
-          bottom: rect.bottom,
-          right: rect.right,
-          width: rect.width,
-          height: rect.height,
-        }
+        top: rect.top,
+        left: rect.left,
+        bottom: rect.bottom,
+        right: rect.right,
+        width: rect.width,
+        height: rect.height,
+      }
       : null,
     athleteKey: key,
   }
@@ -1968,119 +1985,119 @@ onUnmounted(() => {
           </div>
 
           <template v-if="menuTab === 'tools'">
-          <div class="lo-row">
-            <label class="auto-refresh-toggle">
-              <input type="checkbox" v-model="autoRefresh" />
-              <span class="toggle-track" aria-hidden="true">
+            <div class="lo-row">
+              <label class="auto-refresh-toggle">
+                <input type="checkbox" v-model="autoRefresh" />
+                <span class="toggle-track" aria-hidden="true">
                 <span class="toggle-thumb"></span>
               </span>
-              <span class="toggle-text">{{ t('live.autoRefresh') }}</span>
-            </label>
+                <span class="toggle-text">{{ t('live.autoRefresh') }}</span>
+              </label>
 
-            <button
-              v-if="liveEntries.length > 0"
-              type="button"
-              class="lo-chip-btn"
-              :class="{ active: showPackageDrawer }"
-              @click="openComparatorFromMenu"
-            >
-              {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
-            </button>
-
-            <button
-              v-if="auth.isAdmin.value"
-              type="button"
-              class="lo-chip-btn finish"
-              :disabled="isFinishingSession || !canFinishLiveSession"
-              :title="finishBlockedReason || t('live.finishSessionBtn')"
-              @click="openFinishConfirmModal"
-            >
-              {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
-            </button>
-
-            <button
-              v-if="canShowKoBtn"
-              type="button"
-              class="lo-chip-btn"
-              :title="t('sessions.koBtnTitle')"
-              @click="openKoModalFromLive"
-            >
-              ⚔️ {{ t('sessions.koBtnLabel') }}
-            </button>
-
-            <template v-for="doc in sessionDocuments.slice(0, 4)" :key="doc.url">
               <button
-                v-if="isMediaStatsDoc(doc)"
+                v-if="liveEntries.length > 0"
                 type="button"
-                class="lo-chip-btn trivia"
-                @click="openMediaStatsFromLive(doc)"
+                class="lo-chip-btn"
+                :class="{ active: showPackageDrawer }"
+                @click="openComparatorFromMenu"
               >
-                ✨ {{ t('mediaStats.btnLabel') }}
+                {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
               </button>
-              <a
-                v-else
-                :href="doc.url"
-                target="_blank"
-                rel="noopener noreferrer"
+
+              <button
+                v-if="auth.isAdmin.value"
+                type="button"
+                class="lo-chip-btn finish"
+                :disabled="isFinishingSession || !canFinishLiveSession"
+                :title="finishBlockedReason || t('live.finishSessionBtn')"
+                @click="openFinishConfirmModal"
+              >
+                {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
+              </button>
+
+              <button
+                v-if="canShowKoBtn"
+                type="button"
+                class="lo-chip-btn"
+                :title="t('sessions.koBtnTitle')"
+                @click="openKoModalFromLive"
+              >
+                ⚔️ {{ t('sessions.koBtnLabel') }}
+              </button>
+
+              <template v-for="doc in sessionDocuments.slice(0, 4)" :key="doc.url">
+                <button
+                  v-if="isMediaStatsDoc(doc)"
+                  type="button"
+                  class="lo-chip-btn trivia"
+                  @click="openMediaStatsFromLive(doc)"
+                >
+                  ✨ {{ t('mediaStats.btnLabel') }}
+                </button>
+                <a
+                  v-else
+                  :href="doc.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="lo-chip-link"
+                >
+                  📄 {{ doc.type }} ↗
+                </a>
+              </template>
+
+              <RouterLink
+                v-if="canOpenFullSessionDetails"
+                :to="`/sessions/${snapshot.session_id}`"
                 class="lo-chip-link"
               >
-                📄 {{ doc.type }} ↗
-              </a>
-            </template>
+                {{ t('live.openSessionDetails') }}
+              </RouterLink>
+              <RouterLink v-if="!props.embedded" to="/sessions" class="lo-chip-link">
+                {{ t('live.goToSessions') }}
+              </RouterLink>
+            </div>
 
-            <RouterLink
-              v-if="canOpenFullSessionDetails"
-              :to="`/sessions/${snapshot.session_id}`"
-              class="lo-chip-link"
-            >
-              {{ t('live.openSessionDetails') }}
-            </RouterLink>
-            <RouterLink v-if="!props.embedded" to="/sessions" class="lo-chip-link">
-              {{ t('live.goToSessions') }}
-            </RouterLink>
-          </div>
-
-          <div class="lo-meta">
+            <div class="lo-meta">
             <span v-if="lastUpdatedLabel" class="live-updated-label">
               {{ t('live.lastUpdated', { time: lastUpdatedLabel }) }}
             </span>
-            <span v-if="snapshot?.codex" class="live-updated-label">
+              <span v-if="snapshot?.codex" class="live-updated-label">
               #{{ snapshot.codex }}
             </span>
-            <span v-if="displayEventDate" class="live-updated-label">
+              <span v-if="displayEventDate" class="live-updated-label">
               {{ displayEventDate }}
             </span>
-            <span v-if="snapshot?.state && isLivePollingState && !isTabVisible" class="live-paused-chip">
+              <span v-if="snapshot?.state && isLivePollingState && !isTabVisible" class="live-paused-chip">
               {{ t('live.pausedBg') }}
             </span>
-          </div>
+            </div>
 
-          <details v-if="auth.isAdmin.value" class="admin-codex-box nested" :open="codexPanelOpen || Boolean(activeCodexOverride)">
-            <summary @click.prevent="codexPanelOpen = !codexPanelOpen">
-              <span>🛠️ {{ t('live.adminCodexTitle') }}</span>
-              <span v-if="activeCodexOverride" class="codex-active-tag">
+            <details v-if="auth.isAdmin.value" class="admin-codex-box nested" :open="codexPanelOpen || Boolean(activeCodexOverride)">
+              <summary @click.prevent="codexPanelOpen = !codexPanelOpen">
+                <span>🛠️ {{ t('live.adminCodexTitle') }}</span>
+                <span v-if="activeCodexOverride" class="codex-active-tag">
                 {{ t('live.adminCodexActive', { codex: activeCodexOverride }) }}
               </span>
-            </summary>
-            <form class="admin-codex-form" @submit.prevent="applyCodexOverride">
-              <input
-                v-model="codexInput"
-                type="text"
-                inputmode="numeric"
-                class="codex-input"
-                :placeholder="t('live.adminCodexPh')"
-              />
-              <button type="submit" class="btn-codex-apply">{{ t('live.adminCodexApply') }}</button>
-              <button
-                v-if="activeCodexOverride"
-                type="button"
-                class="btn-codex-reset"
-                @click="resetCodexOverride"
-              >
-                {{ t('live.adminCodexReset') }}
-              </button>
-            </form>
-          </details>
+              </summary>
+              <form class="admin-codex-form" @submit.prevent="applyCodexOverride">
+                <input
+                  v-model="codexInput"
+                  type="text"
+                  inputmode="numeric"
+                  class="codex-input"
+                  :placeholder="t('live.adminCodexPh')"
+                />
+                <button type="submit" class="btn-codex-apply">{{ t('live.adminCodexApply') }}</button>
+                <button
+                  v-if="activeCodexOverride"
+                  type="button"
+                  class="btn-codex-reset"
+                  @click="resetCodexOverride"
+                >
+                  {{ t('live.adminCodexReset') }}
+                </button>
+              </form>
+            </details>
           </template>
 
           <div v-else-if="menuTab === 'info'" class="lm-info-grid">
@@ -2304,122 +2321,122 @@ onUnmounted(() => {
           </div>
 
           <template v-if="menuTab === 'tools'">
-          <div class="lo-row">
-            <label class="auto-refresh-toggle">
-              <input type="checkbox" v-model="autoRefresh" />
-              <span class="toggle-track" aria-hidden="true">
+            <div class="lo-row">
+              <label class="auto-refresh-toggle">
+                <input type="checkbox" v-model="autoRefresh" />
+                <span class="toggle-track" aria-hidden="true">
                 <span class="toggle-thumb"></span>
               </span>
-              <span class="toggle-text">{{ t('live.autoRefresh') }}</span>
-            </label>
+                <span class="toggle-text">{{ t('live.autoRefresh') }}</span>
+              </label>
 
-            <button
-              v-if="liveEntries.length > 0"
-              type="button"
-              class="lo-chip-btn"
-              :class="{ active: showPackageDrawer }"
-              @click="openComparatorFromMenu"
-            >
-              {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
-            </button>
-
-            <button
-              v-if="auth.isAdmin.value"
-              type="button"
-              class="lo-chip-btn finish"
-              :disabled="isFinishingSession || !canFinishLiveSession"
-              :title="finishBlockedReason || t('live.finishSessionBtn')"
-              @click="openFinishConfirmModal"
-            >
-              {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
-            </button>
-
-            <button
-              v-if="canShowKoBtn"
-              type="button"
-              class="lo-chip-btn"
-              :title="t('sessions.koBtnTitle')"
-              @click="openKoModalFromLive"
-            >
-              ⚔️ {{ t('sessions.koBtnLabel') }}
-            </button>
-
-            <template v-for="doc in sessionDocuments.slice(0, 4)" :key="doc.url">
               <button
-                v-if="isMediaStatsDoc(doc)"
+                v-if="liveEntries.length > 0"
                 type="button"
-                class="lo-chip-btn trivia"
-                @click="openMediaStatsFromLive(doc)"
+                class="lo-chip-btn"
+                :class="{ active: showPackageDrawer }"
+                @click="openComparatorFromMenu"
               >
-                ✨ {{ t('mediaStats.btnLabel') }}
+                {{ t('live.squadToolsBtn') }} ({{ selectedAthletes.length }}/8)
               </button>
-              <a
-                v-else
-                :href="doc.url"
-                target="_blank"
-                rel="noopener noreferrer"
+
+              <button
+                v-if="auth.isAdmin.value"
+                type="button"
+                class="lo-chip-btn finish"
+                :disabled="isFinishingSession || !canFinishLiveSession"
+                :title="finishBlockedReason || t('live.finishSessionBtn')"
+                @click="openFinishConfirmModal"
+              >
+                {{ isFinishingSession ? t('common.saving') : t('live.finishSessionBtn') }}
+              </button>
+
+              <button
+                v-if="canShowKoBtn"
+                type="button"
+                class="lo-chip-btn"
+                :title="t('sessions.koBtnTitle')"
+                @click="openKoModalFromLive"
+              >
+                ⚔️ {{ t('sessions.koBtnLabel') }}
+              </button>
+
+              <template v-for="doc in sessionDocuments.slice(0, 4)" :key="doc.url">
+                <button
+                  v-if="isMediaStatsDoc(doc)"
+                  type="button"
+                  class="lo-chip-btn trivia"
+                  @click="openMediaStatsFromLive(doc)"
+                >
+                  ✨ {{ t('mediaStats.btnLabel') }}
+                </button>
+                <a
+                  v-else
+                  :href="doc.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="lo-chip-link"
+                >
+                  📄 {{ doc.type }} ↗
+                </a>
+              </template>
+
+              <RouterLink
+                v-if="canOpenFullSessionDetails"
+                :to="`/sessions/${snapshot.session_id}`"
                 class="lo-chip-link"
               >
-                📄 {{ doc.type }} ↗
-              </a>
-            </template>
+                {{ t('live.openSessionDetails') }}
+              </RouterLink>
+              <RouterLink v-if="!props.embedded" to="/sessions" class="lo-chip-link">
+                {{ t('live.goToSessions') }}
+              </RouterLink>
+            </div>
 
-            <RouterLink
-              v-if="canOpenFullSessionDetails"
-              :to="`/sessions/${snapshot.session_id}`"
-              class="lo-chip-link"
-            >
-              {{ t('live.openSessionDetails') }}
-            </RouterLink>
-            <RouterLink v-if="!props.embedded" to="/sessions" class="lo-chip-link">
-              {{ t('live.goToSessions') }}
-            </RouterLink>
-          </div>
-
-          <div class="lo-meta">
+            <div class="lo-meta">
             <span v-if="lastUpdatedLabel" class="live-updated-label">
               {{ t('live.lastUpdated', { time: lastUpdatedLabel }) }}
             </span>
-            <span v-if="snapshot?.codex" class="live-updated-label">
+              <span v-if="snapshot?.codex" class="live-updated-label">
               #{{ snapshot.codex }}
             </span>
-            <span v-if="displayEventDate" class="live-updated-label">
+              <span v-if="displayEventDate" class="live-updated-label">
               {{ displayEventDate }}
             </span>
-            <span v-if="jumperCount > 0" class="live-updated-label">
+              <span v-if="jumperCount > 0" class="live-updated-label">
               {{ formatJumpersCount(jumperCount) }}
             </span>
-            <span v-if="snapshot?.state && isLivePollingState && !isTabVisible" class="live-paused-chip">
+              <span v-if="snapshot?.state && isLivePollingState && !isTabVisible" class="live-paused-chip">
               {{ t('live.pausedBg') }}
             </span>
-          </div>
+            </div>
 
-          <details v-if="auth.isAdmin.value" class="admin-codex-box nested" :open="codexPanelOpen || Boolean(activeCodexOverride)">
-            <summary @click.prevent="codexPanelOpen = !codexPanelOpen">
-              <span>🛠️ {{ t('live.adminCodexTitle') }}</span>
-              <span v-if="activeCodexOverride" class="codex-active-tag">
+            <details v-if="auth.isAdmin.value" class="admin-codex-box nested" :open="codexPanelOpen || Boolean(activeCodexOverride)">
+              <summary @click.prevent="codexPanelOpen = !codexPanelOpen">
+                <span>🛠️ {{ t('live.adminCodexTitle') }}</span>
+                <span v-if="activeCodexOverride" class="codex-active-tag">
                 {{ t('live.adminCodexActive', { codex: activeCodexOverride }) }}
               </span>
-            </summary>
-            <form class="admin-codex-form" @submit.prevent="applyCodexOverride">
-              <input
-                v-model="codexInput"
-                type="text"
-                inputmode="numeric"
-                class="codex-input"
-                :placeholder="t('live.adminCodexPh')"
-              />
-              <button type="submit" class="btn-codex-apply">{{ t('live.adminCodexApply') }}</button>
-              <button
-                v-if="activeCodexOverride"
-                type="button"
-                class="btn-codex-reset"
-                @click="resetCodexOverride"
-              >
-                {{ t('live.adminCodexReset') }}
-              </button>
-            </form>
-          </details>
+              </summary>
+              <form class="admin-codex-form" @submit.prevent="applyCodexOverride">
+                <input
+                  v-model="codexInput"
+                  type="text"
+                  inputmode="numeric"
+                  class="codex-input"
+                  :placeholder="t('live.adminCodexPh')"
+                />
+                <button type="submit" class="btn-codex-apply">{{ t('live.adminCodexApply') }}</button>
+                <button
+                  v-if="activeCodexOverride"
+                  type="button"
+                  class="btn-codex-reset"
+                  @click="resetCodexOverride"
+                >
+                  {{ t('live.adminCodexReset') }}
+                </button>
+              </form>
+            </details>
           </template>
 
           <div v-else-if="menuTab === 'info'" class="lm-info-grid">
@@ -2589,7 +2606,7 @@ onUnmounted(() => {
       <!-- KOMUNIKATY JURY PRZENIESIONE DO MENU ☰ (aby nie obciążać widoku głównego) -->
 
       <!-- LEKKA TABELA WYNIKÓW LIVE (desktop: pełne kolumny, mobile 360px: ultra-czysta 5-kolumnowa lista) -->
-      <section class="live-results-card lite">
+      <section v-if="!(props.embedded && showWaitingHeroCard)" class="live-results-card lite">
         <div class="at-tabs-row">
           <nav class="at-tabs desktop-only-flex" role="tablist">
             <button
