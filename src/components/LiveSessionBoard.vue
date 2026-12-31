@@ -969,10 +969,12 @@ const upcomingPrelimInfo = computed(() => {
   if (!s) return null
   if (s.training_time) {
     const ms = parseWarsawDateTimeMs(s.training_date || s.date, s.training_time)
+    if (ms != null && ms <= countdownNow.value - 5 * 60_000) return null
     return { kind: 'training' as const, time: s.training_time, date: s.training_date || s.date, ms }
   }
   if (s.trial_time) {
     const ms = parseWarsawDateTimeMs(s.trial_date || s.date, s.trial_time)
+    if (ms != null && ms <= countdownNow.value - 5 * 60_000) return null
     return { kind: 'trial' as const, time: s.trial_time, date: s.trial_date || s.date, ms }
   }
   return null
