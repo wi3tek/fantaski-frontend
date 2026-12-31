@@ -3,6 +3,7 @@ import { useAuth } from '@/stores/auth'
 import { useNotice } from '@/stores/notice'
 import { translate } from '@/i18n'
 import { ensureFantasyPkConfig } from '@/composables/useFantasyPkConfig'
+import { isChunkLoadError, recoverFromChunkError } from '@/utils/chunkRecovery'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -127,107 +128,123 @@ const router = createRouter({
 const isProtectedRouteMeta = (meta: Record<string, any>) =>
   Boolean(meta?.requiresAuth || meta?.requiresPro || meta?.requiresAdmin)
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to, from) => {
   const auth = useAuth()
   const notice = useNotice()
 
-  if (auth.token.value && auth.isTokenExpired()) {
-    auth.expireSession()
-    if (isProtectedRouteMeta(to.meta)) {
-      return next({ path: '/login', query: { expired: '1', redirect: to.fullPath } })
+  try {
+    if (auth.token.value && auth.isTokenExpired()) {
+      auth.expireSession()
+      if (isProtectedRouteMeta(to.meta)) {
+        return { path: '/login', query: { expired: '1', redirect: to.fullPath } }
+      }
     }
-  }
 
-  // If token exists but user profile is missing, refresh it
-  if (auth.token.value && !auth.user.value) {
-    await auth.fetchMe()
-    if (!auth.isAuthenticated.value && isProtectedRouteMeta(to.meta)) {
-      return next({ path: '/login', query: { expired: '1', redirect: to.fullPath } })
+    // If token exists but user profile is missing, refresh it
+    if (auth.token.value && !auth.user.value) {
+      await auth.fetchMe()
+      if (!auth.isAuthenticated.value && isProtectedRouteMeta(to.meta)) {
+        return { path: '/login', query: { expired: '1', redirect: to.fullPath } }
+      }
     }
-  }
 
-  if ((to.path === '/login' || to.path === '/') && auth.isAuthenticated.value) {
-    return next('/dashboard')
-  }
-
-  // Fantasy PK feature flag protection
-  if (to.meta.requiresFantasyPk) {
-    const pkCfg = await ensureFantasyPkConfig()
-    if (!pkCfg.enabled) {
-      return next('/')
+    if ((to.path === '/login' || to.path === '/') && auth.isAuthenticated.value) {
+      return '/dashboard'
     }
-  }
 
-  // ESM-only route protection (/my-squad)
-  if (to.meta.requiresEsm && !auth.hasEsm.value) {
-    return next(auth.isAuthenticated.value ? '/dashboard' : '/athletes')
-  }
-
-  const handleBlockedRoute = (title: string, message: string, badge?: string, requiresLogin = false) => {
-    notice.showNotice({
-      title,
-      message,
-      badge,
-      requiresLogin,
-    })
-    if (from.name) {
-      return next(false)
+    // Fantasy PK feature flag protection
+    if (to.meta.requiresFantasyPk) {
+      const pkCfg = await ensureFantasyPkConfig()
+      if (!pkCfg.enabled) {
+        return '/'
+      }
     }
-    return next(auth.isAuthenticated.value ? '/dashboard' : '/athletes')
-  }
 
-  // Admin route protection
-  if (to.meta.requiresAdmin) {
-    if (!auth.isAuthenticated.value) {
-      return next({
-        path: '/login',
-        query: {
-          ...(auth.sessionExpiredReason.value === 'expired' ? { expired: '1' } : {}),
-          redirect: to.fullPath,
-        },
+    // ESM-only route protection (/my-squad)
+    if (to.meta.requiresEsm && !auth.hasEsm.value) {
+      return auth.isAuthenticated.value ? '/dashboard' : '/athletes'
+    }
+
+    const handleBlockedRoute = (title: string, message: string, badge?: string, requiresLogin = false) => {
+      notice.showNotice({
+        title,
+        message,
+        badge,
+        requiresLogin,
       })
+      if (from.name) {
+        return false
+      }
+      return auth.isAuthenticated.value ? '/dashboard' : '/athletes'
     }
-    if (!auth.isAdmin.value) {
-      return handleBlockedRoute(
-        translate('router.noAccess'),
-        translate('router.noAccessMsg'),
-        translate('router.blockedBadge')
-      )
-    }
-  }
 
-  // Auth route protection (Porównywarka, Draft, Profil)
-  if (to.meta.requiresAuth) {
-    if (!auth.isAuthenticated.value) {
-      return handleBlockedRoute(
-        translate('router.loginReqTitle'),
-        translate('router.loginReqMsg'),
-        translate('router.loginReqBadge'),
-        true
-      )
+    // Admin route protection
+    if (to.meta.requiresAdmin) {
+      if (!auth.isAuthenticated.value) {
+        return {
+          path: '/login',
+          query: {
+            ...(auth.sessionExpiredReason.value === 'expired' ? { expired: '1' } : {}),
+            redirect: to.fullPath,
+          },
+        }
+      }
+      if (!auth.isAdmin.value) {
+        return handleBlockedRoute(
+          translate('router.noAccess'),
+          translate('router.noAccessMsg'),
+          translate('router.blockedBadge')
+        )
+      }
     }
-  }
 
-  // PRO route protection (Przewidywania AI, wyceny Fantasy)
-  if (to.meta.requiresPro) {
-    if (!auth.isAuthenticated.value) {
-      return handleBlockedRoute(
-        translate('router.proLoginTitle'),
-        translate('router.proLoginMsg'),
-        'PRO',
-        true
-      )
+    // Auth route protection (Porównywarka, Draft, Profil)
+    if (to.meta.requiresAuth) {
+      if (!auth.isAuthenticated.value) {
+        return handleBlockedRoute(
+          translate('router.loginReqTitle'),
+          translate('router.loginReqMsg'),
+          translate('router.loginReqBadge'),
+          true
+        )
+      }
     }
-    if (!auth.isPro.value) {
-      return handleBlockedRoute(
-        translate('router.proReqTitle'),
-        translate('router.proReqMsg'),
-        'PRO'
-      )
-    }
-  }
 
-  next()
+    // PRO route protection (Przewidywania AI, wyceny Fantasy)
+    if (to.meta.requiresPro) {
+      if (!auth.isAuthenticated.value) {
+        return handleBlockedRoute(
+          translate('router.proLoginTitle'),
+          translate('router.proLoginMsg'),
+          'PRO',
+          true
+        )
+      }
+      if (!auth.isPro.value) {
+        return handleBlockedRoute(
+          translate('router.proReqTitle'),
+          translate('router.proReqMsg'),
+          'PRO'
+        )
+      }
+    }
+
+    return true
+  } catch (err) {
+    console.error('[Router guard error]', err)
+    if (isProtectedRouteMeta(to.meta) && !auth.isAuthenticated.value) {
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
+    return true
+  }
+})
+
+router.onError((error, to) => {
+  if (isChunkLoadError(error)) {
+    recoverFromChunkError(to?.fullPath)
+    return
+  }
+  console.error('[Router navigation error]', error)
 })
 
 export default router

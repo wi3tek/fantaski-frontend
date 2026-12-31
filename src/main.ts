@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
 import './assets/main.css'
+import { isChunkLoadError, recoverFromChunkError } from './utils/chunkRecovery'
 
 // Potwierdzenie aktywnego profilu w konsoli przeglądarki (DevTools)
 const envName = (import.meta.env.VITE_ENV_NAME || (import.meta.env.MODE === 'test' ? 'TEST' : (import.meta.env.PROD ? 'PROD' : 'DEV'))).toUpperCase()
@@ -14,6 +15,20 @@ console.log(
 )
 
 const app = createApp(App)
+
+app.config.errorHandler = (err, _instance, info) => {
+  console.error('[FantaSKI Vue error]', info, err)
+  if (isChunkLoadError(err)) {
+    recoverFromChunkError()
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault()
+    recoverFromChunkError()
+  })
+}
 
 app.use(router)
 
