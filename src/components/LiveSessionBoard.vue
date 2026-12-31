@@ -1425,6 +1425,7 @@ const lastJumpRef = computed<LiveJumperRef | null>(() => {
 })
 
 const nextJumpRef = computed<LiveJumperRef | null>(() => {
+  if (snapshot.value?.state === 'FINISHED' && !activeJumpRef.value) return null
   if (snapshot.value?.next_jumper) return snapshot.value.next_jumper
   if (!hasSessionJumps.value && liveEntries.value.length > 0) {
     const firstScheduled = [...liveEntries.value]
@@ -2531,8 +2532,11 @@ onUnmounted(() => {
               <span v-if="lastJumpRef.rank != null" class="at-rk">#{{ lastJumpRef.rank }}</span>
             </div>
           </div>
-          <div v-else class="at-waiting">
+          <div v-else-if="!hasSessionJumps" class="at-waiting">
             <span>{{ t('live.sessionNotStartedMsg') }}</span>
+          </div>
+          <div v-else-if="snapshot.status_label" class="at-waiting">
+            <span>{{ snapshot.status_label }}</span>
           </div>
         </div>
 
